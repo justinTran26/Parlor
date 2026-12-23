@@ -1,6 +1,6 @@
 import type { GameAction, SeatInfo, Step } from '../actions'
 import { cardKey, cardLabel, type Card, type Rng, shuffle, standardDeck } from '../cards'
-import { bestOf, handTitle } from './pokerScore'
+import { bestFive, bestOf, handTitle } from './pokerScore'
 
 export interface PokerPlayer {
   id: string
@@ -13,12 +13,16 @@ export interface PokerPlayer {
   streetBet: number
   acted: boolean
   canRaise: boolean
+  /** What the player did last on this street, such as "raises to 40". */
+  said?: string
 }
 
 export interface PotAward {
   amount: number
   winners: string[]
   title: string
+  /** The five cards that won this pot at a showdown. Empty when everyone else folded. */
+  cards?: Card[]
 }
 
 export interface PokerState {
@@ -32,11 +36,49 @@ export interface PokerState {
   toAct: number | null
   currentBet: number
   minRaise: number
+  /**
+   * The bet as it stood after the last full bet or raise. Short all-in raises stack on top of
+   * it; once they add up to a full raise, betting reopens for players who already acted.
+   */
+  lastFull?: number
   sb: number
   bb: number
+  /** Where the blinds are on BLINDS, when that level started, and how many were out then. */
+  level?: number
+  levelSince?: number
+  outAtLevel?: number
+  /** The hand on which the blinds last went up, so the table can say so. */
+  raisedOn?: number
   handNo: number
+  /** The first hand of this match; hands keep counting up across matches. */
+  firstHand?: number
+  /** What everyone sits down with, and gets again for a new match. */
+  stack?: number
   log: string[]
-  result: { pots: PotAward[]; revealed: Record<string, Card[]> } | null
+  /** `paid`: what each player got back when the hand ended, pots and uncalled chips together. */
+  result: { pots: PotAward[]; revealed: Record<string, Card[]>; paid?: Record<string, number> } | null
+}
+
+/** Small and big blind at each level. They go up when a player busts, or every LEVEL_MS. */
+export const BLINDS: [number, number][] = [[10, 20], [15, 30], [25, 50], [50, 100], [75, 150], [100, 200], [150, 300], [200, 400], [300, 600], [500, 1000], [750, 1500], [1000, 2000]]
+export const LEVEL_MS = 15 * 60 * 1000
+
+/** The time, for blind levels. Tests swap it out. */
+export const pokerClock = { now: () => Date.now() }
+
+/** Between hands: raise the blinds if someone just went bust or the level has run its time. */
+function maybeRaiseBlinds(state: PokerState) {
+  const now = pokerClock.now()
+  const out = state.players.filter((player) => player.chips === 0).length
+  const level = state.level ?? 0
+  const due = out > (state.outAtLevel ?? 0) || now - (state.levelSince ?? now) >= LEVEL_MS
+  state.outAtLevel = out
+  if (!due || level >= BLINDS.length - 1) return
+  state.level = level + 1
+  state.levelSince = now
+  ;[state.sb, state.bb] = BLINDS[state.level]
+  state.raisedOn = state.handNo + 1
+  pushLog(state, `Blinds go up to ${chipText(state.sb)}/${chipText(state.bb)}.`)
 }
 
 export interface PokerSeatView {
@@ -47,11 +89,14 @@ export interface PokerSeatView {
   folded: boolean
   allIn: boolean
   busted: boolean
+  /** What the player has put in this hand: a tie-break for players who bust on the same hand. */
+  committed: number
   dealer: boolean
   smallBlind: boolean
   bigBlind: boolean
   toAct: boolean
   hole: Card[] | null
+  said: string | null
 }
 
 export interface PokerView {
@@ -60,8 +105,15 @@ export interface PokerView {
   board: Card[]
   pot: number
   handNo: number
+  /** Hands dealt in this match so far, this one included. */
+  handsPlayed: number
   sb: number
   bb: number
+  /** True on the first hand at a new, higher blind level. */
+  blindsUp: boolean
+  /** The next level, and how long until it (ms, as of this view); null at the top level. */
+  nextBlinds: [number, number] | null
+  blindsLeft: number | null
   toActId: string | null
   yourHole: Card[]
   seats: PokerSeatView[]
@@ -76,7 +128,17 @@ export interface PokerView {
   log: string[]
 }
 
-const STARTING_CHIPS = 1000
+/** The starting stacks a table can choose from. The blinds start at 10/20 whatever the stack, so a bigger one plays longer. */
+export const STACKS = [500, 1000, 2500, 5000] as const
+export const STARTING_CHIPS = 1000
+
+/** A stack from the menu, or the usual one. */
+export function startingStack(chips: unknown): number {
+  return STACKS.includes(chips as (typeof STACKS)[number]) ? (chips as number) : STARTING_CHIPS
+}
+
+/** Chips as people read them: 1,000, not 1000. */
+export const chipText = (amount: number) => amount.toLocaleString('en-US')
 
 function pushLog(state: PokerState, line: string) {
   state.log.push(line)
@@ -104,9 +166,11 @@ function resetStreet(state: PokerState) {
     player.streetBet = 0
     player.acted = false
     player.canRaise = !player.folded && !player.allIn && player.chips > 0
+    if (!player.folded && !player.allIn) delete player.said
   }
   state.currentBet = 0
   state.minRaise = state.bb
+  state.lastFull = 0
 }
 
 function firstActor(state: PokerState, start: number): number | null {
@@ -144,16 +208,22 @@ function livePlayers(state: PokerState) {
 
 function finishByFold(state: PokerState) {
   const winner = livePlayers(state)[0]
-  const pot = state.players.reduce((sum, player) => sum + player.committed, 0)
+  const total = state.players.reduce((sum, player) => sum + player.committed, 0)
+  // The part of the winner's bet nobody called goes back to them: it was never won.
+  const called = Math.max(0, ...state.players.filter((player) => player !== winner).map((player) => player.committed))
+  const uncalled = winner ? Math.max(0, winner.committed - called) : 0
+  const pot = total - uncalled
   for (const player of state.players) player.committed = 0
-  if (winner) winner.chips += pot
+  if (winner) winner.chips += total
   state.phase = winner && state.players.filter((player) => player.chips > 0).length < 2 ? 'match-over' : 'complete'
   state.toAct = null
   state.result = {
     pots: [{ amount: pot, winners: winner ? [winner.id] : [], title: '' }],
     revealed: {},
+    paid: winner ? { [winner.id]: total } : {},
   }
-  pushLog(state, `${winner?.name ?? 'Nobody'} wins ${pot} chips.`)
+  if (winner && uncalled > 0) pushLog(state, `${winner.name} gets back ${chipText(uncalled)} uncalled chips.`)
+  pushLog(state, `${winner?.name ?? 'Nobody'} wins ${chipText(pot)} chips.`)
 }
 
 function awardShowdown(state: PokerState) {
@@ -163,12 +233,20 @@ function awardShowdown(state: PokerState) {
   )
   let previous = 0
   const pots: PotAward[] = []
+  // Refunds go in the log before the pots, so the last line always names a winner.
+  const refunds: string[] = []
+  const wins: string[] = []
+  const paid: Record<string, number> = {}
+  const give = (player: PokerPlayer, amount: number) => {
+    player.chips += amount
+    paid[player.id] = (paid[player.id] ?? 0) + amount
+  }
   for (const level of levels) {
     const slice = level - previous
     const contributors = state.players.filter((player) => player.committed >= level)
     if (contributors.length === 1) {
-      contributors[0].chips += slice
-      pushLog(state, `${contributors[0].name} is returned ${slice} chips.`)
+      give(contributors[0], slice)
+      refunds.push(`${contributors[0].name} gets back ${chipText(slice)} uncalled chips.`)
       previous = level
       continue
     }
@@ -191,19 +269,20 @@ function awardShowdown(state: PokerState) {
     for (const winner of ordered) {
       const bonus = extra > 0 ? 1 : 0
       extra -= bonus
-      winner.chips += share + bonus
+      give(winner, share + bonus)
     }
-    pots.push({ amount, winners: ordered.map((player) => player.id), title: handTitle(best) })
+    pots.push({ amount, winners: ordered.map((player) => player.id), title: handTitle(best), cards: bestFive([...ordered[0].hole, ...state.board]) })
     const names = ordered.map((player) => player.name).join(' and ')
-    pushLog(state, `${names} win ${amount} with ${handTitle(best)}.`)
+    wins.push(`${names} ${ordered.length === 1 ? 'wins' : 'split'} ${chipText(amount)} with ${handTitle(best)}.`)
     previous = level
   }
+  for (const line of [...refunds, ...wins]) pushLog(state, line)
   for (const player of state.players) player.committed = 0
   const revealed: Record<string, Card[]> = {}
   for (const player of state.players) {
     if (!player.folded) revealed[player.id] = player.hole
   }
-  state.result = { pots, revealed }
+  state.result = { pots, revealed, paid }
   state.toAct = null
   const stillIn = state.players.filter((player) => player.chips > 0)
   state.phase = stillIn.length < 2 ? 'match-over' : 'complete'
@@ -263,12 +342,21 @@ function endStreet(state: PokerState) {
   if (actor === null) awardShowdown(state)
 }
 
+/**
+ * Nobody needs to act when at most one player can still bet and they owe nothing.
+ * Asking them anyway would let them fold a side pot nobody else can win.
+ */
+function bettingClosed(state: PokerState): boolean {
+  const open = state.players.filter((player) => !player.folded && !player.allIn)
+  return open.length === 0 || (open.length === 1 && open[0].streetBet >= state.currentBet)
+}
+
 function advance(state: PokerState) {
   if (livePlayers(state).length <= 1) {
     finishByFold(state)
     return
   }
-  if (state.toAct === null) {
+  if (state.toAct === null || bettingClosed(state)) {
     endStreet(state)
     return
   }
@@ -296,6 +384,7 @@ function beginHand(state: PokerState, deck: Card[] | null, rng: Rng) {
     player.streetBet = 0
     player.acted = false
     player.canRaise = false
+    delete player.said
   }
   state.board = []
   state.result = null
@@ -315,6 +404,7 @@ function beginHand(state: PokerState, deck: Card[] | null, rng: Rng) {
   pay(state.players[bbIndex], state.bb)
   state.currentBet = Math.max(...state.players.map((player) => player.streetBet))
   state.minRaise = state.bb
+  state.lastFull = state.currentBet
   for (const player of state.players) {
     player.acted = false
     player.canRaise = !player.folded && !player.allIn
@@ -336,15 +426,16 @@ function beginHand(state: PokerState, deck: Card[] | null, rng: Rng) {
   pushLog(state, `Hand ${state.handNo}.`)
   const actor = firstActor(state, (bbIndex + 1) % state.players.length)
   state.toAct = actor
-  if (actor === null) awardShowdown(state)
+  if (actor === null || bettingClosed(state)) awardShowdown(state)
 }
 
-export function createPoker(seats: SeatInfo[], rng: Rng, deck?: Card[]): PokerState {
+export function createPoker(seats: SeatInfo[], rng: Rng, deck?: Card[], chips?: number): PokerState {
+  const stack = startingStack(chips)
   const state: PokerState = {
     players: seats.map((seat) => ({
       id: seat.id,
       name: seat.name,
-      chips: STARTING_CHIPS,
+      chips: stack,
       hole: [],
       folded: false,
       allIn: false,
@@ -362,9 +453,13 @@ export function createPoker(seats: SeatInfo[], rng: Rng, deck?: Card[]): PokerSt
     toAct: null,
     currentBet: 0,
     minRaise: 20,
-    sb: 10,
-    bb: 20,
+    sb: BLINDS[0][0],
+    bb: BLINDS[0][1],
+    level: 0,
+    levelSince: pokerClock.now(),
+    outAtLevel: 0,
     handNo: 0,
+    stack,
     log: [],
     result: null,
   }
@@ -373,13 +468,33 @@ export function createPoker(seats: SeatInfo[], rng: Rng, deck?: Card[]): PokerSt
 }
 
 export function applyPoker(input: PokerState, playerId: string, action: GameAction, rng: Rng): Step<PokerState> {
+  if (!action || typeof action !== 'object') return { ok: false, error: 'You can’t do that right now.' }
+  const step = playPoker(input, playerId, action, rng)
+  if (!step.ok || action.type === 'continue') return step
+  // Remember the actor's move from its log line ("Nell raises to 40." -> "raises to 40").
+  const actor = step.state.players.find((player) => player.id === playerId)
+  const line = [...step.state.log].reverse().find((item) => actor && item.startsWith(`${actor.name} `))
+  // A new street clears what everyone said, so only label moves that stay on this street.
+  if (actor && line && step.state.phase === input.phase) actor.said = line.slice(actor.name.length + 1).replace(/\.$/, '')
+  return step
+}
+
+function playPoker(input: PokerState, playerId: string, action: GameAction, rng: Rng): Step<PokerState> {
   const state = structuredClone(input)
   if (action.type === 'continue') {
     if (state.phase !== 'complete' && state.phase !== 'match-over') return { ok: false, error: 'The hand is still going.' }
     if (state.phase === 'match-over') {
-      for (const player of state.players) player.chips = STARTING_CHIPS
+      for (const player of state.players) player.chips = state.stack ?? STARTING_CHIPS
       state.dealer = -1
       state.log = []
+      ;[state.sb, state.bb] = BLINDS[0]
+      state.level = 0
+      state.levelSince = pokerClock.now()
+      state.outAtLevel = 0
+      state.raisedOn = undefined
+      state.firstHand = state.handNo + 1
+    } else {
+      maybeRaiseBlinds(state)
     }
     beginHand(state, null, rng)
     return { ok: true, state }
@@ -415,7 +530,7 @@ export function applyPoker(input: PokerState, playerId: string, action: GameActi
     const before = actor.chips
     pay(actor, need)
     actor.acted = true
-    pushLog(state, before <= need ? `${actor.name} calls all in.` : `${actor.name} calls ${Math.min(before, need)}.`)
+    pushLog(state, before <= need ? `${actor.name} calls all in.` : `${actor.name} calls ${chipText(need)}.`)
     advance(state)
     return { ok: true, state }
   }
@@ -426,6 +541,8 @@ export function applyPoker(input: PokerState, playerId: string, action: GameActi
       return { ok: false, error: 'That amount does not fit your stack.' }
     }
     if (target < state.currentBet) {
+      // Short of the bet is only allowed as an all-in call.
+      if (target !== maxTo) return { ok: false, error: 'Raise at least to the current bet, or call.' }
       pay(actor, actor.chips)
       actor.acted = true
       pushLog(state, `${actor.name} calls all in.`)
@@ -448,9 +565,13 @@ export function applyPoker(input: PokerState, playerId: string, action: GameActi
     }
     pay(actor, target - actor.streetBet)
     const full = increment >= state.minRaise
-    if (full) {
-      state.minRaise = increment
+    const lastFull = state.lastFull ?? previous
+    // Short all-ins since the last full raise count together: enough of them reopen betting.
+    const reopens = full || actor.streetBet - lastFull >= state.minRaise
+    if (reopens) {
+      state.minRaise = Math.max(state.minRaise, full ? increment : actor.streetBet - lastFull)
       state.currentBet = actor.streetBet
+      state.lastFull = actor.streetBet
       for (const player of state.players) {
         if (player === actor || player.folded || player.allIn) continue
         player.acted = false
@@ -467,11 +588,14 @@ export function applyPoker(input: PokerState, playerId: string, action: GameActi
       }
     }
     actor.acted = true
-    pushLog(state, previous === 0 ? `${actor.name} bets ${actor.streetBet}.` : `${actor.name} raises to ${actor.streetBet}.`)
+    pushLog(
+      state,
+      allIn ? `${actor.name} goes all in for ${chipText(actor.streetBet)}.` : previous === 0 ? `${actor.name} bets ${chipText(actor.streetBet)}.` : `${actor.name} raises to ${chipText(actor.streetBet)}.`,
+    )
     advance(state)
     return { ok: true, state }
   }
-  return { ok: false, error: 'That action does not belong to this game.' }
+  return { ok: false, error: 'You can’t do that right now.' }
 }
 
 export function viewPoker(state: PokerState, playerId: string): PokerView {
@@ -497,6 +621,10 @@ export function viewPoker(state: PokerState, playerId: string): PokerView {
     board: state.board,
     pot: state.players.reduce((sum, player) => sum + player.committed, 0),
     handNo: state.handNo,
+    handsPlayed: state.handNo - (state.firstHand ?? 1) + 1,
+    blindsUp: state.raisedOn === state.handNo,
+    nextBlinds: BLINDS[(state.level ?? 0) + 1] ?? null,
+    blindsLeft: BLINDS[(state.level ?? 0) + 1] ? Math.max(0, (state.levelSince ?? pokerClock.now()) + LEVEL_MS - pokerClock.now()) : null,
     sb: state.sb,
     bb: state.bb,
     toActId: actor?.id ?? null,
@@ -508,7 +636,8 @@ export function viewPoker(state: PokerState, playerId: string): PokerView {
       streetBet: player.streetBet,
       folded: player.folded,
       allIn: player.allIn,
-      busted: player.chips === 0 && state.phase !== 'preflop' && player.hole.length === 0,
+      busted: player.chips === 0 && player.hole.length === 0,
+      committed: player.committed,
       dealer: index === state.dealer,
       smallBlind: index === state.smallBlind,
       bigBlind: index === state.bigBlind,
@@ -517,6 +646,7 @@ export function viewPoker(state: PokerState, playerId: string): PokerView {
         player.id === playerId
           ? player.hole
           : state.result?.revealed[player.id] ?? null,
+      said: player.said ?? null,
     })),
     legal,
     result: state.result,

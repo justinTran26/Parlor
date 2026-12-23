@@ -14,14 +14,7 @@ const types: Record<string, string> = {
 }
 
 const http = createServer(async (request, response) => {
-  let url: URL
-  try {
-    url = new URL(request.url ?? '/', 'http://localhost')
-  } catch {
-    response.writeHead(400)
-    response.end()
-    return
-  }
+  const url = new URL(request.url ?? '/', 'http://localhost')
   if (url.pathname === '/ws' || url.pathname === '/api/ws') {
     response.writeHead(426)
     response.end()

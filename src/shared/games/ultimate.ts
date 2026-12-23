@@ -40,6 +40,8 @@ export interface UltimateState {
   winner: Mark | 'draw' | null
   banner: string
   log: string[]
+  /** The cell played last, so the board can mark it. */
+  last?: { board: number; cell: number } | null
 }
 
 export interface UltimateView {
@@ -53,6 +55,7 @@ export interface UltimateView {
   log: string[]
   seats: { id: string; name: string; mark: Mark; turn: boolean }[]
   canPlay: boolean
+  last: { board: number; cell: number } | null
 }
 
 function log(state: UltimateState, line: string) {
@@ -86,6 +89,11 @@ function metaWinner(boards: LocalBoard[]): Mark | 'draw' | null {
   return null
 }
 
+// Actions arrive as raw JSON, so a string, float or null index must not slip through as a cell key.
+function onGrid(index: unknown): index is number {
+  return Number.isInteger(index) && (index as number) >= 0 && (index as number) <= 8
+}
+
 function freshBoard(): LocalBoard {
   return { cells: Array.from({ length: 9 }, () => null), winner: null }
 }
@@ -102,19 +110,22 @@ export function createUltimate(seats: SeatInfo[], _rng: Rng): UltimateState {
     winner: null,
     banner: `${players[0]?.name ?? 'X'} plays anywhere.`,
     log: [`${players[0]?.name ?? 'X'} is X. ${second} is O.`],
+    last: null,
   }
 }
 
 export function applyUltimate(input: UltimateState, playerId: string, action: GameAction, rng: Rng): Step<UltimateState> {
+  if (!action || typeof action !== 'object') return fail('You can’t do that right now.')
   if (action.type === 'continue' && input.phase === 'over') {
-    return { ok: true, state: createUltimate(input.players, rng) }
+    // Swap seats so the other player is X and moves first.
+    return { ok: true, state: createUltimate([...input.players].reverse(), rng) }
   }
   const state = structuredClone(input)
   if (state.phase !== 'play') return fail('This grid is finished.')
   const actor = state.players[state.turn]
   if (!actor || actor.id !== playerId) return fail('Wait for your turn.')
-  if (action.type !== 'place') return fail('That action is not available now.')
-  if (action.board < 0 || action.board > 8 || action.cell < 0 || action.cell > 8) return fail('That cell is not on the grid.')
+  if (action.type !== 'place') return fail('You can’t do that right now.')
+  if (!onGrid(action.board) || !onGrid(action.cell)) return fail('That cell is not on the grid.')
   const forced = state.next !== null && open(state.boards[state.next]) ? state.next : null
   if (forced !== null && action.board !== forced) return fail(`Play in the ${PLACE[forced]}.`)
   const board = state.boards[action.board]
@@ -123,6 +134,7 @@ export function applyUltimate(input: UltimateState, playerId: string, action: Ga
 
   const mark: Mark = state.turn === 0 ? 'x' : 'o'
   board.cells[action.cell] = mark
+  state.last = { board: action.board, cell: action.cell }
   settle(board)
   log(state, `${actor.name} plays the ${PLACE[action.cell]} of the ${PLACE[action.board]}.`)
   if (board.winner === mark) log(state, `${actor.name} takes the ${PLACE[action.board]}.`)
@@ -170,6 +182,7 @@ export function viewUltimate(state: UltimateState, playerId: string): UltimateVi
       turn: state.phase === 'play' && index === state.turn,
     })),
     canPlay: state.phase === 'play' && state.players[state.turn]?.id === playerId,
+    last: state.last ?? null,
   }
 }
 

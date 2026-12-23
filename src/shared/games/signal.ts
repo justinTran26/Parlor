@@ -29,6 +29,15 @@ export interface SignalState {
   winner: 'a' | 'b' | null
   log: string[]
   banner: string
+  /** Every clue on this board and the tiles each one turned over. */
+  history: SignalClue[]
+}
+
+export interface SignalClue {
+  team: 'a' | 'b'
+  word: string
+  count: number
+  picks: { text: string; owner: SignalOwner }[]
 }
 
 export interface SignalView {
@@ -50,6 +59,7 @@ export interface SignalView {
   canGuess: boolean
   canEnd: boolean
   winner: 'a' | 'b' | null
+  history: SignalClue[]
 }
 
 function log(state: SignalState, line: string) {
@@ -76,7 +86,25 @@ function passTurn(state: SignalState) {
   state.guessesLeft = 0
   state.madeGuess = false
   const lead = state.names[state.leads[state.turn]]
-  state.banner = `${lead} gives one word.`
+  state.banner = `${teamName(state.turn)}'s turn. ${lead} gives the clue.`
+}
+
+/** The covered tile a clue gives away: the same word, or one containing the other. */
+export function clueClash(tiles: { text: string; revealed: boolean }[], word: string) {
+  return tiles.find((tile) => {
+    if (tile.revealed) return false
+    const text = tile.text.toLowerCase()
+    return text === word || text.split(' ').some((part) => part.length > 2 && (word.includes(part) || part.includes(word)))
+  })
+}
+
+/** Why a clue can't be given, in the words the table shows, or null when it's fine. */
+export function clueError(tiles: { text: string; revealed: boolean }[], input: string) {
+  const word = input.trim().toLowerCase()
+  if (!/^[a-z]{2,20}$/.test(word)) return 'One word, letters only.'
+  const clash = clueClash(tiles, word)
+  if (clash) return `Too close to “${clash.text.replace(/\b\w/g, (letter) => letter.toUpperCase())}” on the board.`
+  return null
 }
 
 export function createSignal(seats: SeatInfo[], rng: Rng): SignalState {
@@ -118,7 +146,8 @@ export function createSignal(seats: SeatInfo[], rng: Rng): SignalState {
     madeGuess: false,
     winner: null,
     log: [`${teamName(start)} opens.`],
-    banner: `${names[leads[start]]} gives one word.`,
+    banner: `${teamName(start)} opens. ${names[leads[start]]} gives the clue.`,
+    history: [],
   }
 }
 
@@ -126,9 +155,15 @@ export function applySignal(input: SignalState, playerId: string, action: GameAc
   const state = structuredClone(input)
   if (state.phase === 'over') {
     if (action.type !== 'continue') return fail('This board is finished.')
+    // Each new board, the clue-giving passes to the next player on each team.
+    const nextLead = (team: 'a' | 'b') => {
+      const members = state.teams[team]
+      return members[(members.indexOf(state.leads[team]) + 1) % members.length]
+    }
+    const leads = { a: nextLead('a'), b: nextLead('b') }
     const seats: SeatInfo[] = [
-      ...state.teams.a.map((id) => ({ id, name: state.names[id], team: 'a' as const, lead: state.leads.a === id })),
-      ...state.teams.b.map((id) => ({ id, name: state.names[id], team: 'b' as const, lead: state.leads.b === id })),
+      ...state.teams.a.map((id) => ({ id, name: state.names[id], team: 'a' as const, lead: leads.a === id })),
+      ...state.teams.b.map((id) => ({ id, name: state.names[id], team: 'b' as const, lead: leads.b === id })),
     ]
     return { ok: true, state: createSignal(seats, rng) }
   }
@@ -137,10 +172,11 @@ export function applySignal(input: SignalState, playerId: string, action: GameAc
   const lead = state.leads[state.turn] === playerId
 
   if (action.type === 'clue' && state.phase === 'clue') {
-    if (!lead || team !== state.turn) return fail('The lead gives the code.')
+    if (!lead || team !== state.turn) return fail('Only the clue-giver gives clues.')
+    if (typeof action.word !== 'string') return fail('One word, letters only.')
+    const problem = clueError(state.tiles, action.word)
+    if (problem) return fail(problem)
     const word = action.word.trim().toLowerCase()
-    if (!/^[a-z]{2,20}$/.test(word)) return fail('Use one word, letters only.')
-    if (state.tiles.some((tile) => tile.text.toLowerCase() === word)) return fail('That word is already on the board.')
     const left = remaining(state, state.turn)
     if (!Number.isInteger(action.count) || action.count < 0 || action.count > left) {
       return fail(`The number has to be between 0 and ${left}.`)
@@ -149,7 +185,8 @@ export function applySignal(input: SignalState, playerId: string, action: GameAc
     state.guessesLeft = action.count === 0 ? 25 : action.count + 1
     state.madeGuess = false
     state.phase = 'guess'
-    state.banner = `${word} ${action.count}. ${state.names[state.teams[state.turn].find((id) => id !== state.leads[state.turn]) ?? ''] || 'The team'} guesses.`
+    state.banner = `“${word}” for ${action.count === 0 ? 'any number' : action.count}. ${teamName(state.turn)} guesses.`
+    state.history.push({ team: state.turn, word, count: action.count, picks: [] })
     log(state, `${state.names[playerId]} says “${word}” for ${action.count}.`)
     return { ok: true, state }
   }
@@ -169,19 +206,20 @@ export function applySignal(input: SignalState, playerId: string, action: GameAc
     tile.revealed = true
     state.madeGuess = true
     state.guessesLeft -= 1
+    state.history.at(-1)?.picks.push({ text: tile.text, owner: tile.owner })
     if (tile.owner === 'snare') {
       state.winner = state.turn === 'a' ? 'b' : 'a'
       state.phase = 'over'
-      state.banner = `${state.names[playerId]} hit the snare.`
+      state.banner = `${state.names[playerId]} turned over the snare.`
       log(state, state.banner)
       return { ok: true, state }
     }
     if (tile.owner === state.turn) {
-      log(state, `${tile.text} belongs to this team.`)
+      log(state, `${state.names[playerId]} picks ${tile.text}: ${teamName(state.turn)}.`)
       if (remaining(state, state.turn) === 0) {
         state.winner = state.turn
         state.phase = 'over'
-        state.banner = `${teamName(state.turn)} finds every word.`
+        state.banner = `${teamName(state.turn)} found all ${total(state, state.turn)}.`
         log(state, state.banner)
         return { ok: true, state }
       }
@@ -189,22 +227,22 @@ export function applySignal(input: SignalState, playerId: string, action: GameAc
       return { ok: true, state }
     }
     if (tile.owner === 'a' || tile.owner === 'b') {
-      log(state, `${tile.text} belongs to the other team.`)
+      log(state, `${state.names[playerId]} picks ${tile.text}: ${teamName(tile.owner)}. The turn passes.`)
       if (remaining(state, tile.owner) === 0) {
         state.winner = tile.owner
         state.phase = 'over'
-        state.banner = `${teamName(tile.owner)} finds every word.`
+        state.banner = `${teamName(state.turn)} turned over ${teamName(tile.owner)}’s last word.`
         log(state, state.banner)
         return { ok: true, state }
       }
     } else {
-      log(state, `${tile.text} is neutral.`)
+      log(state, `${state.names[playerId]} picks ${tile.text}: neutral. The turn passes.`)
     }
     passTurn(state)
     return { ok: true, state }
   }
 
-  return fail('That action is not available now.')
+  return fail('You can’t do that right now.')
 }
 
 export function viewSignal(state: SignalState, playerId: string): SignalView {
@@ -241,10 +279,12 @@ export function viewSignal(state: SignalState, playerId: string): SignalView {
     canGuess: state.phase === 'guess' && !youAreLead && yourTeam === state.turn,
     canEnd: state.phase === 'guess' && state.madeGuess && !youAreLead && yourTeam === state.turn,
     winner: state.winner,
+    history: state.history ?? [],
   }
 }
 
-export function signalChat(state: SignalState, playerId: string): { public: boolean } {
+export function signalChat(state: SignalState, playerId: string): { public: boolean; note?: string } {
   const leading = state.leads.a === playerId || state.leads.b === playerId
-  return { public: !(leading && state.phase !== 'over') }
+  if (leading && state.phase !== 'over') return { public: false, note: 'Clue-givers can’t chat during the game.' }
+  return { public: true }
 }

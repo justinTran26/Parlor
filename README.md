@@ -1,12 +1,10 @@
 # Parlor
 
-Browser games for a group of friends. Pick a game, send the invite link or read out the four-character room code, and play. No accounts and nothing to install for the people you invite.
+Card and party games for a group of friends, played in the browser. Send a link, take a seat, and bots fill the empty chairs. No accounts and nothing to install.
 
-- **Six games**, from a solo round of solitaire to an eight-player poker table.
-- **Bots** for the empty seats, so you can start without a full group.
-- **Table chat** in every room.
-- **Your seat is kept** if you refresh the page or your connection drops briefly.
-- **Hidden cards stay hidden.** The server only sends your browser another player’s cards when the game reveals them, such as at a poker showdown.
+**Play it at [parlor-whww.vercel.app](https://parlor-whww.vercel.app).**
+
+![Parlor. Pull up a chair.](public/og.png)
 
 ## Games
 
@@ -14,25 +12,28 @@ Browser games for a group of friends. Pick a game, send the invite link or read 
 | --- | --- | --- |
 | President | 3–6 | Get rid of your cards first. Last place gives up its best cards next hand. |
 | Codeword | 4–8 | Two teams, one-word clues, and a 25-word board with one word to avoid. |
-| Poker | 2–8 | No-limit Texas hold’em with 1,000 table chips each. No real money. |
+| Poker | 2–8 | Texas hold’em with table chips and rising blinds. No real money. |
 | Imposter | 3–8 | Everyone knows the word except one player, who has to blend in. |
 | Ultimate | 2 | Tic-tac-toe on nine boards, where your move picks your opponent’s board. |
 | Solitaire | 1 | Klondike, turning one card at a time. |
 
-The rules for each game are in the app, under **How to play**, before the cards are dealt.
+The rules for each game are in the app, under **How to play**.
 
 Codeword and Imposter are original takes on familiar party styles. They do not use another publisher’s name or card art.
 
 Rummy, Council, and Cascade are also in the code, but they are off the menu for now.
 
-## How to play with friends
+## Ways to play
 
-1. Enter a name and pick a game.
-2. Choose the number of seats and **Friends**, then **Open the table**. Choose **Bots** instead to start right away against the computer.
-3. Press **Invite** to copy a link to the table, or share the room code.
-4. Press **Deal** once every seat is taken. **Add a bot** fills a seat nobody is using.
+- **Friends.** Open a table and send the invite link or the four-character code. Fill any spare seats with bots.
+- **Just me.** Bots take the other seats and the game starts right away.
+- **One phone.** Imposter and Ultimate can be passed around on a single phone.
 
-Nobody can join after a game starts, and the table closes if a player leaves partway through. The bots play simple moves and are there to fill seats, not to be tough opponents.
+If you refresh or lose your connection, your seat is held. After a minute away mid-game a bot plays it for you until you are back. If you leave for good, a bot takes over so everyone else can finish.
+
+## Make it yours
+
+Settings has seven color palettes, light and dark mode, sound effects, music, animation speed, and bot speed. On an iPhone, Parlor can also be added to the Home Screen from Safari. Your choices and recent results stay on your device.
 
 ## Run it locally
 
@@ -47,23 +48,30 @@ npm run dev
 
 Open `http://localhost:5173`. The game server listens on port `8787`.
 
-To play with someone on the same network, open the app at your computer’s network address instead of `localhost`, so the invite link works for them too. The dev server accepts connections from other devices, so only run it on a network you trust.
+You do not need a database to play locally. Without Redis settings, tables are kept in memory and end when the server restarts.
+
+The dev server accepts connections from other devices on your network, so only run it on a network you trust.
 
 ## Scripts
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Runs the web app and game server together |
-| `npm test` | Runs the game rule and room tests |
+| `npm test` | Runs the rule, bot, and multiplayer tests, including thousands of simulated games |
 | `npm run typecheck` | Checks the TypeScript types |
-| `npm run build` | Builds the web app into `dist` |
+| `npm run build` | Builds the web app into `dist` and regenerates `api/ws.js` |
 | `npm start` | Runs the game server, which also serves `dist` on port `8787` |
 
 ## Hosting it
 
-Run `npm run build`, then `npm start`. One Node process serves both the app and the games. Set `PORT` to use a port other than `8787`.
+**On Vercel.** Connect an Upstash Redis database so every copy of the server can find the same tables. Parlor reads either pair of settings:
 
-The repo also has a Vercel setup in `api/ws.ts` and `vercel.json`. Rooms live in the memory of a single server process, so if a host runs more than one copy, players on different copies cannot see each other’s tables.
+- `KV_REST_API_URL` and `KV_REST_API_TOKEN`
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`
+
+Vercel runs `api/ws.js`, which is generated from `src/server`. Run `npm run build` and commit that file whenever the server or the game rules change.
+
+**Anywhere else.** Run `npm run build`, then `npm start`. One Node process serves both the app and the games, and Redis is optional. Set `PORT` to use a port other than `8787`.
 
 ## How it works
 
@@ -72,16 +80,15 @@ Parlor is written in TypeScript, with React and Vite in the browser and Node.js 
 | Path | What is there |
 | --- | --- |
 | `src/client` | The React app |
-| `src/server` | Tables, bots, and WebSocket connections |
+| `src/server` | Tables, bots, storage, and WebSocket connections |
 | `src/shared` | Game rules and the messages both sides use |
-| `api` | The entry point for Vercel |
+| `api` | The generated server file for Vercel |
+| `scripts` | The script that generates it |
 
-The server holds every deck and checks every move. After each one, it sends each player a view with only what they are allowed to see.
-
-There is no database. Restarting the server ends any game in progress.
+At an online table, the server holds every deck and checks every move. It sends each player only what they are allowed to see. With Redis connected, a table is kept for six hours after its last move.
 
 ## Not built yet
 
 - Accounts, so a player is more than a name on one device.
-- Stats for games played and how they turned out.
-- Game settings, such as blinds, score targets, and house rules.
+- Stats that follow you between devices.
+- More game settings, such as score targets and house rules.

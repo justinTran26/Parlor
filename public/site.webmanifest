@@ -1,0 +1,15 @@
+{
+  "name": "Parlor",
+  "short_name": "Parlor",
+  "description": "President, Codeword, Poker, Imposter and more, played with friends.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f4d3a",
+  "theme_color": "#0f4d3a",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

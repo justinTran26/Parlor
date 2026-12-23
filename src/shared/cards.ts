@@ -28,6 +28,17 @@ export function mulberry32(seed: number): Rng {
   }
 }
 
+/** Jokers (President only) sit above every rank: one red, one black. */
+export const JOKER = 16
+
+export function isJoker(card: Card) {
+  return card.rank === JOKER
+}
+
+export function jokers(): Card[] {
+  return [{ suit: 'hearts', rank: JOKER }, { suit: 'spades', rank: JOKER }]
+}
+
 export function standardDeck(): Card[] {
   const cards: Card[] = []
   for (const suit of SUITS) {
@@ -52,10 +63,12 @@ export function cardKey(card: Card): string {
 }
 
 export function cardLabel(card: Card): string {
+  if (card.rank === JOKER) return card.suit === 'hearts' ? 'red Joker' : 'black Joker'
   return `${RANK_LABEL[card.rank]}${SUIT_LABEL[card.suit]}`
 }
 
 export function rankLabel(rank: number): string {
+  if (rank === JOKER) return 'Joker'
   return RANK_LABEL[rank] ?? String(rank)
 }
 
@@ -78,6 +91,3 @@ export function takeCards(hand: Card[], keys: string[]): { taken: Card[]; rest: 
   return { taken, rest }
 }
 
-export function sameCards(cards: Card[]): boolean {
-  return cards.length > 0 && cards.every((card) => card.rank === cards[0].rank)
-}

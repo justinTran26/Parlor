@@ -22,10 +22,10 @@ export interface GameModule {
   min: number
   max: number
   teams: boolean
-  create: (seats: SeatInfo[], rng: Rng, options?: { category?: string }) => unknown
+  create: (seats: SeatInfo[], rng: Rng, options?: { category?: string; used?: string[]; chips?: number }) => unknown
   apply: (state: unknown, playerId: string, action: GameAction, rng: Rng) => Step<unknown>
   view: (state: unknown, playerId: string) => { kind: string }
-  chat: (state: unknown, playerId: string) => { public: boolean }
+  chat: (state: unknown, playerId: string) => { public: boolean; note?: string }
 }
 
 export const GAMES: GameModule[] = [
@@ -55,10 +55,13 @@ export const GAMES: GameModule[] = [
     players: '3–6',
     blurb: 'Climbing ranks. Last place gives up the best cards.',
     rules: [
-      'Twos are highest, then aces, down to threes. Suits do not matter. Hands are shown low to high so sets sit together. The deck itself is shuffled.',
-      'Lead one to four cards of one rank. The next player matches that count with a higher rank, or passes. Passing does not lock you out: if someone else plays, you may play when it comes around.',
-      'The pile clears when everyone else has passed the last play. That player leads again. If they are already out, the next player who still has cards leads.',
-      'The first hand has no roles. Whoever has the 3 of clubs leads, and that card has to be part of the opening play.',
+      'Jokers are highest, then twos, then aces, down to threes. Suits don’t matter.',
+      'Lead one to four cards of one rank. Going around the table, each player gets one turn on the pile: match that count with a higher rank, or pass.',
+      'Twos beat bigger sets: one 2 beats a pair, two 2s beat three of a kind, three 2s beat four.',
+      'A joker, played on its own, wins the pile on the spot. It clears, and you lead the next one.',
+      'Once everyone has had their turn, the pile clears and whoever played last leads the next one. If they just went out, the next player who still has cards leads.',
+      'A series is three or more plays in a row on one pile, all the same size, each climbing by the same step: 3-4-5, 2-4-6, or 3-6-9, as singles, pairs, or bigger sets. Everyone who played in it drops their lowest card. Each play that carries it on (8 after 2-4-6) drops one more for whoever made it.',
+      'The first hand has no roles. Whoever has the 3 of clubs starts, and can lead anything.',
       'Play again writes the roles beside the names that earned them: President, Vice President, Vice Asshole, and Asshole. Everyone else stays unlabeled.',
       'On that next hand, the Asshole’s two best cards go to the President, who chooses two cards to give back. With four or more, Vice Asshole and Vice President do the same with one card. The President leads.',
     ],
@@ -80,7 +83,7 @@ export const GAMES: GameModule[] = [
       'The board has 25 words. The opening team has 9, the other has 8, seven are neutral, and one is the snare.',
       'The lead gives a single word and a number. The team may make that many guesses, plus one. Zero means they may keep going.',
       'Your own word scores. The other team’s word scores for them and ends your turn. A neutral word ends your turn. The snare loses the game. Make at least one guess before ending the turn.',
-      'Leads do not guess, and their chat is closed so the code stays to one word.',
+      'Clue-givers don’t guess, and can’t chat during the game.',
     ],
     min: 4,
     max: 8,
@@ -136,16 +139,16 @@ export const GAMES: GameModule[] = [
     players: '2–8',
     blurb: 'Texas hold’em with table chips. Nothing to cash out.',
     rules: [
-      'Each player starts with 1,000 chips. Blinds are 10 and 20.',
+      'Each player starts with 1,000 chips. Blinds start at 10 and 20, and go up whenever someone is knocked out, or every 15 minutes.',
       'Two hole cards, dealt clockwise from the seat left of the dealer. Then a flop, turn, and river. One card is burned before each of those streets. Bet, call, raise, or fold.',
       'Heads-up, the dealer posts the small blind and acts first. With three or more, the small blind is left of the dealer and the seat after the big blind acts first.',
       'The best five-card hand from your hole cards and the board takes the pot. Ties split it.',
-      'Play continues until one player has the chips. There is no buy-in and no cash-out.',
+      'Everyone starts with the same stack, picked before the deal. Play continues until one player has all the chips.',
     ],
     min: 2,
     max: 8,
     teams: false,
-    create: (seats, rng) => createPoker(seats, rng),
+    create: (seats, rng, options) => createPoker(seats, rng, undefined, options?.chips),
     apply: (state, playerId, action, rng) => applyPoker(state as never, playerId, action, rng),
     view: (state, playerId) => viewPoker(state as never, playerId),
     chat: () => pokerChat(),
@@ -158,7 +161,7 @@ export const GAMES: GameModule[] = [
     rules: [
       'Pick a category before the deal. The word is chosen at random from that list.',
       'Everyone sees the same word except one player, who is the Imposter.',
-      'In turn, each player says a single related word. The Imposter has to blend in.',
+      'In turn, each player says a single related word, never the word itself or its plural. The Imposter has to blend in.',
       'Then everyone votes. Only a clear vote on the Imposter counts. A tie, or a vote on anyone else, starts another round of words. The word and the Imposter stay the same.',
       'When the Imposter is found, they get one guess at the word. Naming it wins the round. A wrong guess wins it for the table.',
     ],
@@ -198,7 +201,7 @@ export const GAMES: GameModule[] = [
       'Seven columns. The last card of each is face up. The rest of the deck is the stock.',
       'Turn one card from the stock onto the waste. When the stock is empty, turn the waste back over.',
       'On the table, build down in alternating colors. Only a king fills an empty column. A face-down card turns up when you uncover it.',
-      'Aces start the four piles above. Build those up by suit. The deck is up when every card is there.',
+      'Aces start the four piles above. Build those up by suit. You win when every card is up there.',
     ],
     min: 1,
     max: 1,

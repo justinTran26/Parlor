@@ -3,10 +3,36 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f3eadc" />
+    <meta name="theme-color" content="#0f4d3a" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="color-scheme" content="light dark" />
     <title>Parlor</title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      // The room's look, set before the first paint so a load never flashes the wrong colours.
+      try {
+        var root = document.documentElement, theme = localStorage.getItem('parlor-theme'), palette = localStorage.getItem('parlor-palette'), motion = localStorage.getItem('parlor-motion')
+        root.dataset.theme = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light'
+        if (palette && palette !== 'parlor') root.dataset.palette = palette
+        if (motion === 'calm' || motion === 'snappy') root.dataset.speed = motion
+      } catch (e) {}
+    </script>
+    <meta name="description" content="President, Codeword, Poker, Imposter and a couple more, played with friends in the browser. Send a link; bots fill the empty seats." />
+    <meta property="og:site_name" content="Parlor" />
+    <meta property="og:title" content="Pull up a chair at Parlor" />
+    <meta property="og:description" content="Tap the link to take a seat." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://parlor-whww.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="64x64" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Parlor" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   </head>
   <body>
     <div id="root"></div>

@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { attachSockets } from '../src/server/sockets'
+import { attachSockets } from './sockets'
 
 const server = createServer((_request, response) => {
   response.writeHead(426, { 'content-type': 'text/plain; charset=utf-8' })

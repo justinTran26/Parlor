@@ -1,7 +1,10 @@
 {
   "functions": {
-    "api/ws.ts": {
+    "api/ws.js": {
       "maxDuration": 300
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/((?!api/|assets/)[^.]*)", "destination": "/index.html" }
+  ]
 }

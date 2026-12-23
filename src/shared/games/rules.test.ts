@@ -1,3 +1,4 @@
+import { settleDrops } from './president-test-kit'
 import { describe, expect, it } from 'vitest'
 import type { GameId } from '../actions'
 import { cardKey, mulberry32, shuffle, standardDeck, type Card } from '../cards'
@@ -67,8 +68,10 @@ function presidentAction(state: PresidentState, random: () => number) {
   for (const group of groups.values()) {
     for (let count = 1; count <= Math.min(4, group.length); count++) {
       const cards = group.slice(0, count)
-      const value = cards[0].rank === 2 ? 15 : cards[0].rank
-      if (state.trick && (count !== state.trick.count || value <= state.trick.rank)) continue
+      const value = cards[0].rank === 16 ? 16 : cards[0].rank === 2 ? 15 : cards[0].rank
+      // A joker goes alone and beats any pile.
+      if (value === 16 && count > 1) continue
+      if (state.trick && value !== 16 && (count !== state.trick.count || value <= state.trick.rank)) continue
       if (state.needClubThree && !cards.some((item) => item.rank === 3 && item.suit === 'clubs')) continue
       plays.push(cards)
     }
@@ -296,43 +299,80 @@ describe('president and rummy', () => {
     expect(viewPresident(state, 'ava').seats.every((seat) => seat.title === '')).toBe(true)
   })
 
-  it('requires the 3 of clubs on the first lead', () => {
+  it('starts the first hand with the 3 of clubs holder, who can lead anything', () => {
     const state = createPresident(seats(['Ava', 'Ben', 'Cho']), mulberry32(11))
     const opener = state.players[state.current]
     const three = opener.hand.find((item) => item.rank === 3 && item.suit === 'clubs')
     expect(three).toBeTruthy()
     expect(viewPresident(state, opener.id).needClub).toBe(true)
-    const other = opener.hand.find((item) => cardKey(item) !== cardKey(three!))!
-    expect(applyPresident(state, opener.id, { type: 'play', cards: [cardKey(other)] }, rng).ok).toBe(false)
+    const other = opener.hand.find((item) => cardKey(item) !== cardKey(three!) && item.rank !== 3)!
+    expect(applyPresident(state, opener.id, { type: 'play', cards: [cardKey(other)] }, rng).ok).toBe(true)
     expect(applyPresident(state, opener.id, { type: 'play', cards: [cardKey(three!)] }, rng).ok).toBe(true)
   })
 
-  it('lets a player who passed come back, then clears the pile when everyone else passes', () => {
+  it('gives each player one turn per pile, then the last player to play leads', () => {
+    // Ava plays a 3, Ben a 4, Cho a 6 (not a series). Nobody plays twice: the pile clears and Cho leads.
+    const state = hand(['Ava', 'Ben', 'Cho'], [[card(3, 'hearts'), card(9, 'clubs')], [card(4, 'hearts'), card(10, 'spades')], [card(6, 'diamonds'), card(5, 'clubs')]])
+    let next = applyPresident(state, 'ava', { type: 'play', cards: [cardKey(card(3, 'hearts'))] }, rng)
+    if (!next.ok) throw new Error(next.error)
+    next = applyPresident(next.state, 'ben', { type: 'play', cards: [cardKey(card(4, 'hearts'))] }, rng)
+    if (!next.ok) throw new Error(next.error)
+    next = applyPresident(next.state, 'cho', { type: 'play', cards: [cardKey(card(6, 'diamonds'))] }, rng)
+    if (!next.ok) throw new Error(next.error)
+    expect(next.state.trick).toBeNull()
+    expect(next.state.players[next.state.current].id).toBe('cho')
+    expect(applyPresident(next.state, 'ava', { type: 'play', cards: [cardKey(card(9, 'clubs'))] }, rng).ok).toBe(false)
+  })
+
+  it('lets a lone joker take the pile, and its player lead the next one', () => {
+    const joker = { rank: 16, suit: 'hearts' as const }
+    const state = hand(['Ava', 'Ben', 'Cho'], [[card(9, 'clubs'), card(9, 'hearts')], [joker, card(4, 'hearts')], [card(5, 'diamonds'), card(6, 'clubs')]])
+    let next = applyPresident(state, 'ava', { type: 'play', cards: [cardKey(card(9, 'clubs')), cardKey(card(9, 'hearts'))] }, rng)
+    if (!next.ok) throw new Error(next.error)
+    // A joker beats a pair on its own, clears the pile, and Ben leads again straight away.
+    next = applyPresident(next.state, 'ben', { type: 'play', cards: [cardKey(joker)] }, rng)
+    if (!next.ok) throw new Error(next.error)
+    expect(next.state.trick).toBeNull()
+    expect(next.state.players[next.state.current].id).toBe('ben')
+  })
+
+  it('keeps a joker on its own', () => {
+    const red = { rank: 16, suit: 'hearts' as const }
+    const black = { rank: 16, suit: 'spades' as const }
+    const state = hand(['Ava', 'Ben', 'Cho'], [[red, black, card(3, 'clubs')], [card(4, 'hearts')], [card(5, 'diamonds')]])
+    expect(applyPresident(state, 'ava', { type: 'play', cards: [cardKey(red), cardKey(black)] }, rng).ok).toBe(false)
+  })
+
+  it('lets one fewer 2s beat a bigger set', () => {
+    const state = hand(['Ava', 'Ben', 'Cho'], [[card(9, 'clubs'), card(9, 'hearts'), card(9, 'spades')], [card(2, 'hearts'), card(2, 'clubs'), card(4, 'hearts')], [card(2, 'diamonds'), card(6, 'clubs')]])
+    let next = applyPresident(state, 'ava', { type: 'play', cards: ['9c', '9h', '9s'] }, rng)
+    if (!next.ok) throw new Error(next.error)
+    // One 2 is not enough against three 9s; two 2s are.
+    expect(applyPresident(next.state, 'ben', { type: 'play', cards: ['2h'] }, rng).ok).toBe(false)
+    next = applyPresident(next.state, 'ben', { type: 'play', cards: ['2h', '2c'] }, rng)
+    if (!next.ok) throw new Error(next.error)
+    // A single 2 cannot beat a pair of 2s.
+    expect(applyPresident(next.state, 'cho', { type: 'play', cards: ['2d'] }, rng).ok).toBe(false)
+
+    const pair = hand(['Ava', 'Ben', 'Cho'], [[card(8, 'clubs'), card(8, 'hearts')], [card(2, 'hearts'), card(4, 'hearts')], [card(5, 'diamonds')]])
+    const led = applyPresident(pair, 'ava', { type: 'play', cards: ['8c', '8h'] }, rng)
+    if (!led.ok) throw new Error(led.error)
+    expect(applyPresident(led.state, 'ben', { type: 'play', cards: ['2h'] }, rng).ok).toBe(true)
+  })
+
+  it('counts a pass as your turn on the pile', () => {
+    // Ava leads, Ben passes, Cho plays higher. Ava has had her turn, so the pile clears for Cho.
     const state = hand(['Ava', 'Ben', 'Cho'], [[card(4, 'clubs'), card(3, 'hearts')], [card(7, 'hearts'), card(10, 'spades')], [card(8, 'diamonds'), card(6, 'clubs')]])
-    const lead = applyPresident(state, 'ava', { type: 'play', cards: [cardKey(card(4, 'clubs'))] }, rng)
-    expect(lead.ok).toBe(true)
-    if (!lead.ok) return
-    const passed = applyPresident(lead.state, 'ben', { type: 'pass' }, rng)
-    expect(passed.ok).toBe(true)
-    if (!passed.ok) return
-    const higher = applyPresident(passed.state, 'cho', { type: 'play', cards: [cardKey(card(8, 'diamonds'))] }, rng)
-    expect(higher.ok).toBe(true)
-    if (!higher.ok) return
-    const avaStill = applyPresident(higher.state, 'ava', { type: 'pass' }, rng)
-    expect(avaStill.ok).toBe(true)
-    if (!avaStill.ok) return
-    const back = applyPresident(avaStill.state, 'ben', { type: 'play', cards: [cardKey(card(10, 'spades'))] }, rng)
-    expect(back.ok).toBe(true)
-    if (!back.ok) return
-    const choPass = applyPresident(back.state, 'cho', { type: 'pass' }, rng)
-    expect(choPass.ok).toBe(true)
-    if (!choPass.ok) return
-    const avaPass = applyPresident(choPass.state, 'ava', { type: 'pass' }, rng)
-    expect(avaPass.ok).toBe(true)
-    if (!avaPass.ok) return
-    expect(avaPass.state.phase).toBe('play')
-    expect(avaPass.state.trick).toBeNull()
-    expect(avaPass.state.players[avaPass.state.current].id).toBe('ben')
+    let next = applyPresident(state, 'ava', { type: 'play', cards: [cardKey(card(4, 'clubs'))] }, rng)
+    if (!next.ok) throw new Error(next.error)
+    next = applyPresident(next.state, 'ben', { type: 'pass' }, rng)
+    if (!next.ok) throw new Error(next.error)
+    expect(viewPresident(next.state, 'ava').seats.find((seat) => seat.id === 'ben')?.passed).toBe(true)
+    next = applyPresident(next.state, 'cho', { type: 'play', cards: [cardKey(card(8, 'diamonds'))] }, rng)
+    if (!next.ok) throw new Error(next.error)
+    expect(next.state.trick).toBeNull()
+    expect(next.state.players[next.state.current].id).toBe('cho')
+    expect(viewPresident(next.state, 'ava').seats.some((seat) => seat.passed)).toBe(false)
   })
 
   it('ends the hand when only one player still has cards', () => {
@@ -373,7 +413,7 @@ describe('president and rummy', () => {
     const second = createPresident(seats(['Ava', 'Ben', 'Cho', 'Dee']), mulberry32(5))
     expect(deckOrder(first)).not.toEqual(deckOrder(second))
     expect(deckOrder(first)).not.toEqual(standardDeck().map(cardKey))
-    expect(new Set(first.players.flatMap((player) => player.hand.map(cardKey))).size).toBe(52)
+    expect(new Set(first.players.flatMap((player) => player.hand.map(cardKey))).size).toBe(54)
     expect(shuffle(standardDeck(), Math.random).map(cardKey)).not.toEqual(standardDeck().map(cardKey))
 
     const done = createPresident(seats(['Ava', 'Ben', 'Cho', 'Dee']), mulberry32(6))
@@ -405,7 +445,7 @@ describe('president and rummy', () => {
     expect(playing.state.phase).toBe('play')
     expect(playing.state.needClubThree).toBe(false)
     expect(playing.state.players[playing.state.current].id).toBe('ava')
-    expect(new Set(playing.state.players.flatMap((player) => player.hand.map(cardKey))).size).toBe(52)
+    expect(new Set(playing.state.players.flatMap((player) => player.hand.map(cardKey))).size).toBe(54)
   })
 
   it('finishes random hands instead of circling after the last cards are played', () => {
@@ -421,7 +461,7 @@ describe('president and rummy', () => {
         const result = applyPresident(state, player.id, presidentAction(state, random), random)
         expect(result.ok).toBe(true)
         if (!result.ok) return
-        state = result.state
+        state = settleDrops(result.state)
       }
       expect(state.phase).toBe('between')
       expect(state.finished).toHaveLength(count)
@@ -566,8 +606,9 @@ describe('full games finish', () => {
     expect(shuffle(deck, mulberry32(1)).map(cardKey)).toEqual(shuffled.map(cardKey))
     const dealt = createPresident(seats(['Ava', 'Ben', 'Cho', 'Dee']), mulberry32(4))
     const keys = dealt.players.flatMap((player) => player.hand.map(cardKey))
-    expect(keys).toHaveLength(52)
-    expect(new Set(keys).size).toBe(52)
+    // President plays with the two jokers on top of the standard deck.
+    expect(keys).toHaveLength(54)
+    expect(new Set(keys).size).toBe(54)
   })
 
   it('checks a hold’em hand down to a showdown', () => {
@@ -692,6 +733,86 @@ describe('blank', () => {
     }
   })
 
+  it('keeps what the caught Imposter guessed, and shows it once the game is over', () => {
+    let state = createBlank(seats(['Ava', 'Ben', 'Cho']), mulberry32(4))
+    for (const player of [...state.players]) {
+      const said = applyBlank(state, state.players[(state.start + state.turn) % 3].id, { type: 'hint', word: player.id === state.blankId ? 'maybe' : 'clue' }, rng)
+      if (said.ok) state = said.state
+    }
+    for (const player of state.players) {
+      const target = player.id === state.blankId ? state.players.find((item) => item.id !== player.id)!.id : state.blankId
+      const voted = applyBlank(state, player.id, { type: 'pick', target }, rng)
+      if (voted.ok) state = voted.state
+    }
+    expect(state.phase).toBe('guess')
+    expect(viewBlank(state, state.blankId).guessed).toBeNull()
+    const wrong = applyBlank(state, state.blankId, { type: 'guess', word: '  Pizza  Pie ' }, rng)
+    expect(wrong.ok).toBe(true)
+    if (wrong.ok) {
+      expect(wrong.state.winner).toBe('table')
+      for (const player of state.players) expect(viewBlank(wrong.state, player.id).guessed).toBe('pizza pie')
+    }
+    const right = applyBlank(state, state.blankId, { type: 'guess', word: state.word.toUpperCase() }, rng)
+    expect(right.ok && right.state.winner).toBe('blank')
+    if (right.ok) expect(viewBlank(right.state, state.players[0].id).guessed).toBe(state.word)
+    // Nothing is carried into the next word.
+    if (right.ok) {
+      const again = applyBlank(right.state, state.players[0].id, { type: 'continue' }, rng)
+      expect(again.ok && viewBlank(again.state, state.players[0].id).guessed).toBeNull()
+    }
+  })
+
+  it('hides vote counts until the vote closes, and keeps each player’s earlier words', () => {
+    let state = createBlank(seats(['Ava', 'Ben', 'Cho']), mulberry32(4), { start: 0 })
+    for (const word of ['one', 'two', 'three']) {
+      const said = applyBlank(state, state.players[state.turn].id, { type: 'hint', word }, rng)
+      if (said.ok) state = said.state
+    }
+    const innocents = state.players.filter((player) => player.id !== state.blankId)
+    const first = applyBlank(state, state.players[0].id, { type: 'pick', target: state.players[0].id === innocents[0].id ? innocents[1].id : innocents[0].id }, rng)
+    expect(first.ok).toBe(true)
+    if (!first.ok) return
+    state = first.state
+    for (const player of state.players) {
+      const view = viewBlank(state, player.id)
+      expect(view.players.every((item) => item.votes === null)).toBe(true)
+      expect(view.players.find((item) => item.id === state.players[0].id)!.voted).toBe(true)
+    }
+    for (const player of state.players.slice(1)) {
+      const voted = applyBlank(state, player.id, { type: 'pick', target: player.id === innocents[0].id ? innocents[1].id : innocents[0].id }, rng)
+      if (voted.ok) state = voted.state
+    }
+    expect(state.round).toBe(2)
+    const view = viewBlank(state, state.players[0].id)
+    expect(view.players.map((player) => player.past)).toEqual([['one'], ['two'], ['three']])
+    expect(view.players.every((player) => player.clue === null)).toBe(true)
+  })
+
+  it('opens each new word one seat on from where the last word opened', () => {
+    let state = createBlank(seats(['Ava', 'Ben', 'Cho']), mulberry32(4), { start: 0 })
+    const innocents = state.players.filter((player) => player.id !== state.blankId)
+    // Three rounds move the round's first speaker round the whole table.
+    for (let round = 1; round <= 3; round++) {
+      for (let turn = 0; turn < 3; turn++) {
+        const speaker = state.players[(state.start + state.turn) % 3]
+        const said = applyBlank(state, speaker.id, { type: 'hint', word: `word${'abc'[round - 1]}${'xyz'[turn]}` }, rng)
+        if (said.ok) state = said.state
+      }
+      for (const player of state.players) {
+        const voted = applyBlank(state, player.id, { type: 'pick', target: player.id === innocents[0].id ? innocents[1].id : innocents[0].id }, rng)
+        if (voted.ok) state = voted.state
+      }
+    }
+    expect(state.phase).toBe('over')
+    const deal = viewBlank(state, state.players[0].id).deal
+    const again = applyBlank(state, state.players[0].id, { type: 'continue' }, rng)
+    expect(again.ok).toBe(true)
+    if (again.ok) {
+      expect(again.state.start).toBe(1)
+      expect(viewBlank(again.state, state.players[0].id).deal).toBe(deal + 1)
+    }
+  })
+
   it('keeps the same word when the Imposter is not voted out', () => {
     let state = createBlank(seats(['Ava', 'Ben', 'Cho']), mulberry32(4))
     for (const player of state.players) {
@@ -714,9 +835,12 @@ describe('blank', () => {
     expect(state.turn).toBe(0)
     expect(state.players.every((player) => player.clue === null && player.vote === null)).toBe(true)
     expect(state.reason).toBe('')
-    expect(state.log.some((line) => line === 'The Imposter stays. Same word. Another round.')).toBe(true)
+    expect(state.log.some((line) => line.endsWith('Same word, round 2.'))).toBe(true)
+    expect(state.banner).toMatch(/was not the Imposter\. Round 2 of 3/)
     expect(state.log.some((line) => line.toLowerCase().includes(word))).toBe(false)
-    const again = applyBlank(state, state.players[0].id, { type: 'hint', word: 'soft' }, rng)
+    // Round 2 starts one seat later.
+    expect(applyBlank(state, state.players[0].id, { type: 'hint', word: 'soft' }, rng).ok).toBe(false)
+    const again = applyBlank(state, state.players[1].id, { type: 'hint', word: 'soft' }, rng)
     expect(again.ok).toBe(true)
   })
 
@@ -728,15 +852,16 @@ describe('blank', () => {
     for (let step = 0; step < 6; step++) {
       const state = room.state as { phase: string; turn: number; players: { id: string; name: string }[]; blankId: string }
       if (state.phase !== 'clue') break
-      const speaker = state.players[state.turn]
+      const start = (state as { start?: number }).start ?? 0
+      const speaker = state.players[(start + state.turn) % state.players.length]
       const said = speaker.id === state.blankId ? 'maybe' : word === 'bread' ? 'soup' : 'bread'
       expect(applyMessage(room, speaker.id, { type: 'action', action: { type: 'hint', word: said } })).toBeNull()
     }
     const texts = present(room, opened.seat.id).chat.map((line) => line.text)
-    expect(texts).toContain('Words')
+    const words = texts.find((line) => line.startsWith('Words: '))
     const state = room.state as { phase: string; players: { id: string; name: string }[]; blankId: string }
     expect(state.phase).toBe('vote')
-    for (const player of state.players) expect(texts.some((line) => line.startsWith(`${player.name}:`))).toBe(true)
+    for (const player of state.players) expect(words).toContain(`${player.name} "`)
     const innocents = state.players.filter((player) => player.id !== state.blankId)
     for (const player of state.players) {
       const target = player.id === innocents[0].id ? innocents[1].id : innocents[0].id
@@ -746,8 +871,11 @@ describe('blank', () => {
     expect((room.state as { phase: string; round: number }).phase).toBe('clue')
     expect((room.state as { round: number }).round).toBe(2)
     const after = present(room, opened.seat.id).chat.map((line) => line.text)
-    expect(after).toContain('Votes')
-    expect(after).toContain('The Imposter stays. Same word. Another round.')
+    // Every vote is counted, the last one too.
+    const votes = after.find((line) => line.startsWith('Votes: ')) ?? ''
+    const total = [...votes.matchAll(/ (\d+)/g)].reduce((sum, match) => sum + Number(match[1]), 0)
+    expect(total).toBe(state.players.length)
+    expect(after.some((line) => line.includes('was not the Imposter'))).toBe(true)
     expect(after.some((line) => line.toLowerCase().includes(word))).toBe(false)
   })
 })
@@ -772,6 +900,16 @@ describe('ultimate', () => {
     state = play(state, 'ben', 4, 0)
     expect(state.next).toBe(0)
     expect(state.boards[4].cells[0]).toBe('o')
+  })
+
+  it('remembers the last cell played, for both players to see', () => {
+    let state = createUltimate(seats(['Ava', 'Ben']), rng)
+    expect(viewUltimate(state, 'ava').last).toBeNull()
+    state = play(state, 'ava', 2, 7)
+    expect(viewUltimate(state, 'ben').last).toEqual({ board: 2, cell: 7 })
+    expect(applyUltimate(state, 'ben', { type: 'place', board: 0, cell: 0 }, rng).ok).toBe(false)
+    state = play(state, 'ben', 7, 3)
+    expect(viewUltimate(state, 'ava').last).toEqual({ board: 7, cell: 3 })
   })
 
   it('opens the whole grid when the sent board is already decided', () => {
@@ -885,7 +1023,88 @@ describe('solitaire', () => {
     expect(won.ok).toBe(true)
     if (!won.ok) return
     expect(won.state.phase).toBe('over')
-    expect(won.state.banner).toBe('The deck is up.')
+    expect(won.state.banner).toBe('Solved.')
+  })
+
+  it('takes back a turn of the stock and a move that turned a card over', () => {
+    const state = dealt()
+    expect(applySolitaire(state, 'ava', { type: 'undo' }, rng).ok).toBe(false)
+    expect(viewSolitaire(state, 'ava').canUndo).toBe(false)
+    const drawn = applySolitaire(state, 'ava', { type: 'draw', from: 'stock' }, rng)
+    if (!drawn.ok) throw new Error(drawn.error)
+    expect(viewSolitaire(drawn.state, 'ava')).toMatchObject({ canUndo: true, moves: 1 })
+    const back = applySolitaire(drawn.state, 'ava', { type: 'undo' }, rng)
+    if (!back.ok) throw new Error(back.error)
+    expect(back.state.stock).toEqual(state.stock)
+    expect(back.state.waste).toEqual([])
+    expect(back.state.moves).toBe(0)
+
+    // A 5 of clubs on a face-down card moves onto a 6 of hearts; the card under it turns over.
+    const laid = dealt()
+    laid.tableau[0] = [{ card: card(6, 'hearts'), up: true }]
+    laid.tableau[1] = [{ card: card(9, 'spades'), up: false }, { card: card(5, 'clubs'), up: true }]
+    const moved = applySolitaire(laid, 'ava', { type: 'shift', from: { pile: 'tableau', column: 1, index: 1 }, to: { pile: 'tableau', column: 0 } }, rng)
+    if (!moved.ok) throw new Error(moved.error)
+    expect(moved.state.tableau[1]).toEqual([{ card: card(9, 'spades'), up: true }])
+    const undone = applySolitaire(moved.state, 'ava', { type: 'undo' }, rng)
+    if (!undone.ok) throw new Error(undone.error)
+    expect(undone.state.tableau).toEqual(laid.tableau)
+    expect(undone.state.foundations).toEqual(laid.foundations)
+    expect(undone.state.stock).toEqual(laid.stock)
+    // Taking back a card sent home puts the foundation back as it was.
+    laid.tableau[2] = [{ card: card(14, 'hearts'), up: true }]
+    const home = applySolitaire(laid, 'ava', { type: 'shift', from: { pile: 'tableau', column: 2, index: 0 }, to: { pile: 'foundation', suit: 'hearts' } }, rng)
+    if (!home.ok) throw new Error(home.error)
+    expect(home.state.foundations.hearts).toHaveLength(1)
+    const unhomed = applySolitaire(home.state, 'ava', { type: 'undo' }, rng)
+    if (!unhomed.ok) throw new Error(unhomed.error)
+    expect(unhomed.state.foundations.hearts).toEqual([])
+    expect(unhomed.state.tableau[2]).toEqual([{ card: card(14, 'hearts'), up: true }])
+  })
+
+  it('keeps the undo history short and small', () => {
+    let state = dealt()
+    for (let turn = 0; turn < 300; turn++) {
+      const step = applySolitaire(state, 'ava', { type: 'draw', from: 'stock' }, rng)
+      if (!step.ok) throw new Error(step.error)
+      state = step.state
+    }
+    expect(state.history).toHaveLength(100)
+    expect(state.moves).toBe(300)
+    expect(JSON.stringify(state.history).length).toBeLessThan(20_000)
+    // A fresh deal starts with nothing to take back.
+    const fresh = applySolitaire(state, 'ava', { type: 'continue' }, rng)
+    if (!fresh.ok) throw new Error(fresh.error)
+    expect(fresh.state.history).toEqual([])
+  })
+
+  it('plays out a deal with every card showing, lowest card first, from wherever it is', () => {
+    const state = dealt()
+    expect(viewSolitaire(state, 'ava').decided).toBe(false)
+    expect(applySolitaire(state, 'ava', { type: 'finish' }, rng).ok).toBe(false)
+    // Two columns of face-up runs; everything else still in the stock and the waste.
+    const runs: Card[][] = [
+      [card(13, 'spades'), card(12, 'hearts'), card(11, 'clubs'), card(10, 'diamonds')],
+      [card(13, 'hearts'), card(12, 'clubs'), card(11, 'diamonds'), card(10, 'spades')],
+    ]
+    const laid = runs.flat().map(cardKey)
+    const loose = shuffle(standardDeck(), mulberry32(9)).filter((item) => !laid.includes(cardKey(item)))
+    state.tableau = [...runs.map((pile) => pile.map((item) => ({ card: item, up: true }))), [], [], [], [], []]
+    state.stock = loose.slice(0, 30)
+    state.waste = loose.slice(30)
+    expect(viewSolitaire(state, 'ava').decided).toBe(true)
+    let table = state
+    for (let step = 0; step < 52; step++) {
+      const next = applySolitaire(table, 'ava', { type: 'finish' }, rng)
+      if (!next.ok) throw new Error(next.error)
+      // Lowest first: all four aces, then the twos, and so on up.
+      const home = Object.values(next.state.foundations)
+      expect(Math.max(...home.map((pile) => pile.length)) - Math.min(...home.map((pile) => pile.length))).toBeLessThanOrEqual(1)
+      table = next.state
+    }
+    expect(table.phase).toBe('over')
+    expect(table.banner).toBe('Solved.')
+    expect(applySolitaire(table, 'ava', { type: 'undo' }, rng).ok).toBe(false)
   })
 })
 
@@ -898,6 +1117,11 @@ describe('rooms', () => {
     if ('error' in ben || 'error' in cho) throw new Error('join failed')
     expect(applyMessage(created.room, created.seat.id, { type: 'start' })).toBeNull()
     expect(applyMessage(created.room, created.seat.id, { type: 'leave' })).toBeNull()
+    // The others play on with a bot in Ava's seat; the last person out closes the table.
+    expect(getRoom(created.room.code)?.seats.find((seat) => seat.id === created.seat.id)?.bot).toBe(true)
+    expect(applyMessage(created.room, ben.seat.id, { type: 'leave' })).toBeNull()
+    expect(getRoom(created.room.code)).not.toBeNull()
+    expect(applyMessage(created.room, cho.seat.id, { type: 'leave' })).toBeNull()
     expect(getRoom(created.room.code)).toBeNull()
   })
 
@@ -928,7 +1152,7 @@ describe('rooms', () => {
     expect(created.room.wanted).toBe(2)
     const ben = joinRoom(created.room.code, 'Ben')
     if ('error' in ben) throw new Error(ben.error)
-    expect(joinRoom(created.room.code, 'Cho')).toEqual({ error: 'That table is already seated.' })
+    expect(joinRoom(created.room.code, 'Cho')).toEqual({ error: 'That table’s full.' })
   })
 
   it('keeps Council, Cascade, and Rummy out of the menu', () => {

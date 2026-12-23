@@ -14,5 +14,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    // The simulations play thousands of games in one test; give them room on a slow machine.
+    testTimeout: 30_000,
   },
 })

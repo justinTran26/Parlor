@@ -7,6 +7,8 @@ export interface PublicSeat {
   team: 'a' | 'b'
   lead: boolean
   bot: boolean
+  /** A person who lost the connection; a bot plays for them until they are back. */
+  away: boolean
 }
 
 export interface ChatLine {
@@ -15,6 +17,18 @@ export interface ChatLine {
   text: string
   system?: boolean
 }
+
+/** What an invite shows before you sit down: the game, who opened the table, and how full it is. */
+export interface TablePeek {
+  game: GameId
+  host: string
+  seated: number
+  wanted: number
+}
+
+/** How quickly the bots at a table play. The person who opens the table picks it. */
+export type Pace = 'relaxed' | 'normal' | 'quick'
+export const PACES: Pace[] = ['relaxed', 'normal', 'quick']
 
 export interface RoomView {
   code: string
@@ -31,20 +45,32 @@ export interface RoomView {
   canStart: boolean
   startHint: string
   chatOpen: boolean
+  /** Why the chat is closed for this player, when it is. */
+  chatNote: string
   wanted: number
+  /** Only the person who opened the table can deal it again from the top. */
+  canRestart: boolean
+  /** Goes up with every deal from the top: the start, and each restart. */
+  deal: number
+  pace: Pace
   table: ({ kind: string } & Record<string, unknown>) | null
 }
 
 export type ClientMessage =
-  | { type: 'create'; name: string; game: GameId; seats?: number; bots?: boolean; category?: string }
+  | { type: 'create'; name: string; game: GameId; seats?: number; bots?: boolean; category?: string; role?: 'lead' | 'guess'; pace?: Pace; chips?: number }
   | { type: 'join'; code: string; name: string }
+  /** Asks whether a code has a free seat, without sitting down. */
+  | { type: 'peek'; code: string }
   | { type: 'resume'; token: string }
   | { type: 'start' }
+  | { type: 'restart' }
+  | { type: 'pace'; pace: Pace }
   | { type: 'team'; team: 'a' | 'b' }
   | { type: 'lead' }
   | { type: 'chat'; text: string }
   | { type: 'action'; action: GameAction }
   | { type: 'bot' }
+  | { type: 'unbot'; target: string }
   | { type: 'fill' }
   | { type: 'leave' }
 
@@ -52,4 +78,5 @@ export type ServerMessage =
   | { type: 'hello'; playerId: string; token: string }
   | { type: 'view'; view: RoomView }
   | { type: 'left' }
+  | { type: 'peeked'; code: string; error: string | null; table?: TablePeek }
   | { type: 'error'; message: string }

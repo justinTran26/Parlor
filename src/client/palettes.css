@@ -1,0 +1,458 @@
+/* Optional palettes. Parlor's own green is the default in styles.css; each of these only
+   swaps tokens, so every screen picks them up without its own rules. */
+
+/* Riviera. Split-complementary: deep sea teal against saffron and terracotta. The Mediterranean seaside — limestone, sea, sun, roof tiles. */
+:root[data-palette='riviera'] {
+  --paper: #f7f1e6;
+  --paper-2: #e9e5db;
+  --cream: #fbf8f2;
+  --field: #fbf8f2;
+  --ink: #13252b;
+  --muted: #576263;
+  --placeholder: #858b88;
+  --line: #d7d4cc;
+  --line-strong: #a5a8a3;
+  --band: #0d4c58;
+  --band-ink: #fcfaf6;
+  --band-soft: #c7d4d3;
+  --wood: #0a2e36;
+  --walnut: #0a3a44;
+  --brass: #f0b53f;
+  --brass-hover: #f2bf5a;
+  --brass-press: #d8a339;
+  --brass-ink: #846423;
+  --on-brass: #1d1606;
+  --green: #0d4c58;
+  --danger: #b8452a;
+  --frame: #517175;
+  --felt: #0f5562;
+  --back: #0b3d47;
+  --back-edge: #082e35;
+  --plate: #072b32;
+  --plate-on: #3e5e4d;
+  --trim: #f5c96c;
+  --acc-president: #b8452a;
+  --acc-signal: #1d5f8a;
+  --acc-poker: #0d6b5c;
+  --acc-blank: #7a4a78;
+  --acc-ultimate: #3d5f7a;
+  --acc-solitaire: #5a7a3a;
+}
+:root[data-palette='riviera'][data-theme='dark'] {
+  --paper: #0a262d;
+  --paper-2: #163036;
+  --cream: #163036;
+  --field: #132e34;
+  --ink: #f3ede2;
+  --muted: #adb1ac;
+  --placeholder: #7e8a88;
+  --line: #2b4246;
+  --line-strong: #5e6e6e;
+  --band: #061a1f;
+  --band-ink: #a9b3b6;
+  --band-soft: #859195;
+  --wood: #05161a;
+  --walnut: #041317;
+  --brass: #f0b53f;
+  --brass-hover: #f2bf5a;
+  --brass-press: #d8a339;
+  --brass-ink: #f0b53f;
+  --on-brass: #1d1606;
+  --green: #f5c96c;
+  --danger: #f2967a;
+  --frame: #06191e;
+  --felt: #0f5562;
+  --back: #0b3d47;
+  --back-edge: #082e35;
+  --plate: #072b32;
+  --plate-on: #3e5e4d;
+  --trim: #f5c96c;
+  --acc-president: #dca294;
+  --acc-signal: #8eafc4;
+  --acc-poker: #86b5ae;
+  --acc-blank: #bca4bc;
+  --acc-ultimate: #9eafbc;
+  --acc-solitaire: #acbc9c;
+}
+:root[data-palette='riviera'] [data-game='poker'] { --felt: #0c4651; }
+:root[data-palette='riviera'] :is([data-game='president'], [data-game='solitaire']) { --felt: #0f5562; }
+
+/* Indigo. Traditional Japanese colours: ai (indigo) cloth, shu (vermilion) lacquer, sumi ink on kinari paper. Two colours that have been paired for centuries. */
+:root[data-palette='indigo'] {
+  --paper: #f4efe2;
+  --paper-2: #e7e3d6;
+  --cream: #faf7f0;
+  --field: #faf7f0;
+  --ink: #22201c;
+  --muted: #615e57;
+  --placeholder: #8b887f;
+  --line: #d7d2c6;
+  --line-strong: #a8a49b;
+  --band: #1f3557;
+  --band-ink: #fbf9f5;
+  --band-soft: #cbced2;
+  --wood: #152234;
+  --walnut: #18283f;
+  --brass: #c8432a;
+  --brass-hover: #d05d48;
+  --brass-press: #b43c26;
+  --brass-ink: #6e2517;
+  --on-brass: #ffffff;
+  --green: #1f3557;
+  --danger: #b5321e;
+  --frame: #5a6470;
+  --felt: #22406a;
+  --back: #1d385e;
+  --back-edge: #162a46;
+  --plate: #12233a;
+  --plate-on: #433a53;
+  --trim: #f08a6e;
+  --acc-president: #b5321e;
+  --acc-signal: #22406a;
+  --acc-poker: #3d6b4a;
+  --acc-blank: #6b3f6e;
+  --acc-ultimate: #4a5a6e;
+  --acc-solitaire: #7a6a2a;
+}
+:root[data-palette='indigo'][data-theme='dark'] {
+  --paper: #121d2e;
+  --paper-2: #1d2737;
+  --cream: #1d2737;
+  --field: #1b2535;
+  --ink: #f1ebdd;
+  --muted: #aeada8;
+  --placeholder: #828486;
+  --line: #313a46;
+  --line-strong: #62676d;
+  --band: #0b1422;
+  --band-ink: #acb0b6;
+  --band-soft: #898e95;
+  --wood: #0a121e;
+  --walnut: #08101b;
+  --brass: #e8583a;
+  --brass-hover: #eb6f56;
+  --brass-press: #d14f34;
+  --brass-ink: #e8583a;
+  --on-brass: #1a0a06;
+  --green: #f08a6e;
+  --danger: #ff8a72;
+  --frame: #0b1421;
+  --felt: #22406a;
+  --back: #1d385e;
+  --back-edge: #162a46;
+  --plate: #12233a;
+  --plate-on: #4a3f56;
+  --trim: #f08a6e;
+  --acc-president: #da988e;
+  --acc-signal: #90a0b4;
+  --acc-poker: #9eb5a4;
+  --acc-blank: #b59fb6;
+  --acc-ultimate: #a4acb6;
+  --acc-solitaire: #bcb494;
+}
+:root[data-palette='indigo'] [data-game='poker'] { --felt: #1d385e; }
+:root[data-palette='indigo'] :is([data-game='president'], [data-game='solitaire']) { --felt: #22406a; }
+
+/* Plum. Complementary pair: violet against orange, softened to plum and apricot. Warm, late-night, game-night-at-a-friend’s. */
+:root[data-palette='plum'] {
+  --paper: #faf4ee;
+  --paper-2: #ede7e3;
+  --cream: #fcfaf6;
+  --field: #fcfaf6;
+  --ink: #24172f;
+  --muted: #645968;
+  --placeholder: #8f868e;
+  --line: #dcd5d3;
+  --line-strong: #ada4a9;
+  --band: #2e1d40;
+  --band-ink: #fdfbf9;
+  --band-soft: #cfcad0;
+  --wood: #1e1328;
+  --walnut: #24172f;
+  --brass: #f5a06a;
+  --brass-hover: #f6ad7f;
+  --brass-press: #dc905f;
+  --brass-ink: #87583a;
+  --on-brass: #2a1408;
+  --green: #2e1d40;
+  --danger: #c0364a;
+  --frame: #645968;
+  --felt: #3b2753;
+  --back: #3b2753;
+  --back-edge: #2c1d3e;
+  --plate: #20142e;
+  --plate-on: #5e3d51;
+  --trim: #f7b48a;
+  --acc-president: #c0364a;
+  --acc-signal: #3f5aa8;
+  --acc-poker: #2f7a6a;
+  --acc-blank: #7a3f9a;
+  --acc-ultimate: #5a4f8a;
+  --acc-solitaire: #6a7a3a;
+}
+:root[data-palette='plum'][data-theme='dark'] {
+  --paper: #1d1328;
+  --paper-2: #281e31;
+  --cream: #281e31;
+  --field: #261c30;
+  --ink: #f6ece4;
+  --muted: #b5abac;
+  --placeholder: #8a8086;
+  --line: #3b3142;
+  --line-strong: #6b616c;
+  --band: #140c1c;
+  --band-ink: #b0acb4;
+  --band-soft: #8e8993;
+  --wood: #120b19;
+  --walnut: #100a17;
+  --brass: #f5a06a;
+  --brass-hover: #f6ad7f;
+  --brass-press: #dc905f;
+  --brass-ink: #f5a06a;
+  --on-brass: #2a1408;
+  --green: #f7b48a;
+  --danger: #ff8f9e;
+  --frame: #140d1c;
+  --felt: #3b2753;
+  --back: #3b2753;
+  --back-edge: #2c1d3e;
+  --plate: #20142e;
+  --plate-on: #5e3d51;
+  --trim: #f7b48a;
+  --acc-president: #e09aa4;
+  --acc-signal: #9facd4;
+  --acc-poker: #97bcb4;
+  --acc-blank: #bc9fcc;
+  --acc-ultimate: #aca7c4;
+  --acc-solitaire: #b4bc9c;
+}
+:root[data-palette='plum'] [data-game='poker'] { --felt: #33214a; }
+:root[data-palette='plum'] :is([data-game='president'], [data-game='solitaire']) { --felt: #3b2753; }
+
+/* Bauhaus. Triadic primaries from the Bauhaus and Itten’s colour wheel: cobalt, signal red, and chrome yellow on cream, with a hard black ink. Reads like a classic board game box. */
+:root[data-palette='bauhaus'] {
+  --paper: #f3ecdc;
+  --paper-2: #e6dfd0;
+  --cream: #f9f6ee;
+  --field: #f9f6ee;
+  --ink: #1a1a1a;
+  --muted: #5b5954;
+  --placeholder: #86837b;
+  --line: #d5cfc1;
+  --line-strong: #a5a096;
+  --band: #1a1a1a;
+  --band-ink: #fbf8f3;
+  --band-soft: #cac7c3;
+  --wood: #141414;
+  --walnut: #141414;
+  --brass: #f2b31b;
+  --brass-hover: #f4be3b;
+  --brass-press: #daa118;
+  --brass-ink: #85620f;
+  --on-brass: #1a1a1a;
+  --green: #1a1a1a;
+  --danger: #c8341f;
+  --frame: #575550;
+  --felt: #24489a;
+  --back: #1f3f88;
+  --back-edge: #172f66;
+  --plate: #132754;
+  --plate-on: #4d5970;
+  --trim: #f2b31b;
+  --acc-president: #d33a26;
+  --acc-signal: #24489a;
+  --acc-poker: #1f7a55;
+  --acc-blank: #7a3e8f;
+  --acc-ultimate: #2f2f2f;
+  --acc-solitaire: #c47a12;
+}
+:root[data-palette='bauhaus'][data-theme='dark'] {
+  --paper: #161616;
+  --paper-2: #212120;
+  --cream: #212120;
+  --field: #1f1f1e;
+  --ink: #f3ecdc;
+  --muted: #b1aca1;
+  --placeholder: #848179;
+  --line: #353432;
+  --line-strong: #66635d;
+  --band: #0d0d0d;
+  --band-ink: #adadad;
+  --band-soft: #8a8a8a;
+  --wood: #0a0a0a;
+  --walnut: #0a0a0a;
+  --brass: #f2b31b;
+  --brass-hover: #f4be3b;
+  --brass-press: #daa118;
+  --brass-ink: #f2b31b;
+  --on-brass: #1a1a1a;
+  --green: #f2b31b;
+  --danger: #ff7a66;
+  --frame: #0e0e0e;
+  --felt: #24489a;
+  --back: #1f3f88;
+  --back-edge: #172f66;
+  --plate: #132754;
+  --plate-on: #4d5970;
+  --trim: #f2b31b;
+  --acc-president: #e99c92;
+  --acc-signal: #92a4cc;
+  --acc-poker: #8fbcaa;
+  --acc-blank: #bc9ec7;
+  --acc-ultimate: #979797;
+  --acc-solitaire: #e2bc88;
+}
+:root[data-palette='bauhaus'] [data-game='poker'] { --felt: #1f3f88; }
+:root[data-palette='bauhaus'] :is([data-game='president'], [data-game='solitaire']) { --felt: #24489a; }
+
+/* Terracotta. Analogous earth tones — clay, sand, olive — with one cool deep green to rest the eye. Warm, natural, unhurried; nothing like a casino. */
+:root[data-palette='terracotta'] {
+  --paper: #f6eee3;
+  --paper-2: #eae1d7;
+  --cream: #faf6f1;
+  --field: #faf6f1;
+  --ink: #2a1d14;
+  --muted: #675c52;
+  --placeholder: #90867c;
+  --line: #d9d1c6;
+  --line-strong: #ada398;
+  --band: #b5532f;
+  --band-ink: #fcf9f5;
+  --band-soft: #fdf5f0;
+  --wood: #2a1d14;
+  --walnut: #9c4526;
+  --brass: #e58a5f;
+  --brass-hover: #e99a75;
+  --brass-press: #ce7c56;
+  --brass-ink: #7e4c34;
+  --on-brass: #2a1d14;
+  --green: #2a1d14;
+  --danger: #a8361f;
+  --frame: #b7785f;
+  --felt: #4d5a32;
+  --back: #a8492a;
+  --back-edge: #7e3720;
+  --plate: #2a321b;
+  --plate-on: #675d37;
+  --trim: #f0c89a;
+  --acc-president: #a8361f;
+  --acc-signal: #2f5f7a;
+  --acc-poker: #4d6a2a;
+  --acc-blank: #8a4a6a;
+  --acc-ultimate: #5a5048;
+  --acc-solitaire: #7a6a2a;
+}
+:root[data-palette='terracotta'][data-theme='dark'] {
+  --paper: #22180f;
+  --paper-2: #2c2219;
+  --cream: #2c2219;
+  --field: #2a2017;
+  --ink: #f3e8da;
+  --muted: #b4aa9d;
+  --placeholder: #8a8074;
+  --line: #3f352b;
+  --line-strong: #6d6358;
+  --band: #170f09;
+  --band-ink: #b2aeab;
+  --band-soft: #908b87;
+  --wood: #140d08;
+  --walnut: #120c07;
+  --brass: #e58a5f;
+  --brass-hover: #e99a75;
+  --brass-press: #ce7c56;
+  --brass-ink: #e58a5f;
+  --on-brass: #22180f;
+  --green: #ec9d78;
+  --danger: #f2957a;
+  --frame: #171009;
+  --felt: #4d5a32;
+  --back: #a8492a;
+  --back-edge: #7e3720;
+  --plate: #2a321b;
+  --plate-on: #675d37;
+  --trim: #f0c89a;
+  --acc-president: #d49a8f;
+  --acc-signal: #97afbc;
+  --acc-poker: #a6b494;
+  --acc-blank: #c4a4b4;
+  --acc-ultimate: #aca8a4;
+  --acc-solitaire: #bcb494;
+}
+:root[data-palette='terracotta'] [data-game='poker'] { --felt: #44502c; }
+:root[data-palette='terracotta'] :is([data-game='president'], [data-game='solitaire']) { --felt: #4d5a32; }
+
+/* Ink. Near-monochrome, like NYT Games: white and black everywhere, slate felt for play, and one green — Wordle’s — for the thing to press. */
+:root[data-palette='ink'] {
+  --paper: #ffffff;
+  --paper-2: #f1f1f1;
+  --cream: #ffffff;
+  --field: #ffffff;
+  --ink: #121213;
+  --muted: #59595a;
+  --placeholder: #888889;
+  --line: #dedede;
+  --line-strong: #aaaaaa;
+  --band: #ffffff;
+  --band-ink: #121213;
+  --band-soft: #464647;
+  --wood: #121213;
+  --walnut: #ffffff;
+  --brass: #6aaa64;
+  --brass-hover: #7fb67a;
+  --brass-press: #5f995a;
+  --brass-ink: #3a5e37;
+  --on-brass: #0f1a0e;
+  --green: #121213;
+  --danger: #c9302c;
+  --frame: #ffffff;
+  --felt: #2f4858;
+  --back: #2a404e;
+  --back-edge: #20303a;
+  --plate: #1a2830;
+  --plate-on: #385753;
+  --trim: #e9e4d8;
+  --acc-president: #c9302c;
+  --acc-signal: #2f6fb3;
+  --acc-poker: #2e7d5b;
+  --acc-blank: #7b4fa0;
+  --acc-ultimate: #4a5866;
+  --acc-solitaire: #5e8a3a;
+}
+:root[data-palette='ink'][data-theme='dark'] {
+  --paper: #121213;
+  --paper-2: #1d1d1e;
+  --cream: #1d1d1e;
+  --field: #1b1b1c;
+  --ink: #f4f4f2;
+  --muted: #b0b0af;
+  --placeholder: #838382;
+  --line: #323232;
+  --line-strong: #636363;
+  --band: #121213;
+  --band-ink: #acacac;
+  --band-soft: #8a8a8a;
+  --wood: #121213;
+  --walnut: #0b0b0c;
+  --brass: #6aaa64;
+  --brass-hover: #7fb67a;
+  --brass-press: #5f995a;
+  --brass-ink: #6aaa64;
+  --on-brass: #0f1a0e;
+  --green: #8cc487;
+  --danger: #ff7066;
+  --frame: #0d0d0e;
+  --felt: #2f4858;
+  --back: #2a404e;
+  --back-edge: #20303a;
+  --plate: #1a2830;
+  --plate-on: #385753;
+  --trim: #e9e4d8;
+  --acc-president: #e49896;
+  --acc-signal: #97b7d9;
+  --acc-poker: #96bead;
+  --acc-blank: #bda7d0;
+  --acc-ultimate: #a4acb2;
+  --acc-solitaire: #aec49c;
+}
+:root[data-palette='ink'] [data-game='poker'] { --felt: #2a404e; }
+:root[data-palette='ink'] :is([data-game='president'], [data-game='solitaire']) { --felt: #2f4858; }

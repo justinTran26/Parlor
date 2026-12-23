@@ -1,7 +1,9 @@
-import type { GameId } from '../shared/actions'
+import type { GameAction, GameId } from '../shared/actions'
 import { PARKED, gameById } from '../shared/games/catalog'
-import type { ChatLine, RoomView } from '../shared/protocol'
+import { startingStack } from '../shared/games/poker'
+import { PACES, type ChatLine, type Pace, type RoomView, type TablePeek } from '../shared/protocol'
 import type { ClientMessage } from '../shared/protocol'
+import { claimRoom, readRoom, readSeat, removeRoom, withLock, writeRoom } from './store'
 
 interface Seat {
   id: string
@@ -11,9 +13,17 @@ interface Seat {
   team: 'a' | 'b'
   lead: boolean
   bot: boolean
+  epoch: number
+  /** When the player's last socket closed. Cleared when they come back. */
+  leftAt?: number
+  /** A person's seat that a bot is playing until they come back. */
+  away?: boolean
 }
 
-const BOT_NAMES = ['Nell', 'Hugh', 'Ida', 'Otto', 'Tess', 'Remy', 'Cora', 'Wes', 'June', 'Paul']
+/** How long a player may be gone mid-game before a bot plays their seat. */
+export const TAKEOVER_MS = 60_000
+
+const BOT_NAMES = ['Nell', 'Hugh', 'Ida', 'Otto', 'Tess', 'Remy', 'Cora', 'Wes', 'June', 'Paul', 'Mo', 'Bea', 'Sal', 'Dev', 'Kit', 'Lou', 'Ari', 'Pip', 'Ravi', 'Mina', 'Theo', 'Gus', 'Lena', 'Abe', 'Rosie', 'Frank', 'Yuki', 'Omar']
 
 export interface Room {
   code: string
@@ -25,21 +35,33 @@ export interface Room {
   chat: ChatLine[]
   chatSeq: number
   category?: string
+  version: number
+  /** How many times this table has been dealt from the top, so a restart reads as a new game. */
+  deals?: number
+  /** How quickly the bots play here. */
+  pace?: Pace
+  /** Poker: the stack everyone starts with. */
+  chips?: number
+}
+
+export interface WritePlan {
+  closed: boolean
+  dropped: string[]
 }
 
 const rooms = new Map<string, Room>()
 const byToken = new Map<string, { code: string; playerId: string }>()
-
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
-function code(): string {
+function nextCode(): string {
   let next = ''
   for (let i = 0; i < 4; i++) next += ALPHABET[Math.floor(Math.random() * ALPHABET.length)]
-  return rooms.has(next) ? code() : next
+  return rooms.has(next) ? nextCode() : next
 }
 
 function cleanName(name: string): string | null {
-  const next = name.replace(/\s+/g, ' ').trim().slice(0, 16)
+  // Clip to 16 UTF-16 units, as the name field does, without cutting an emoji in half.
+  const next = name.replace(/\s+/g, ' ').trim().slice(0, 16).replace(/[\uD800-\uDBFF]$/, '')
   if (!next) return null
   return next
 }
@@ -51,34 +73,21 @@ function say(room: Room, name: string, text: string, system = false) {
 
 interface ImposterSnap {
   phase: string
-  word?: string
-  winner?: string | null
-  players?: { id: string; name: string; clue: string | null; vote: string | null }[]
+  banner: string
+  players?: { id: string; name: string; clue: string | null }[]
+  lastVotes?: Record<string, number> | null
 }
 
 function announceImposter(room: Room, before: ImposterSnap, after: ImposterSnap) {
   if (before.phase === 'clue' && after.phase === 'vote' && after.players) {
-    say(room, 'Table', 'Words', true)
-    for (const player of after.players) say(room, 'Table', `${player.name}: ${player.clue ?? '…'}`, true)
+    say(room, 'Table', `Words: ${after.players.map((player) => `${player.name} "${player.clue ?? '…'}"`).join(', ')}.`, true)
   }
-  if (before.phase === 'vote' && after.phase === 'clue' && before.players) {
-    const counts = new Map<string, number>()
-    for (const player of before.players) {
-      if (!player.vote) continue
-      counts.set(player.vote, (counts.get(player.vote) ?? 0) + 1)
-    }
-    say(room, 'Table', 'Votes', true)
-    for (const player of before.players) say(room, 'Table', `${player.name}: ${counts.get(player.id) ?? 0}`, true)
-    say(room, 'Table', 'The Imposter stays. Same word. Another round.', true)
+  // Read the votes from the state after the last vote, so every vote is counted.
+  if (before.phase === 'vote' && after.phase !== 'vote' && after.players && after.lastVotes) {
+    const votes = after.lastVotes
+    say(room, 'Table', `Votes: ${after.players.map((player) => `${player.name} ${votes[player.id] ?? 0}`).join(', ')}.`, true)
+    say(room, 'Table', after.banner, true)
   }
-}
-
-export function findToken(token: string) {
-  return byToken.get(token) ?? null
-}
-
-export function getRoom(code: string) {
-  return rooms.get(code.toUpperCase()) ?? null
 }
 
 function tableSize(game: { min: number; max: number }, seats?: number) {
@@ -103,7 +112,8 @@ export function present(room: Room, playerId: string): RoomView {
   const game = gameById(room.gameId)
   const seat = room.seats.find((item) => item.id === playerId)
   const { canStart, startHint } = hint(room)
-  const chatOpen = room.status === 'lobby' ? true : game.chat(room.state, playerId).public
+  const chat = room.status === 'lobby' ? { public: true } : game.chat(room.state, playerId)
+  const chatOpen = chat.public
   return {
     code: room.code,
     game: room.gameId,
@@ -120,19 +130,58 @@ export function present(room: Room, playerId: string): RoomView {
       connected: item.connected,
       team: item.team,
       lead: item.lead,
-      bot: item.bot,
+      bot: item.bot && !item.away,
+      away: Boolean(item.away),
     })),
-    chat: room.chat.filter(() => chatOpen || true),
+    chat: room.chat,
     canStart: room.status === 'lobby' && canStart,
     startHint,
     chatOpen,
+    chatNote: chatOpen ? '' : (chat.note ?? 'The table chat is closed for now.'),
     wanted: room.wanted,
+    canRestart: room.status === 'playing' && host(room)?.id === playerId,
+    deal: room.deals ?? 0,
+    pace: room.pace ?? 'normal',
     table: room.status === 'playing' && seat ? (game.view(room.state, playerId) as RoomView['table']) : null,
   }
 }
 
-function addSeat(room: Room, name: string, bot = false): Seat {
+/** The first person at the table. A seat a bot is only minding still counts as theirs. */
+function host(room: Room) {
+  return room.seats.find((seat) => !seat.bot || seat.away)
+}
+
+function deal(room: Room) {
   const game = gameById(room.gameId)
+  room.deals = (room.deals ?? 0) + 1
+  const before = room.state as { used?: string[]; word?: string; leads?: Record<string, string> } | null | undefined
+  // A restart keeps what the table has been through: Imposter's spent words, Codeword's clue-givers.
+  const leads = room.gameId === 'signal' ? before?.leads : undefined
+  const used = room.gameId === 'blank' && before ? before.used ?? (before.word ? [before.word] : undefined) : undefined
+  const options = room.category || used || room.chips
+    ? { ...(room.category ? { category: room.category } : {}), ...(used ? { used } : {}), ...(room.chips ? { chips: room.chips } : {}) }
+    : undefined
+  room.state = game.create(
+    room.seats.map((item) => ({ id: item.id, name: item.name, team: item.team, lead: leads && item.team ? leads[item.team] === item.id : item.lead })),
+    Math.random,
+    options,
+  )
+}
+
+/** Two people can't share a name at one table: the second Nell sits down as "Nell 2". */
+function uniqueName(room: Room, name: string): string {
+  const taken = new Set(room.seats.map((seat) => seat.name.toLowerCase()))
+  if (!taken.has(name.toLowerCase())) return name
+  for (let count = 2; ; count++) {
+    const suffix = ` ${count}`
+    const next = name.slice(0, 16 - suffix.length).replace(/[\uD800-\uDBFF]$/, '').trimEnd() + suffix
+    if (!taken.has(next.toLowerCase())) return next
+  }
+}
+
+function addSeat(room: Room, rawName: string, bot = false): Seat {
+  const game = gameById(room.gameId)
+  const name = uniqueName(room, rawName)
   const seat: Seat = {
     id: crypto.randomUUID(),
     token: crypto.randomUUID(),
@@ -141,6 +190,7 @@ function addSeat(room: Room, name: string, bot = false): Seat {
     team: 'a',
     lead: false,
     bot,
+    epoch: 1,
   }
   const others = room.seats
   if (game.teams) {
@@ -150,23 +200,23 @@ function addSeat(room: Room, name: string, bot = false): Seat {
   }
   room.seats.push(seat)
   if (game.teams && !room.seats.some((item) => item !== seat && item.team === seat.team && item.lead)) seat.lead = true
-  byToken.set(seat.token, { code: room.code, playerId: seat.id })
-  say(room, 'Table', bot ? `${name} takes a seat.` : `${name} joined.`, true)
+  say(room, 'Table', `${name} sat down.`, true)
   return seat
 }
 
 export function addBot(room: Room): string | null {
-  if (room.status !== 'lobby') return 'The game has started.'
+  if (room.status !== 'lobby') return 'That game’s already started.'
   const game = gameById(room.gameId)
-  if (room.seats.length >= room.wanted || room.seats.length >= game.max) return 'That table is already seated.'
+  if (room.seats.length >= room.wanted || room.seats.length >= game.max) return 'That table’s full.'
   const used = new Set(room.seats.map((seat) => seat.name))
-  const name = BOT_NAMES.find((item) => !used.has(item)) ?? `Guest ${room.seats.length + 1}`
+  const free = BOT_NAMES.filter((item) => !used.has(item))
+  const name = free[Math.floor(Math.random() * free.length)] ?? `Guest ${room.seats.length + 1}`
   addSeat(room, name, true)
   return null
 }
 
 export function fillBots(room: Room, target?: number): string | null {
-  if (room.status !== 'lobby') return 'The game has started.'
+  if (room.status !== 'lobby') return 'That game’s already started.'
   const game = gameById(room.gameId)
   const goal = tableSize(game, target ?? room.wanted)
   room.wanted = Math.max(room.wanted, goal)
@@ -185,6 +235,10 @@ export function fillBots(room: Room, target?: number): string | null {
   return hint(room).canStart ? null : hint(room).startHint
 }
 
+export function getRoom(code: string) {
+  return rooms.get(code.toUpperCase()) ?? null
+}
+
 export function createRoom(
   gameId: GameId,
   rawName: string,
@@ -192,11 +246,11 @@ export function createRoom(
   category?: string,
 ): { room: Room; seat: Seat } | { error: string } {
   const name = cleanName(rawName)
-  if (!name) return { error: 'The table needs a name.' }
+  if (!name) return { error: 'Enter a name.' }
   if (PARKED.has(gameId)) return { error: 'That game is not on the menu.' }
   const game = gameById(gameId)
   const room: Room = {
-    code: code(),
+    code: nextCode(),
     gameId,
     seats: [],
     wanted: tableSize(game, seats),
@@ -205,9 +259,24 @@ export function createRoom(
     chat: [],
     chatSeq: 0,
     category,
+    version: 1,
   }
   rooms.set(room.code, room)
   const seat = addSeat(room, name)
+  byToken.set(seat.token, { code: room.code, playerId: seat.id })
+  return { room, seat }
+}
+
+export function joinRoom(rawCode: string, rawName: string): { room: Room; seat: Seat } | { error: string } {
+  const name = cleanName(rawName)
+  if (!name) return { error: 'Enter a name.' }
+  const room = getRoom(rawCode.trim())
+  if (!room) return { error: 'No table with that code.' }
+  if (room.status !== 'lobby') return { error: 'That game’s already started.' }
+  const game = gameById(room.gameId)
+  if (room.seats.length >= room.wanted || room.seats.length >= game.max) return { error: 'That table’s full.' }
+  const seat = addSeat(room, name)
+  byToken.set(seat.token, { code: room.code, playerId: seat.id })
   return { room, seat }
 }
 
@@ -228,49 +297,232 @@ export function openTable(
   return created
 }
 
-export function joinRoom(rawCode: string, rawName: string): { room: Room; seat: Seat } | { error: string } {
+export async function shareTable(
+  gameId: GameId,
+  rawName: string,
+  seats?: number,
+  bots?: boolean,
+  category?: string,
+  role?: 'lead' | 'guess',
+  pace?: Pace,
+  chips?: number,
+): Promise<{ room: Room; seat: Seat } | { error: string }> {
   const name = cleanName(rawName)
-  if (!name) return { error: 'The table needs a name.' }
-  const room = getRoom(rawCode.trim())
-  if (!room) return { error: 'No room with that code.' }
-  if (room.status !== 'lobby') return { error: 'That game has already started.' }
-  const game = gameById(room.gameId)
-  if (room.seats.length >= room.wanted || room.seats.length >= game.max) return { error: 'That table is already seated.' }
-  return { room, seat: addSeat(room, name) }
-}
-
-export function resume(token: string): { room: Room; seat: Seat } | { error: string } {
-  const found = byToken.get(token)
-  if (!found) return { error: 'That seat is gone.' }
-  const room = rooms.get(found.code)
-  if (!room) return { error: 'That room is gone.' }
-  const seat = room.seats.find((item) => item.id === found.playerId)
-  if (!seat) return { error: 'That seat is gone.' }
-  seat.connected = true
+  if (!name) return { error: 'Enter a name.' }
+  if (PARKED.has(gameId)) return { error: 'That game is not on the menu.' }
+  const game = gameById(gameId)
+  const room: Room = {
+    code: '',
+    gameId,
+    seats: [],
+    wanted: tableSize(game, seats),
+    status: 'lobby',
+    state: null,
+    chat: [],
+    chatSeq: 0,
+    category,
+    version: 1,
+    pace: pace && PACES.includes(pace) ? pace : 'normal',
+    ...(gameId === 'poker' ? { chips: startingStack(chips) } : {}),
+  }
+  const seat = addSeat(room, name)
+  if (bots) {
+    const filled = fillBots(room, room.wanted)
+    if (filled) return { error: filled }
+    if (game.teams && role === 'guess') {
+      const mate = room.seats.find((item) => item.bot && item.team === seat.team)
+      if (mate) {
+        seat.lead = false
+        mate.lead = true
+      }
+    }
+    const started = applyMessage(room, seat.id, { type: 'start' }, { closed: false, dropped: [] })
+    if (started) return { error: started }
+  }
+  if (!(await claimRoom(room))) return { error: 'Could not open a table.' }
   return { room, seat }
 }
 
-export function disconnect(token: string) {
-  const found = byToken.get(token)
-  if (!found) return null
-  const room = rooms.get(found.code)
-  const seat = room?.seats.find((item) => item.id === found.playerId)
-  if (room && seat) seat.connected = false
-  return room ?? null
+/** Why a table has no seat for a newcomer, or null when it has one. */
+function noSeat(room: Room | null): string | null {
+  if (!room) return 'No table with that code.'
+  if (room.status !== 'lobby') return 'That game’s already started.'
+  const game = gameById(room.gameId)
+  if (room.seats.length >= room.wanted || room.seats.length >= game.max) return 'That table’s full.'
+  return null
 }
 
-export function applyMessage(room: Room, playerId: string, message: ClientMessage): string | null {
+/**
+ * Whether a code leads to a free seat, without taking it, so a player can check before leaving the
+ * table they're at. With a seat free, also what the table is, so an invite can say so.
+ */
+export async function peekShared(rawCode: string): Promise<{ error: string | null; table?: TablePeek }> {
+  if (typeof rawCode !== 'string') return { error: 'No table with that code.' }
+  const room = await readRoom(rawCode.trim().toUpperCase())
+  const error = noSeat(room)
+  if (error || !room) return { error }
+  return { error: null, table: { game: room.gameId, host: host(room)?.name ?? '', seated: room.seats.length, wanted: room.wanted } }
+}
+
+export async function joinShared(rawCode: string, rawName: string): Promise<{ room: Room; seat: Seat } | { error: string }> {
+  const name = cleanName(rawName)
+  if (!name) return { error: 'Enter a name.' }
+  const code = rawCode.trim().toUpperCase()
+  return withLock(code, async () => {
+    const room = await readRoom(code)
+    const problem = noSeat(room)
+    if (problem || !room) return { error: problem ?? 'No table with that code.' }
+    const seat = addSeat(room, name)
+    room.version += 1
+    await writeRoom(room, [])
+    return { room, seat }
+  }).catch(busy)
+}
+
+export async function resume(token: string): Promise<{ room: Room; seat: Seat } | { error: string }> {
+  const found = await readSeat(token)
+  if (!found) return { error: 'That seat is gone.' }
+  return withLock(found.code, async () => {
+    const room = await readRoom(found.code)
+    if (!room) return { error: 'That table has packed up and gone.' }
+    const seat = room.seats.find((item) => item.id === found.playerId && item.token === token)
+    if (!seat) return { error: 'That seat is gone.' }
+    seat.connected = true
+    seat.epoch += 1
+    delete seat.leftAt
+    if (seat.away) {
+      seat.bot = false
+      delete seat.away
+      say(room, 'Table', `${seat.name} is back.`, true)
+    }
+    room.version += 1
+    await writeRoom(room, [])
+    return { room, seat }
+  }).catch(busy)
+}
+
+export async function disconnect(token: string, epoch: number): Promise<Room | null> {
+  const found = await readSeat(token)
+  if (!found) return null
+  return withLock(found.code, async () => {
+    const room = await readRoom(found.code)
+    if (!room) return null
+    const seat = room.seats.find((item) => item.id === found.playerId && item.token === token)
+    if (!seat || seat.epoch !== epoch) return null
+    seat.connected = false
+    seat.leftAt = Date.now()
+    room.version += 1
+    await writeRoom(room, [])
+    return room
+  })
+}
+
+function overdue(room: Room, now: number) {
+  return room.seats.filter((seat) => !seat.bot && !seat.connected && seat.leftAt !== undefined && now - seat.leftAt >= TAKEOVER_MS)
+}
+
+/** Hands a seat to a bot once its player has been gone for TAKEOVER_MS mid-game. They take it back by resuming. */
+export async function takeOverSeats(seen: Room): Promise<Room | null> {
+  if (seen.status !== 'playing' || overdue(seen, Date.now()).length === 0) return null
+  return withLock(seen.code, async () => {
+    const room = await readRoom(seen.code)
+    if (!room || room.status !== 'playing') return null
+    const late = overdue(room, Date.now())
+    if (late.length === 0) return null
+    for (const seat of late) {
+      seat.bot = true
+      seat.away = true
+      say(room, 'Table', `${seat.name} lost the connection. A bot plays their seat until they are back.`, true)
+    }
+    room.version += 1
+    await writeRoom(room, [])
+    return room
+  }).catch(() => null)
+}
+
+export async function commit(
+  code: string,
+  playerId: string,
+  message: ClientMessage,
+): Promise<{ error: string | null; room: Room | null; closed: boolean }> {
+  return withLock(code, async () => {
+    const room = await readRoom(code)
+    if (!room) return { error: 'That table has packed up and gone.', room: null, closed: true }
+    const plan: WritePlan = { closed: false, dropped: [] }
+    const before = JSON.stringify(room)
+    const error = applyMessage(room, playerId, message, plan)
+    if (plan.closed) {
+      await removeRoom(room.code, plan.dropped)
+      return { error, room: null, closed: true }
+    }
+    if (JSON.stringify(room) !== before) {
+      room.version += 1
+      await writeRoom(room, plan.dropped)
+    }
+    return { error, room, closed: false }
+  })
+}
+
+export async function takeBotTurn(
+  code: string,
+  expected: number,
+  choose: (room: Room) => { id: string; action: GameAction } | null,
+): Promise<{ error: string | null; room: Room | null; moved: boolean }> {
+  return withLock(code, async () => {
+    const room = await readRoom(code)
+    if (!room) return { error: null, room: null, moved: false }
+    // Someone else changed the table first (a move, a restart): this turn was chosen for a table
+    // that is gone, so the bot does nothing.
+    if (room.version !== expected) return { error: null, room, moved: false }
+    const next = choose(room)
+    if (!next) return { error: null, room, moved: false }
+    const error = applyMessage(room, next.id, { type: 'action', action: next.action }, { closed: false, dropped: [] })
+    if (error) return { error, room, moved: false }
+    room.version += 1
+    await writeRoom(room, [])
+    return { error: null, room, moved: true }
+  })
+}
+
+function busy(error: unknown): { error: string } {
+  if (error instanceof Error && error.message === 'The table is busy.') return { error: error.message }
+  throw error
+}
+
+export function applyMessage(room: Room, playerId: string, message: ClientMessage, plan: WritePlan = { closed: false, dropped: [] }): string | null {
   const game = gameById(room.gameId)
   const seat = room.seats.find((item) => item.id === playerId)
-  if (!seat) return 'You are not at this table.'
+  if (!seat) return 'You’re not at this table.'
 
   if (message.type === 'leave') {
     const started = room.status === 'playing'
-    room.seats = room.seats.filter((item) => item.id !== playerId)
+    plan.dropped.push(seat.token)
     byToken.delete(seat.token)
-    say(room, 'Table', `${seat.name} went home.`, true)
-    if (started || room.seats.length === 0) {
-      for (const other of room.seats) byToken.delete(other.token)
+    // Mid-game, a bot takes the seat for good and the others play on. The table only packs up
+    // once nobody real is left at it.
+    const people = room.seats.filter((item) => item.id !== playerId && (!item.bot || item.away))
+    if (started && people.length > 0) {
+      seat.bot = true
+      seat.connected = true
+      delete seat.away
+      delete seat.leftAt
+      seat.token = `left-${seat.token}`
+      say(room, 'Table', `${seat.name} left. A bot plays their seat.`, true)
+      return null
+    }
+    room.seats = room.seats.filter((item) => item.id !== playerId)
+    // A team that just lost its lead in the lobby gets a new one, as when a bot is removed.
+    if (game.teams && seat.lead) {
+      const mate = room.seats.find((item) => item.team === seat.team)
+      if (mate) mate.lead = true
+    }
+    say(room, 'Table', `${seat.name} left.`, true)
+    if (started || room.seats.every((item) => item.bot)) {
+      for (const other of room.seats) {
+        plan.dropped.push(other.token)
+        byToken.delete(other.token)
+      }
+      plan.closed = true
       rooms.delete(room.code)
     }
     return null
@@ -278,14 +530,15 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
 
   if (message.type === 'team') {
     if (!game.teams || room.status !== 'lobby') return 'Teams are already set.'
+    if (message.team !== 'a' && message.team !== 'b') return 'Bad message.'
+    if (seat.team === message.team) return null
+    const old = seat.team
     seat.team = message.team
-    const mates = room.seats.filter((item) => item.team === seat.team)
-    if (!mates.some((item) => item.lead)) seat.lead = true
-    if (seat.lead) {
-      for (const other of room.seats) {
-        if (other.team === seat.team && other.id !== seat.id) other.lead = false
-      }
-    }
+    seat.lead = false
+    // The team left behind keeps a lead, and the new team keeps the one it had.
+    const left = room.seats.filter((item) => item.team === old)
+    if (left.length > 0 && !left.some((item) => item.lead)) left[0].lead = true
+    if (!room.seats.some((item) => item.team === seat.team && item.lead)) seat.lead = true
     return null
   }
 
@@ -298,34 +551,59 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
   }
 
   if (message.type === 'bot') return addBot(room)
+  if (message.type === 'unbot') {
+    if (room.status !== 'lobby') return 'That game’s already started.'
+    const bot = room.seats.find((item) => item.id === message.target && item.bot)
+    if (!bot) return 'That seat is not a bot.'
+    room.seats = room.seats.filter((item) => item.id !== bot.id)
+    // A team that just lost its lead gets a new one.
+    if (game.teams && bot.lead) {
+      const mate = room.seats.find((item) => item.team === bot.team)
+      if (mate) mate.lead = true
+    }
+    say(room, 'Table', `${bot.name} leaves the table.`, true)
+    return null
+  }
   if (message.type === 'fill') return fillBots(room)
 
   if (message.type === 'start') {
-    if (room.status !== 'lobby') return 'The game has started.'
+    if (room.status !== 'lobby') return 'That game’s already started.'
     const ready = hint(room)
     if (!ready.canStart) return ready.startHint
-    room.state = game.create(
-      room.seats.map((item) => ({ id: item.id, name: item.name, team: item.team, lead: item.lead })),
-      Math.random,
-      room.category ? { category: room.category } : undefined,
-    )
+    deal(room)
     room.status = 'playing'
     say(room, 'Table', `${game.name} is dealt.`, true)
     return null
   }
 
+  if (message.type === 'pace') {
+    if (host(room)?.id !== playerId) return 'Only the person who opened the table sets the bot speed.'
+    if (!PACES.includes(message.pace)) return 'Bad message.'
+    room.pace = message.pace
+    return null
+  }
+
+  if (message.type === 'restart') {
+    if (room.status !== 'playing') return 'Deal the game first.'
+    if (host(room)?.id !== playerId) return 'Only the person who opened the table can restart it.'
+    deal(room)
+    say(room, 'Table', `${seat.name} restarted the game.`, true)
+    return null
+  }
+
   if (message.type === 'chat') {
+    if (typeof message.text !== 'string') return 'Bad message.'
     const text = message.text.replace(/\s+/g, ' ').trim().slice(0, 200)
     if (!text) return null
-    if (room.status === 'playing' && !game.chat(room.state, playerId).public) {
-      return 'The lead stays quiet after the cards are dealt.'
-    }
+    const rule = room.status === 'playing' ? game.chat(room.state, playerId) : null
+    if (rule && !rule.public) return rule.note ?? 'The table chat is closed for now.'
     say(room, seat.name, text)
     return null
   }
 
   if (message.type === 'action') {
     if (room.status !== 'playing') return 'Deal the game first.'
+    if (!message.action || typeof message.action !== 'object' || typeof message.action.type !== 'string') return 'Bad message.'
     const before = room.gameId === 'blank' ? (room.state as ImposterSnap) : null
     const result = game.apply(room.state, playerId, message.action, Math.random)
     if (!result.ok) return result.error

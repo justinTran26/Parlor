@@ -6,39 +6,75 @@ import type { CouncilView } from '../shared/games/council'
 import type { PokerView } from '../shared/games/poker'
 import type { PresidentView } from '../shared/games/president'
 import { meldKind, type RummyView } from '../shared/games/rummy'
-import type { SignalView } from '../shared/games/signal'
+import { clueClash, type SignalView } from '../shared/games/signal'
 import type { Mark, UltimateView } from '../shared/games/ultimate'
 
-const HINTS = ['night', 'quiet', 'glass', 'stone', 'paper', 'crown']
-const CLUES = ['mark', 'pair', 'left', 'near', 'open']
+import { cluesFor } from '../shared/games/imposter-clues'
+import { IMPOSTER_CATEGORIES } from '../shared/games/imposter-words'
+import { bestOf } from '../shared/games/pokerScore'
+import { THEMES } from './themes'
+
+function pickOne<T>(items: readonly T[]): T | undefined {
+  return items[Math.floor(Math.random() * items.length)]
+}
+
+function shuffled<T>(items: readonly T[]): T[] {
+  const copy = [...items]
+  for (let index = copy.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1))
+    ;[copy[index], copy[other]] = [copy[other], copy[index]]
+  }
+  return copy
+}
+
+/** Board tiles a clue points at: the clue's theme, or tiles that share its stem. */
+function matches(clue: string, text: string) {
+  const word = text.toLowerCase()
+  if (THEMES[clue]?.includes(word)) return true
+  return clue.length >= 4 && (word.includes(clue.slice(0, 4)) || clue.includes(word))
+}
 
 function rankValue(rank: number) {
+  if (rank === 16) return 16
   return rank === 2 ? 15 : rank
 }
 
 function president(view: PresidentView): GameAction | null {
   if (view.between) return { type: 'continue' }
   if (view.giving) {
-    const highest = [...view.yourHand].sort((a, b) => rankValue(b.rank) - rankValue(a.rank))
-    return { type: 'play', cards: highest.slice(0, view.giveCount).map(cardKey) }
+    const lowest = [...view.yourHand].sort((a, b) => rankValue(a.rank) - rankValue(b.rank))
+    return { type: 'play', cards: lowest.slice(0, view.giveCount).map(cardKey) }
+  }
+  // A series: drop the lowest cards it asks for.
+  if (view.dropCount > 0) {
+    const lowest = [...view.yourHand].sort((a, b) => rankValue(a.rank) - rankValue(b.rank))
+    return { type: 'drop', cards: lowest.slice(0, view.dropCount).map(cardKey) }
   }
   if (!view.canPlay) return view.canPass ? { type: 'pass' } : null
-  const mustClub = view.round === 1 && !view.trick && view.yourHand.some((card) => card.rank === 3 && card.suit === 'clubs')
   const need = view.trick?.cards.length ?? null
   const top = view.trick ? rankValue(view.trick.cards[0].rank) : -1
+  // Jokers are kept back: they only come out when nothing else beats the pile.
+  const joker = view.yourHand.find((card) => card.rank === 16)
   const groups = new Map<number, Card[]>()
   for (const card of view.yourHand) {
+    if (card.rank === 16) continue
     const value = rankValue(card.rank)
     groups.set(value, [...(groups.get(value) ?? []), card])
   }
   const plays = [...groups.entries()]
     .filter(([value, cards]) => value > top && (need === null || cards.length >= need))
-    .filter(([, cards]) => !mustClub || cards.some((card) => card.rank === 3 && card.suit === 'clubs'))
     .sort((a, b) => a[0] - b[0])
   const chosen = plays[0]
-  if (!chosen) return view.canPass ? { type: 'pass' } : null
-  const count = need ?? (mustClub ? chosen[1].length : 1)
-  return { type: 'play', cards: chosen[1].slice(0, count).map(cardKey) }
+  if (chosen) {
+    const count = need ?? 1
+    return { type: 'play', cards: chosen[1].slice(0, count).map(cardKey) }
+  }
+  // One fewer 2s beat a bigger set.
+  const twos = groups.get(15) ?? []
+  if (need && need >= 2 && top < 15 && twos.length >= need - 1) return { type: 'play', cards: twos.slice(0, need - 1).map(cardKey) }
+  // A joker when nothing else beats the pile, or when it is all that is left to lead with.
+  if (joker && (view.trick || groups.size === 0)) return { type: 'play', cards: [cardKey(joker)] }
+  return view.canPass ? { type: 'pass' } : null
 }
 
 function cascade(view: CascadeView): GameAction | null {
@@ -104,14 +140,37 @@ function rummy(view: RummyView): GameAction | null {
   return null
 }
 
+/** Roughly how good a hand is, 0 to 1. Rough on purpose: it should play like a person, not a solver. */
+function handStrength(hole: Card[], board: Card[]) {
+  if (hole.length < 2) return 0
+  if (board.length === 0) {
+    const [high, low] = [...hole].map((card) => card.rank).sort((a, b) => b - a)
+    if (high === low) return 0.5 + high / 30
+    return (high + low) / 30 + (hole[0].suit === hole[1].suit ? 0.06 : 0) + (high - low <= 2 ? 0.04 : 0)
+  }
+  const made = bestOf([...hole, ...board])[0]
+  return [0.18, 0.45, 0.66, 0.78, 0.84, 0.88, 0.93, 0.97, 0.99][made] ?? 0.2
+}
+
 function poker(view: PokerView): GameAction | null {
   if (view.phase === 'complete' || view.phase === 'match-over') return { type: 'continue' }
   const { fold, check, call, raise } = view.legal
-  if (check && raise && view.pot <= view.bb) return { type: 'raise', to: raise.minTo }
-  if (check) return { type: 'check' }
+  // Each decision gets a little mood, and now and then a bluff.
+  const strength = Math.random() < 0.06 ? 0.85 : handStrength(view.yourHole, view.board) + (Math.random() - 0.5) * 0.18
+  const size = () => {
+    if (!raise) return 0
+    const aim = raise.minTo + Math.round((view.pot * (0.4 + Math.random() * 0.7)) / 10) * 10
+    return Math.max(raise.minTo, Math.min(raise.maxTo, aim))
+  }
+  if (check) {
+    if (raise && strength > 0.62) return { type: 'raise', to: size() }
+    return { type: 'check' }
+  }
   if (call !== null) {
-    if (raise && call <= view.bb && view.pot < view.bb * 8) return { type: 'raise', to: raise.minTo }
-    if (call > view.bb * 8 && fold) return { type: 'fold' }
+    if (raise && strength > 0.8) return { type: 'raise', to: size() }
+    const odds = call / Math.max(1, view.pot + call)
+    if (strength > odds + 0.08 || call <= view.bb / 2) return { type: 'call' }
+    if (fold) return { type: 'fold' }
     return { type: 'call' }
   }
   if (fold) return { type: 'fold' }
@@ -142,17 +201,48 @@ function council(view: CouncilView): GameAction | null {
   return null
 }
 
+/** Clues for when no theme touches the team's words: vague, but never a giveaway. */
+const SPARE_CLUES = ['things', 'stuff', 'around', 'outside', 'everyday', 'common', 'ordinary', 'something', 'whatever', 'random']
+
 function signal(view: SignalView): GameAction | null {
   if (view.phase === 'over') return { type: 'continue' }
   if (view.canClue) {
-    const taken = new Set(view.tiles.map((tile) => tile.text.toLowerCase()))
-    const word = CLUES.find((clue) => !taken.has(clue)) ?? 'mark'
-    const yours = view.tiles.filter((tile) => tile.yours).length
-    return { type: 'clue', word, count: Math.min(1, Math.max(0, yours)) }
+    // The lead sees every owner. Pick the theme that covers the most of its words and the
+    // fewest of anyone else's, then say how many of its own words the theme covers. A clue
+    // already given on this board, by either side, is never given again.
+    const covered = view.tiles.filter((tile) => !tile.revealed)
+    const said = new Set(view.history.map((clue) => clue.word))
+    const open = (word: string) => !said.has(word) && !clueClash(view.tiles, word)
+    let best = { word: '', count: 0, score: -Infinity }
+    for (const [word, list] of Object.entries(THEMES)) {
+      if (!open(word)) continue
+      let own = 0
+      let score = 0
+      for (const tile of covered) {
+        if (!list.includes(tile.text.toLowerCase())) continue
+        if (tile.owner === view.yourTeam) own += 1
+        score += tile.owner === view.yourTeam ? 3 : tile.owner === 'snare' ? -12 : tile.owner === 'neutral' ? -1 : -3
+      }
+      if (own > 0 && score > best.score) best = { word, count: Math.min(3, own), score }
+    }
+    if (best.word) return { type: 'clue', word: best.word, count: best.count }
+    // Nothing fits well: take the theme that touches the most of our words, even at a risk.
+    let loose = { word: '', own: 0 }
+    for (const [word, list] of Object.entries(THEMES)) {
+      if (!open(word)) continue
+      const own = covered.filter((tile) => tile.owner === view.yourTeam && list.includes(tile.text.toLowerCase())).length
+      if (own > loose.own) loose = { word, own }
+    }
+    const spare = loose.word || SPARE_CLUES.find(open) || Object.keys(THEMES).find(open) || 'stuff'
+    return { type: 'clue', word: spare, count: 1 }
   }
   if (view.canGuess) {
     const covered = view.tiles.filter((tile) => !tile.revealed)
-    const pick = covered.find((tile) => tile.yours) ?? covered[0]
+    const clue = view.clue
+    const used = clue && clue.count > 0 ? clue.count + 1 - view.guessesLeft : 0
+    const aimed = clue ? covered.filter((tile) => matches(clue.word, tile.text)) : []
+    if (view.canEnd && (aimed.length === 0 || (clue && clue.count > 0 && used >= clue.count))) return { type: 'end-turn' }
+    const pick = pickOne(aimed) ?? pickOne(covered)
     if (pick) return { type: 'guess', word: pick.id }
   }
   if (view.canEnd) return { type: 'end-turn' }
@@ -161,17 +251,50 @@ function signal(view: SignalView): GameAction | null {
 
 function blank(view: BlankView): GameAction | null {
   if (view.phase === 'over') return null
+  const category = IMPOSTER_CATEGORIES.find((item) => item.name === view.category)
+  if (!category) return null
+  // Everything said about this word so far, in every round. The bot's own earlier words are
+  // never said again; nor is anything said this round.
+  const heard = new Set(view.players.flatMap((player) => [...(player.past ?? []), ...(player.clue ? [player.clue] : [])]))
+  const now = new Set(view.players.map((player) => player.clue).filter(Boolean))
+  const mine = new Set(view.players.find((player) => player.you)?.past ?? [])
+  // The Imposter's best guess at the word: the one whose usual clues match what's been said.
+  const likely = () => {
+    const scored = category.words.map((word) => ({ word, score: cluesFor(category.id, word).filter((clue) => heard.has(clue)).length + Math.random() * 0.5 }))
+    return scored.sort((a, b) => b.score - a.score)[0]?.word ?? category.words[0]
+  }
+  const secret = view.word?.toLowerCase() ?? null
   if (view.canHint) {
-    const word = HINTS.find((hint) => hint !== view.word?.toLowerCase()) ?? 'maybe'
-    return { type: 'hint', word }
+    // Players say something that fits the word. The Imposter says something that fits its guess.
+    // First a word nobody has said; at a big table the list runs short, so then one somebody
+    // else said in an earlier round, which still fits; last, a word for something else.
+    const target = secret ?? likely()
+    const fits = cluesFor(category.id, target)
+    const fresh = fits.filter((clue) => !heard.has(clue))
+    const echo = fits.filter((clue) => !now.has(clue) && !mine.has(clue))
+    const stray = () => {
+      for (const other of shuffled(category.words)) {
+        const options = cluesFor(category.id, other).filter((clue) => !heard.has(clue) && clue !== secret)
+        if (options.length > 0) return pickOne(options)
+      }
+      return undefined
+    }
+    const word = pickOne(fresh) ?? pickOne(echo) ?? stray()
+    if (word) return { type: 'hint', word }
   }
   if (view.canVote) {
-    const seat = Math.max(0, view.round - 1) % view.players.length
-    const aimed = view.players[seat]
-    const other = aimed && !aimed.you ? aimed : view.players.find((player) => !player.you)
+    const others = view.players.filter((player) => !player.you)
+    if (secret) {
+      // A clue that doesn't fit the word is the giveaway, most of the time.
+      const fits = new Set(cluesFor(category.id, secret))
+      const odd = others.filter((player) => player.clue && !fits.has(player.clue))
+      const pick = Math.random() < 0.75 ? pickOne(odd) ?? pickOne(others) : pickOne(others)
+      if (pick) return { type: 'pick', target: pick.id }
+    }
+    const other = pickOne(others)
     if (other) return { type: 'pick', target: other.id }
   }
-  if (view.canGuess) return { type: 'guess', word: 'harbor' }
+  if (view.canGuess) return { type: 'guess', word: likely() }
   return null
 }
 
@@ -257,8 +380,11 @@ function ultimate(view: UltimateView): GameAction | null {
     if (canSteal(trial, other, sentOpen ? move.cell : null)) score -= 80
     return { move, score }
   })
-  ranked.sort((a, b) => b.score - a.score || a.move.board - b.move.board || a.move.cell - b.move.cell)
-  return { type: 'place', board: ranked[0].move.board, cell: ranked[0].move.cell }
+  ranked.sort((a, b) => b.score - a.score)
+  const top = ranked[0].score
+  const near = ranked.filter((item) => item.score >= top - 3)
+  const pick = near[Math.floor(Math.random() * near.length)] ?? ranked[0]
+  return { type: 'place', board: pick.move.board, cell: pick.move.cell }
 }
 
 export function chooseAction(view: { kind: string }): GameAction | null {

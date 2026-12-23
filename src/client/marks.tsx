@@ -42,13 +42,19 @@ const marks: Record<GameId, ReactNode> = {
     </g>
   ),
   president: (
-    <g {...pen}>
-      <path d="M7.2 23.4 9 14.6 13.2 18.2 16 8.4l2.8 9.8L23 14.6l1.8 8.8" />
-      <path d="M6 23.4h20" />
-      <circle cx="9" cy="13.5" r="1.25" fill="currentColor" stroke="none" />
-      <circle cx="16" cy="7.2" r="1.25" fill="currentColor" stroke="none" />
-      <circle cx="23" cy="13.5" r="1.25" fill="currentColor" stroke="none" />
-    </g>
+    <>
+      <g {...pen}>
+        <path d="M7.3 22 5.4 11.6l5.9 4.6L16 8.2l4.7 8 5.9-4.6L24.7 22Z" />
+        <path d="M7.3 25.2h17.4" />
+        <path d="M8 19h16" />
+      </g>
+      <g fill="currentColor">
+        <circle cx="5.2" cy="10" r="1.7" />
+        <circle cx="16" cy="6.4" r="1.9" />
+        <circle cx="26.8" cy="10" r="1.7" />
+        <path d="M16 17.2l1.4 1.8-1.4 1.8-1.4-1.8z" />
+      </g>
+    </>
   ),
   signal: (
     <g {...pen}>
@@ -100,11 +106,3 @@ export function GameMark({ id }: { id: GameId }) {
   )
 }
 
-export function ParlorMark() {
-  return (
-    <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="#14352f" />
-      <path fill="#f4efe6" d="M16 6c2 3 2.2 5.2 1.2 7.2 2.8-.4 5.8.8 7.3 3.2-2 .2-3.6 1-4.6 2.4 2.4.8 4.1 2.6 4.6 5.2-2.6-.2-4.6-1.4-6-3.2.2 2.6-.4 4.6-2.5 6.2-2.1-1.6-2.7-3.6-2.5-6.2-1.4 1.8-3.4 3-6 3.2.5-2.6 2.2-4.4 4.6-5.2-1-1.4-2.6-2.2-4.6-2.4 1.5-2.4 4.5-3.6 7.3-3.2C13.8 11.2 14 9 16 6z" />
-    </svg>
-  )
-}

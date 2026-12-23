@@ -7,13 +7,14 @@
     "dev:server": "tsx watch src/server/index.ts",
     "dev:web": "vite",
     "start": "tsx src/server/index.ts",
-    "build": "vite build",
+    "build": "vite build && node scripts/bundle-ws.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource/fraunces": "^5.2.9",
+    "@fontsource-variable/fraunces": "^5.3.0",
     "@fontsource/outfit": "^5.2.8",
+    "@upstash/redis": "^1.39.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "ws": "^8.18.3"

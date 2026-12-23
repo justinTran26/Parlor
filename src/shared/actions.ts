@@ -12,6 +12,7 @@ export type GameAction =
   | { type: 'meld'; cards: string[] }
   | { type: 'layoff'; meldId: string; cards: string[] }
   | { type: 'discard'; card: string }
+  | { type: 'drop'; cards: string[] }
   | { type: 'fold' }
   | { type: 'check' }
   | { type: 'call' }
@@ -32,6 +33,8 @@ export type GameAction =
   | { type: 'accept' }
   | { type: 'challenge' }
   | { type: 'place'; board: number; cell: number }
+  | { type: 'undo' }
+  | { type: 'finish' }
   | {
       type: 'shift'
       from: { pile: 'waste' } | { pile: 'tableau'; column: number; index: number }

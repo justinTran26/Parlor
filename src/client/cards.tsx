@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { CascadeCard } from '../shared/games/cascade'
-import { isRed, rankLabel, type Card, type Suit } from '../shared/cards'
+import { cardKey, isRed, JOKER, rankLabel, type Card, type Suit } from '../shared/cards'
 
 const SUIT: Record<Suit, string> = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' }
 
@@ -48,6 +48,23 @@ function useHold(onClick?: () => void) {
           suppress.current = true
           setOpen(true)
         }, 380)
+        // A mouse can leave the card at once: watch the whole window, so a quick drag or a
+        // release elsewhere never turns into a long press.
+        const start = origin.current
+        const stop = () => {
+          clearTimer()
+          window.removeEventListener('pointermove', onMove)
+          window.removeEventListener('pointerup', stop)
+          window.removeEventListener('pointercancel', stop)
+        }
+        const onMove = (move: globalThis.PointerEvent) => {
+          const dx = move.clientX - start.x
+          const dy = move.clientY - start.y
+          if (dx * dx + dy * dy > 144) stop()
+        }
+        window.addEventListener('pointermove', onMove)
+        window.addEventListener('pointerup', stop)
+        window.addEventListener('pointercancel', stop)
       },
       onPointerMove(event: PointerEvent<HTMLElement>) {
         if (!origin.current) return
@@ -100,18 +117,35 @@ export function PlayingCard({
   selected,
   dead,
   onClick,
+  className: extra = '',
+  style,
+  label: named,
 }: {
   card: Card
   selected?: boolean
   dead?: boolean
   onClick?: () => void
+  className?: string
+  style?: CSSProperties
+  label?: string
 }) {
   const hold = useHold(onClick)
-  const label = `${rankLabel(card.rank)} of ${card.suit}`
-  const className = `pcard${isRed(card) ? ' red' : ''}${selected ? ' picked' : ''}${dead ? ' dead' : ''}`
-  const face = (
+  const label = named ?? `${rankLabel(card.rank)} of ${card.suit}`
+  const className = `pcard${isRed(card) ? ' red' : ''}${card.rank === JOKER ? ' joker' : ''}${selected ? ' picked' : ''}${dead ? ' dead' : ''}${extra ? ` ${extra}` : ''}`
+  // A joker shows a star in the corner, where a rank goes, so it reads in a fanned hand too.
+  const face = card.rank === JOKER ? (
     <>
-      <span>{rankLabel(card.rank)}</span>
+      <span>★</span>
+      <strong>
+        ★<em>Joker</em>
+      </strong>
+    </>
+  ) : (
+    <>
+      <span className={card.rank === 10 ? 'ten' : undefined}>
+        {rankLabel(card.rank)}
+        <i>{SUIT[card.suit]}</i>
+      </span>
       <strong>{SUIT[card.suit]}</strong>
     </>
   )
@@ -124,22 +158,22 @@ export function PlayingCard({
   )
   if (!onClick) {
     return (
-      <div className={className} role="img" aria-label={label} {...hold.props}>
+      <div className={className} style={style} data-card={cardKey(card)} role="img" aria-label={label} {...hold.props}>
         {face}
         {inspect}
       </div>
     )
   }
   return (
-    <button type="button" className={className} aria-label={label} {...hold.props}>
+    <button type="button" className={className} style={style} data-card={cardKey(card)} aria-label={label} aria-pressed={selected} {...hold.props}>
       {face}
       {inspect}
     </button>
   )
 }
 
-export function CardBack() {
-  return <div className="pcard back" aria-hidden="true" />
+export function CardBack({ className = '', style }: { className?: string; style?: CSSProperties } = {}) {
+  return <div className={`pcard back${className ? ` ${className}` : ''}`} style={style} aria-hidden="true" />
 }
 
 const CASCADE_NAME: Record<CascadeCard['kind'], string> = {

@@ -1,13 +1,24 @@
 import type { Server } from 'node:http'
 import { WebSocketServer, type WebSocket } from 'ws'
-import type { GameId } from '../shared/actions'
+import type { GameAction, GameId } from '../shared/actions'
 import { gameById, GAMES } from '../shared/games/catalog'
-import type { ClientMessage, ServerMessage } from '../shared/protocol'
+import type { ClientMessage, Pace, ServerMessage } from '../shared/protocol'
 import { chooseAction } from './bots'
-import { applyMessage, disconnect, getRoom, joinRoom, openTable, present, resume, type Room } from './room'
+import { commit, disconnect, joinShared, peekShared, present, resume, shareTable, takeBotTurn, takeOverSeats, type Room } from './room'
+import { readRoom } from './store'
+import { facets, settle, think, type Facets } from './tempo'
 
-const sockets = new Map<WebSocket, { token: string; code: string }>()
+const sockets = new Map<WebSocket, { token: string; code: string; epoch: number; playerId: string }>()
 const botTimers = new Map<string, ReturnType<typeof setTimeout>>()
+const seen = new Map<string, number>()
+const botFailures = new Map<string, { version: number; count: number }>()
+/**
+ * Bots hold their first move after a deal until the deal has finished on screen and the
+ * "who starts" placard has had its moment. President shuffles first, so it waits longer.
+ */
+const DEAL_PAUSE = 2000
+const dealPause = (room: { gameId: string }) => (room.gameId === 'president' ? 3200 : DEAL_PAUSE) + Math.round(Math.random() * 300)
+let watching = false
 
 function clearBots(code: string) {
   const pending = botTimers.get(code)
@@ -15,42 +26,106 @@ function clearBots(code: string) {
   botTimers.delete(code)
 }
 
-function botTurn(room: Room) {
+/**
+ * Bots never start the next hand or game: a person reads the result and presses the button. The
+ * one exception is a poker table where every person has busted: they are only watching now, so
+ * the bots deal on by themselves instead of waiting on a button between hands.
+ */
+export function botTurn(room: Room) {
   if (room.status !== 'playing') return null
   const game = gameById(room.gameId)
+  const dealOn = onlyWatching(room)
   for (const seat of room.seats) {
     if (!seat.bot) continue
     const action = chooseAction(game.view(room.state, seat.id))
-    if (action) return { id: seat.id, action }
+    if (action && (action.type !== 'continue' || dealOn)) return { id: seat.id, action }
   }
   return null
 }
 
-function wakeBots(room: Room) {
+/** True between poker hands when every person at the table is out of chips. Never at the end of a match. */
+function onlyWatching(room: Room) {
+  if (room.gameId !== 'poker') return false
+  const state = room.state as { phase?: string; players?: { id: string; chips: number }[] }
+  if (state.phase !== 'complete') return false
+  const people = room.seats.filter((seat) => !seat.bot || seat.away)
+  return people.length > 0 && people.every((seat) => state.players?.find((player) => player.id === seat.id)?.chips === 0)
+}
+
+/** How long a bot waits before a move: see tempo.ts. Kept under this name for callers and tests. */
+export function botPace(action: GameAction, game?: string, pace: Pace = 'normal') {
+  return think(action, game ?? '', pace)
+}
+
+/** What each table last showed, so the next bot waits for the change on screen to finish. */
+const shown = new Map<string, Facets>()
+
+function wakeBots(room: Room, delay?: number) {
   clearBots(room.code)
-  if (!getRoom(room.code) || !botTurn(room)) return
-  const delay = botTurn(room)?.action.type === 'continue' ? 1700 : 1100
+  // Note what the table shows now, whoever moves next, so a bot never waits again for a change
+  // that finished on screen while a person was thinking.
+  const before = shown.get(room.code)
+  const now = facets(room.gameId, room.state)
+  shown.set(room.code, now)
+  const next = botTurn(room)
+  if (!next) return
+  delay ??= settle(room.gameId, before, now) + botPace(next.action, room.gameId, room.pace)
+  const failed = botFailures.get(room.code)
+  if (failed && failed.version === room.version && failed.count >= 3) return
   botTimers.set(
     room.code,
     setTimeout(() => {
       botTimers.delete(room.code)
-      const live = getRoom(room.code)
-      if (!live) return
-      const next = botTurn(live)
-      if (!next) return
-      const error = applyMessage(live, next.id, { type: 'action', action: next.action })
-      if (error) {
-        console.error(`Bot held: ${error}`)
-        return
-      }
-      broadcast(live)
-      wakeBots(live)
+      void playBot(room.code, room.version)
     }, delay),
   )
 }
 
+function botFailed(code: string, version: number, reason: unknown) {
+  const failed = botFailures.get(code)
+  const count = failed && failed.version === version ? failed.count + 1 : 1
+  botFailures.set(code, { version, count })
+  console.error(`Bot held at ${code} v${version} (${count}/3):`, reason)
+}
+
+async function playBot(code: string, expected: number) {
+  let result: Awaited<ReturnType<typeof takeBotTurn>>
+  try {
+    result = await takeBotTurn(code, expected, botTurn)
+  } catch (error) {
+    botFailed(code, expected, error)
+    const room = await readRoom(code).catch(() => null)
+    if (room) wakeBots(room, 1500)
+    return
+  }
+  if (result.error) {
+    botFailed(code, expected, result.error)
+    if (result.room) wakeBots(result.room, 1500)
+    return
+  }
+  if (!result.room || result.room.version === expected) return
+  if (!result.moved) {
+    // A stale turn: whoever changed the table already set the bots' next wake-up (a restart's
+    // deal pause, say), so only wake them if nothing is waiting.
+    publish(result.room)
+    if (!botTimers.has(code)) wakeBots(result.room)
+    return
+  }
+  botFailures.delete(code)
+  publish(result.room)
+  wakeBots(result.room)
+}
+
 function send(socket: WebSocket, message: ServerMessage) {
   if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message))
+}
+
+function publish(room: Room, force = false) {
+  const current = seen.get(room.code) ?? -1
+  if (current > room.version) return
+  if (!force && current === room.version) return
+  seen.set(room.code, room.version)
+  broadcast(room)
 }
 
 function broadcast(room: Room) {
@@ -65,89 +140,120 @@ function broadcast(room: Room) {
   }
 }
 
-function bind(socket: WebSocket, room: Room, token: string, playerId: string) {
-  sockets.set(socket, { token, code: room.code })
+function bind(socket: WebSocket, room: Room, token: string, playerId: string, epoch: number) {
+  // Other sockets for this seat (another tab) move to the new epoch, so whichever socket
+  // closes last can still mark the seat gone.
+  for (const meta of sockets.values()) if (meta.token === token) meta.epoch = epoch
+  sockets.set(socket, { token, code: room.code, epoch, playerId })
   send(socket, { type: 'hello', playerId, token })
-  broadcast(room)
+  publish(room, true)
 }
 
-function route(socket: WebSocket, message: ClientMessage) {
+function closeTable(code: string, message: string) {
+  clearBots(code)
+  shown.delete(code)
+  seen.delete(code)
+  botFailures.delete(code)
+  for (const [other, info] of [...sockets]) {
+    if (info.code !== code) continue
+    send(other, { type: 'error', message })
+    send(other, { type: 'left' })
+    sockets.delete(other)
+  }
+}
+
+async function route(socket: WebSocket, message: ClientMessage) {
+  if (message.type === 'peek') {
+    const code = typeof message.code === 'string' ? message.code : ''
+    send(socket, { type: 'peeked', code, ...(await peekShared(code)) })
+    return
+  }
   if (message.type === 'create' || message.type === 'join' || message.type === 'resume') {
     if (message.type === 'create') {
       if (!GAMES.some((game) => game.id === message.game)) {
         send(socket, { type: 'error', message: 'Pick a game.' })
         return
       }
-      const created = openTable(message.game as GameId, message.name, message.seats, message.bots, message.category)
+      const created = await shareTable(message.game as GameId, message.name, message.seats, message.bots, message.category, message.role, message.pace, message.chips)
       if ('error' in created) {
         send(socket, { type: 'error', message: created.error })
         return
       }
-      bind(socket, created.room, created.seat.token, created.seat.id)
-      if (created.room.status === 'playing') wakeBots(created.room)
+      bind(socket, created.room, created.seat.token, created.seat.id, created.seat.epoch)
+      if (created.room.status === 'playing') wakeBots(created.room, dealPause(created.room))
       return
     }
     if (message.type === 'join') {
-      const joined = joinRoom(message.code, message.name)
+      const joined = await joinShared(message.code, message.name)
       if ('error' in joined) {
         send(socket, { type: 'error', message: joined.error })
         return
       }
-      bind(socket, joined.room, joined.seat.token, joined.seat.id)
+      bind(socket, joined.room, joined.seat.token, joined.seat.id, joined.seat.epoch)
       return
     }
-    const back = resume(message.token)
+    const back = await resume(message.token)
     if ('error' in back) {
       send(socket, { type: 'error', message: back.error })
       return
     }
-    bind(socket, back.room, back.seat.token, back.seat.id)
+    bind(socket, back.room, back.seat.token, back.seat.id, back.seat.epoch)
+    if (back.room.status === 'playing') wakeBots(back.room)
     return
   }
 
   const meta = sockets.get(socket)
   if (!meta) {
-    send(socket, { type: 'error', message: 'Join a room first.' })
+    send(socket, { type: 'error', message: 'Sit down at a table first.' })
     return
   }
-  const room = getRoom(meta.code)
-  if (!room) {
-    send(socket, { type: 'error', message: 'That room is gone.' })
-    return
-  }
-  const seat = room.seats.find((item) => item.token === meta.token)
-  if (!seat) {
-    send(socket, { type: 'error', message: 'That seat is gone.' })
-    return
-  }
-  const error = applyMessage(room, seat.id, message)
-  if (error) send(socket, { type: 'error', message: error })
-  if (message.type === 'leave' && !error) {
+  const result = await commit(meta.code, meta.playerId, message)
+  if (result.error) send(socket, { type: 'error', message: result.error })
+  if (message.type === 'leave' && !result.error) {
     sockets.delete(socket)
     send(socket, { type: 'left' })
-    clearBots(meta.code)
-    if (!getRoom(meta.code)) {
-      for (const [other, info] of [...sockets]) {
-        if (info.code !== meta.code) continue
-        send(other, { type: 'error', message: 'Someone went home. This table is closed.' })
-        send(other, { type: 'left' })
-        sockets.delete(other)
-      }
+    if (result.closed) {
+      closeTable(meta.code, 'Everyone else left, so the table packed up.')
       return
     }
   }
-  if (getRoom(meta.code) && room.seats.length > 0) {
-    broadcast(room)
-    if (!error) wakeBots(room)
+  if (result.closed || !result.room) return
+  // A refused move changes nothing, so there is no new view to send. Sending one anyway
+  // would clear the error on the client before anyone could read it.
+  publish(result.room)
+  const dealt = message.type === 'start' || message.type === 'restart' || (message.type === 'action' && message.action?.type === 'continue')
+  if (!result.error) wakeBots(result.room, dealt ? dealPause(result.room) : undefined)
+}
+
+async function sync() {
+  const codes = new Set([...sockets.values()].map((meta) => meta.code))
+  for (const code of codes) {
+    const room = await readRoom(code)
+    if (!room) {
+      closeTable(code, 'That table has packed up and gone.')
+      continue
+    }
+    const taken = await takeOverSeats(room)
+    const latest = taken ?? room
+    const current = seen.get(code) ?? -1
+    if (current >= latest.version) {
+      if (!botTimers.has(code)) wakeBots(latest)
+      continue
+    }
+    publish(latest)
+    wakeBots(latest)
   }
 }
 
 export function attachSockets(http: Server) {
+  if (!watching) {
+    watching = true
+    setInterval(() => {
+      void sync().catch((error) => console.error(error))
+    }, 700)
+  }
   const wss = new WebSocketServer({ server: http })
   wss.on('connection', (socket) => {
-    // Without a listener, one malformed frame would stop the whole server.
-    socket.on('error', (error) => console.error(`Socket error: ${error.message}`))
-
     socket.on('message', (raw) => {
       let message: ClientMessage
       try {
@@ -156,12 +262,11 @@ export function attachSockets(http: Server) {
         send(socket, { type: 'error', message: 'Bad message.' })
         return
       }
-      try {
-        route(socket, message)
-      } catch (error) {
+      void route(socket, message).catch((error) => {
         console.error(error)
-        send(socket, { type: 'error', message: 'Something went wrong at the table.' })
-      }
+        const text = error instanceof Error && error.message === 'The table is busy.' ? error.message : 'Something went wrong at the table.'
+        send(socket, { type: 'error', message: text })
+      })
     })
 
     socket.on('close', () => {
@@ -170,8 +275,11 @@ export function attachSockets(http: Server) {
       if (!meta) return
       const still = [...sockets.values()].some((item) => item.token === meta.token)
       if (still) return
-      const room = disconnect(meta.token)
-      if (room) broadcast(room)
+      void disconnect(meta.token, meta.epoch)
+        .then((room) => {
+          if (room) publish(room)
+        })
+        .catch((error) => console.error(error))
     })
   })
 }

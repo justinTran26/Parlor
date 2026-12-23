@@ -7,6 +7,8 @@ interface BlankPlayer {
   name: string
   clue: string | null
   vote: string | null
+  /** Words this player gave in earlier rounds of the same word, oldest first. */
+  past?: string[]
 }
 
 export interface BlankState {
@@ -21,7 +23,36 @@ export interface BlankState {
   banner: string
   log: string[]
   category: string
+  /** Seat index that speaks first this round. Moves one seat each round and each new word. */
+  start: number
+  /** Votes each player got in the last vote, kept so the table can see them during the next round. */
+  lastVotes: Record<string, number> | null
+  /** How the last vote went: who voted for whom, and what came of it. Kept for the announcement. */
+  lastVote?: VoteResult | null
+  /** Votes taken at this table so far, across words, so each vote's announcement has its own id. */
+  votesTaken?: number
+  /** Words this table has already had, so none comes round again until the category runs out. */
+  used?: string[]
+  /** Seat that spoke first in round 1 of this word. The next word opens one seat after it. */
+  opener?: number
+  /** Words dealt at this table so far, so each new word gets its own opening. */
+  deal?: number
+  /** What a caught Imposter guessed the word was. */
+  guessed?: string | null
 }
+
+export interface VoteResult {
+  /** Which vote this was, so the table announces each one once. */
+  id: number
+  outcome: 'caught' | 'missed' | 'tie' | 'escaped'
+  accusedId: string | null
+  /** Voter id to the id they voted for. */
+  ballots: Record<string, string>
+  round: number
+}
+
+/** If the Imposter is still in after this many rounds, they win. */
+export const IMPOSTER_ROUNDS = 3
 
 export interface BlankView {
   kind: 'blank'
@@ -29,7 +60,13 @@ export interface BlankView {
   word: string | null
   youAreBlank: boolean
   banner: string
-  players: { id: string; name: string; clue: string | null; you: boolean; turn: boolean; voted: boolean; votes: number | null }[]
+  players: { id: string; name: string; clue: string | null; past: string[]; you: boolean; turn: boolean; voted: boolean; votes: number | null; order: number }[]
+  /** Who you voted for this round. */
+  yourVote: string | null
+  lastVote: VoteResult | null
+  /** Named only once the round is over. */
+  imposterName: string | null
+  rounds: number
   canHint: boolean
   canVote: boolean
   canGuess: boolean
@@ -38,6 +75,10 @@ export interface BlankView {
   reason: string
   log: string[]
   category: string
+  /** Counts up with each new word at this table. */
+  deal: number
+  /** The caught Imposter's guess, once the game is over. */
+  guessed: string | null
 }
 
 function log(state: BlankState, line: string) {
@@ -62,8 +103,16 @@ function voteCounts(state: BlankState) {
   return counts
 }
 
+function speakerAt(state: BlankState, turn: number) {
+  return state.players[(state.start + turn) % state.players.length]
+}
+
 function tally(state: BlankState) {
   const counts = voteCounts(state)
+  const ballots = Object.fromEntries(state.players.filter((player) => player.vote).map((player) => [player.id, player.vote!]))
+  const id = (state.votesTaken ?? state.lastVote?.id ?? 0) + 1
+  state.votesTaken = id
+  state.lastVotes = Object.fromEntries(state.players.map((player) => [player.id, counts.get(player.id) ?? 0]))
   let best = 0
   let leaders: string[] = []
   for (const [id, count] of counts) {
@@ -72,34 +121,48 @@ function tally(state: BlankState) {
       leaders = [id]
     } else if (count === best) leaders.push(id)
   }
+  log(state, `Votes: ${state.players.map((player) => `${player.name} ${counts.get(player.id) ?? 0}`).join(', ')}.`)
+  const blank = state.players.find((player) => player.id === state.blankId)
   if (leaders.length === 1 && leaders[0] === state.blankId) {
+    state.lastVote = { id, outcome: 'caught', accusedId: state.blankId, ballots, round: state.round }
     state.phase = 'guess'
-    const blank = state.players.find((player) => player.id === state.blankId)
-    state.banner = `${blank?.name ?? 'The Imposter'} was found. Name the word.`
+    state.banner = `${blank?.name ?? 'The Imposter'} was the Imposter. One guess at the word.`
     log(state, `${blank?.name ?? 'The Imposter'} was voted out.`)
     return
   }
-  log(state, 'Votes')
-  for (const player of state.players) log(state, `${player.name}: ${counts.get(player.id) ?? 0}`)
+  const accused = leaders.length === 1 ? state.players.find((player) => player.id === leaders[0]) : null
+  const miss = accused ? `${accused.name} was not the Imposter.` : 'A tie. Nobody is out.'
+  const last = state.round >= IMPOSTER_ROUNDS
+  state.lastVote = { id, outcome: last ? 'escaped' : accused ? 'missed' : 'tie', accusedId: accused?.id ?? null, ballots, round: state.round }
+  if (last) {
+    finish(state, 'blank', `${miss} ${blank?.name ?? 'The Imposter'} got away after ${IMPOSTER_ROUNDS} rounds.`)
+    return
+  }
   for (const player of state.players) {
+    if (player.clue) player.past = [...(player.past ?? []), player.clue]
     player.clue = null
     player.vote = null
   }
   state.phase = 'clue'
   state.turn = 0
   state.round += 1
+  state.start = (state.start + 1) % state.players.length
   state.winner = null
   state.reason = ''
-  const first = state.players[0]
-  state.banner = `Same word. ${first?.name ?? 'The table'} says one word.`
-  log(state, 'The Imposter stays. Same word. Another round.')
+  state.banner = `${miss} Round ${state.round} of ${IMPOSTER_ROUNDS}: ${speakerAt(state, 0).name} goes first.`
+  log(state, `${miss} Same word, round ${state.round}.`)
 }
 
-export function createBlank(seats: SeatInfo[], rng: Rng, options?: { category?: string }): BlankState {
+export function createBlank(seats: SeatInfo[], rng: Rng, options?: { category?: string; start?: number; used?: string[] }): BlankState {
   const category = imposterCategory(options?.category)
-  const word = shuffle([...category.words], rng)[0] ?? category.words[0]
+  const seen = new Set(options?.used ?? [])
+  const fresh = category.words.filter((item) => !seen.has(item))
+  // Every word in the category has come up: start the list again, never with the last one.
+  const pool = fresh.length > 0 ? fresh : category.words.filter((item) => item !== options?.used?.at(-1))
+  const word = shuffle([...pool], rng)[0] ?? category.words[0]
   const blank = seats[Math.floor(rng() * seats.length)] ?? seats[0]
-  const first = seats[0]
+  const start = (options?.start ?? 0) % seats.length
+  const first = seats[start]
   return {
     players: seats.map((seat) => ({ id: seat.id, name: seat.name, clue: null, vote: null })),
     word,
@@ -112,23 +175,53 @@ export function createBlank(seats: SeatInfo[], rng: Rng, options?: { category?: 
     banner: `${first.name} says one word.`,
     log: [`The category is ${category.name}. One player does not know the word.`],
     category: category.id,
+    start,
+    lastVotes: null,
+    used: [...(fresh.length > 0 ? options?.used ?? [] : []), word],
+    opener: start,
+    deal: 1,
   }
 }
 
+/** The same word, or one is the plural of the other: cat/cats, box/boxes, berry/berries. */
+function sameWord(a: string, b: string) {
+  const forms = (word: string) => [word, `${word}s`, `${word}es`, word.replace(/y$/, 'ies')]
+  return forms(a).includes(b) || forms(b).includes(a)
+}
+
+/**
+ * Why a word can't be given, or null when it's fine. `secret` is the word for a player who
+ * knows it: they can't give the word itself. The Imposter (no secret) can say anything.
+ */
+export function hintError(secret: string | null, input: string) {
+  const word = input.trim().toLowerCase()
+  if (!/^[a-z]{2,16}$/.test(word)) return 'One word, letters only.'
+  const parts = secret ? [...secret.split(/\s+/), secret.replace(/\s+/g, '')] : []
+  if (parts.some((part) => sameWord(part, word))) return 'That’s the word itself. Say something near it.'
+  return null
+}
+
 export function applyBlank(input: BlankState, playerId: string, action: GameAction, rng: Rng): Step<BlankState> {
+  if (!action || typeof action !== 'object') return fail('You can’t do that right now.')
+  if (!input.players.some((item) => item.id === playerId)) return fail('You’re not at this table.')
   if (action.type === 'continue' && input.phase === 'over') {
-    return { ok: true, state: createBlank(input.players, rng, { category: input.category }) }
+    // The next word opens one seat on from where this one opened, however many rounds it ran.
+    const next = createBlank(input.players, rng, { category: input.category, start: (input.opener ?? input.start ?? 0) + 1, used: input.used ?? [input.word] })
+    next.votesTaken = input.votesTaken ?? input.lastVote?.id ?? 0
+    next.deal = (input.deal ?? 1) + 1
+    return { ok: true, state: next }
   }
   const state = structuredClone(input)
   const player = state.players.find((item) => item.id === playerId)
-  if (!player) return fail('You are not at this table.')
+  if (!player) return fail('You’re not at this table.')
 
   if (action.type === 'hint' && state.phase === 'clue') {
-    const speaker = state.players[state.turn]
+    const speaker = speakerAt(state, state.turn)
     if (speaker?.id !== playerId) return fail('Wait for your turn.')
+    if (typeof action.word !== 'string') return fail('One word, letters only.')
+    const problem = hintError(playerId === state.blankId ? null : state.word, action.word)
+    if (problem) return fail(problem)
     const word = action.word.trim().toLowerCase()
-    if (!/^[a-z]{2,16}$/.test(word)) return fail('Use one word, letters only.')
-    if (playerId !== state.blankId && word === state.word) return fail('Say something related. Not the word itself.')
     speaker.clue = word
     log(state, `${speaker.name} says ${word}.`)
     state.turn += 1
@@ -138,7 +231,7 @@ export function applyBlank(input: BlankState, playerId: string, action: GameActi
       log(state, 'Words')
       for (const item of state.players) log(state, `${item.name}: ${item.clue}`)
     } else {
-      state.banner = `${state.players[state.turn].name} says one word.`
+      state.banner = `${speakerAt(state, state.turn).name} says one word.`
     }
     return { ok: true, state }
   }
@@ -151,48 +244,54 @@ export function applyBlank(input: BlankState, playerId: string, action: GameActi
     player.vote = target.id
     log(state, `${player.name} voted.`)
     if (state.players.every((item) => item.vote)) tally(state)
-    else state.banner = 'Tap who is the Imposter.'
+    else state.banner = `Tap who is the Imposter. ${state.players.filter((item) => item.vote).length} of ${state.players.length} voted.`
     return { ok: true, state }
   }
 
   if (action.type === 'guess' && state.phase === 'guess') {
     if (playerId !== state.blankId) return fail('Only the Imposter can name the word.')
+    if (typeof action.word !== 'string') return fail('Name the word.')
     const word = action.word.trim().toLowerCase().replace(/\s+/g, ' ')
+    state.guessed = word.slice(0, 40)
     if (word === state.word) finish(state, 'blank', `${player.name} named the word.`)
     else finish(state, 'table', `The word was ${state.word}.`)
     return { ok: true, state }
   }
 
-  return fail('That action is not available now.')
+  return fail('You can’t do that right now.')
 }
 
 export function viewBlank(state: BlankState, playerId: string): BlankView {
   const youAreBlank = state.blankId === playerId
   const showWord = state.phase === 'over' || !youAreBlank
-  const speaker = state.phase === 'clue' ? state.players[state.turn] : null
+  const start = state.start ?? 0
+  const speaker = state.phase === 'clue' ? state.players[(start + state.turn) % state.players.length] : null
   const you = state.players.find((player) => player.id === playerId)
-  const counts = new Map<string, number>()
-  if (state.phase === 'over') {
-    for (const player of state.players) {
-      if (!player.vote) continue
-      counts.set(player.vote, (counts.get(player.vote) ?? 0) + 1)
-    }
-  }
+  // Counts stay hidden while the vote is open, so nobody just follows the table. They show once
+  // it closes, through the guess and the end.
+  const counts = state.phase === 'clue' || state.phase === 'vote' ? null : voteCounts(state)
+  const shown = (id: string) => (counts ? counts.get(id) ?? 0 : state.phase === 'clue' && state.lastVotes ? state.lastVotes[id] ?? 0 : null)
   return {
     kind: 'blank',
     phase: state.phase,
     word: showWord ? state.word : null,
     youAreBlank,
     banner: state.banner,
-    players: state.players.map((player) => ({
+    players: state.players.map((player, index) => ({
       id: player.id,
       name: player.name,
       clue: player.clue,
+      past: player.past ?? [],
       you: player.id === playerId,
       turn: player.id === speaker?.id,
       voted: Boolean(player.vote),
-      votes: state.phase === 'over' ? counts.get(player.id) ?? 0 : null,
+      votes: shown(player.id),
+      order: (index - start + state.players.length) % state.players.length,
     })),
+    yourVote: you?.vote ?? null,
+    lastVote: state.lastVote ?? null,
+    imposterName: state.phase === 'over' ? state.players.find((player) => player.id === state.blankId)?.name ?? null : null,
+    rounds: IMPOSTER_ROUNDS,
     canHint: state.phase === 'clue' && speaker?.id === playerId,
     canVote: state.phase === 'vote' && !you?.vote,
     canGuess: state.phase === 'guess' && youAreBlank,
@@ -201,9 +300,12 @@ export function viewBlank(state: BlankState, playerId: string): BlankView {
     reason: state.phase === 'over' ? state.reason : '',
     log: state.log.slice(-8),
     category: imposterCategory(state.category).name,
+    deal: state.deal ?? 1,
+    guessed: state.phase === 'over' ? state.guessed ?? null : null,
   }
 }
 
-export function blankChat(state: BlankState, _playerId: string): { public: boolean } {
-  return { public: state.phase === 'over' }
+export function blankChat(state: BlankState, _playerId: string): { public: boolean; note?: string } {
+  if (state.phase === 'over') return { public: true }
+  return { public: false, note: 'Chat opens after the round.' }
 }
