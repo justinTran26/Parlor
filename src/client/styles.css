@@ -971,7 +971,7 @@ a { color: inherit; }
   .felt.president .hand.two-rows { padding-top: 8px; gap: 0; }
   .felt.president .hand.two-rows .hand-row + .hand-row { margin-top: -16px; }
   .felt.president .hand.two-rows .pcard { width: 48px; height: 66px; }
-  .felt.president .stage:not(.on) .stage-line { display: none; }
+  .felt.president .stage:not(.on):not(.drop) .stage-line { display: none; }
   .felt.president .seats > .seat-wrap > .seat { padding-top: 4px; padding-bottom: 4px; min-height: 44px; }
   .felt.president .pile-row { min-height: 62px; }
   /* The swap note only shows before the first play, while the pile is still empty: the pile
@@ -1131,7 +1131,7 @@ a { color: inherit; }
 /* The table: one quiet rectangle with the players' plates on its edges, the pot and board in
    the middle, and your own seat below it. */
 .poker-room { flex: 1; display: flex; flex-direction: column; justify-content: safe center; min-height: 0; }
-.ptable { position: relative; flex: 0 1 420px; min-height: 260px; margin: 6px -4px 0; }
+.ptable { position: relative; flex: 0 1 420px; min-height: 260px; margin: 10px -4px 0; }
 .ptable-top { position: absolute; inset: 11% 11% 4% 11%; border-radius: 20px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(245, 239, 228, 0.13); }
 /* The board holds its place all hand. The pot sits just above it and the result grows upward
    from there, into the room under the top seats, so it never runs onto the cards. */
@@ -1986,3 +1986,38 @@ a { color: inherit; }
 .felt.blank .seat small { white-space: normal; overflow-wrap: anywhere; }
 /* Dialog buttons keep to one line on narrow phones. */
 .dialog-actions .btn { white-space: nowrap; padding-left: var(--s-2); padding-right: var(--s-2); }
+
+/* A long name ends in an ellipsis, on a poker plate and in the lobby's greeting. */
+.plate-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.band > .wordmark { flex: 0 0 auto; }
+.band-end { min-width: 0; }
+.band-end .greeting { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.band-end .band-btn { flex: 0 0 auto; }
+/* Three pots or more read under the board, where there is room, not over the top seat's cards. */
+.pot.below { left: 4px; right: 4px; top: calc(100% + 8px); bottom: auto; justify-content: flex-start; }
+@media (max-width: 420px) {
+  .invite { grid-template-columns: minmax(0, 1fr); }
+  .invite-btn { min-width: 0; }
+}
+.choice + .aside { margin-top: var(--s-2); }
+
+/* One table for the evening: waiting for the next deal, and picking another game. */
+.sit-out { margin: auto; padding: var(--s-5); display: grid; gap: var(--s-3); justify-items: center; text-align: center; }
+.sit-out h2 { font-family: var(--serif); font-size: var(--t-20); }
+.sit-out p { color: var(--muted); }
+.change-game { justify-self: start; align-self: flex-start; }
+.choice-btn:disabled, .count:disabled { opacity: 0.45; cursor: default; }
+.restart-other { margin-top: var(--s-3); }
+
+/* A phone on its side is too short for a hand of cards. Ultimate's grid fits beside its notes. */
+.upright { display: none; }
+@media (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
+  body { padding: 0; }
+  .shell { width: 100%; max-width: none; height: 100dvh; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .upright { display: block; padding: 6px var(--s-4); background: var(--band); color: var(--band-ink); font-size: var(--t-14); text-align: center; }
+  .felt.ultimate:not(:has(.game-over)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-rows: min-content; column-gap: var(--s-4); }
+  .felt.ultimate:not(:has(.game-over)) > * { grid-column: 1; }
+  .felt.ultimate:not(:has(.game-over)) > .meta { grid-column: 2; grid-row: 1 / span 8; width: calc(100dvh - 96px); margin: 0; }
+  .felt.ultimate:not(:has(.game-over)) > .seats.pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .felt.ultimate .dock { margin: 0; }
+}

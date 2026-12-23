@@ -134,7 +134,11 @@ describe('Tables: one name per seat', () => {
     const long = joinRoom(made.room.code, 'Abcdefghijklmnop')
     if ('error' in long) throw new Error(long.error)
     const longTwin = joinRoom(made.room.code, 'Abcdefghijklmnop')
-    expect('error' in longTwin ? longTwin.error : null).toBe('That table’s full.')
+    // The table was set for five: the bot gives its seat to the sixth person.
+    if ('error' in longTwin) throw new Error(longTwin.error)
+    expect(longTwin.seat.name).toBe('Abcdefghijklmn 2')
+    expect(made.room.seats.map((seat) => seat.name)).not.toContain(bot)
+    expect(made.room.seats).toHaveLength(5)
   })
 })
 

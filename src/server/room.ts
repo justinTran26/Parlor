@@ -1,5 +1,5 @@
 import type { GameAction, GameId } from '../shared/actions'
-import { PARKED, gameById } from '../shared/games/catalog'
+import { GAMES, PARKED, gameById } from '../shared/games/catalog'
 import { startingStack } from '../shared/games/poker'
 import { clueError, type SignalState } from '../shared/games/signal'
 import { PACES, type ChatLine, type Pace, type RoomView, type TablePeek } from '../shared/protocol'
@@ -20,6 +20,12 @@ interface Seat {
   leftAt?: number
   /** A person's seat that a bot is playing until they come back. */
   away?: boolean
+  /** When they went to look at the lobby, if they are still there. */
+  out?: number
+  /** Someone left this seat for good mid-game. If they come back by the link, it's theirs again. */
+  left?: boolean
+  /** Sat down mid-game with nobody to take over from, so they are in from the next deal. */
+  waiting?: boolean
 }
 
 export const NO_TABLE = 'No table with that code.'
@@ -64,8 +70,10 @@ function nextCode(): string {
 
 function cleanName(name: string): string | null {
   // Clip to 16 UTF-16 units, as the name field does, without cutting an emoji in half.
-  const next = name.replace(/\s+/g, ' ').trim().slice(0, 16).replace(/[\uD800-\uDBFF]$/, '')
-  if (!next) return null
+  // Marks that flip the text around them are dropped: they would scramble the lines a name is in.
+  const next = name.replace(/[\u202A-\u202E\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16).replace(/[\uD800-\uDBFF]$/, '')
+  // A name nobody can see is no name.
+  if (!/[^\s\p{C}\p{M}\u3164\uFFA0\u115F\u1160\u2800]/u.test(next)) return null
   return next
 }
 
@@ -115,7 +123,7 @@ export function present(room: Room, playerId: string): RoomView {
   const game = gameById(room.gameId)
   const seat = room.seats.find((item) => item.id === playerId)
   const { canStart, startHint } = hint(room)
-  const chat = room.status === 'lobby' ? { public: true } : game.chat(room.state, playerId)
+  const chat = room.status === 'lobby' || !seat || seat.waiting ? { public: true } : game.chat(room.state, playerId)
   const chatOpen = chat.public
   return {
     code: room.code,
@@ -135,6 +143,8 @@ export function present(room: Room, playerId: string): RoomView {
       lead: item.lead,
       bot: item.bot && !item.away,
       away: Boolean(item.away),
+      out: Boolean(item.out),
+      waiting: Boolean(item.waiting),
     })),
     chat: room.chat,
     canStart: room.status === 'lobby' && canStart,
@@ -142,21 +152,37 @@ export function present(room: Room, playerId: string): RoomView {
     chatOpen,
     chatNote: chatOpen ? '' : (chat.note ?? 'The table chat is closed for now.'),
     wanted: room.wanted,
+    isHost: host(room)?.id === playerId,
+    hostName: host(room)?.name ?? '',
     canRestart: room.status === 'playing' && host(room)?.id === playerId,
     deal: room.deals ?? 0,
     pace: room.pace ?? 'normal',
-    table: room.status === 'playing' && seat ? (game.view(room.state, playerId) as RoomView['table']) : null,
+    table: room.status === 'playing' && seat && !seat.waiting ? (game.view(room.state, playerId) as RoomView['table']) : null,
   }
 }
 
-/** The first person at the table. A seat a bot is only minding still counts as theirs. */
+function isPerson(seat: Seat) {
+  return !seat.bot || Boolean(seat.away)
+}
+
+function longGone(seat: Seat, now = Date.now()) {
+  return !seat.connected && seat.leftAt !== undefined && now - seat.leftAt >= TAKEOVER_MS
+}
+
+/**
+ * Who runs the table: the first person at it. If they have been gone a while, the next person
+ * stands in, so the others are never stuck, and it's theirs again when they are back.
+ */
 function host(room: Room) {
-  return room.seats.find((seat) => !seat.bot || seat.away)
+  const people = room.seats.filter(isPerson)
+  const here = people.filter((seat) => !longGone(seat))
+  return here.find((seat) => !seat.waiting) ?? here[0] ?? people[0]
 }
 
 function deal(room: Room) {
   const game = gameById(room.gameId)
   room.deals = (room.deals ?? 0) + 1
+  for (const seat of room.seats) delete seat.waiting
   const before = room.state as { used?: string[]; word?: string; leads?: Record<string, string> } | null | undefined
   // A restart keeps what the table has been through: Imposter's spent words, Codeword's clue-givers.
   const leads = room.gameId === 'signal' ? before?.leads : undefined
@@ -275,10 +301,9 @@ export function joinRoom(rawCode: string, rawName: string): { room: Room; seat: 
   if (!name) return { error: 'Enter a name.' }
   const room = getRoom(rawCode.trim())
   if (!room) return { error: NO_TABLE }
-  if (room.status !== 'lobby') return { error: 'That game’s already started.' }
-  const game = gameById(room.gameId)
-  if (room.seats.length >= room.wanted || room.seats.length >= game.max) return { error: 'That table’s full.' }
-  const seat = addSeat(room, name)
+  const problem = noSeat(room, name)
+  if (problem) return { error: problem }
+  const seat = takeSeat(room, name)
   byToken.set(seat.token, { code: room.code, playerId: seat.id })
   return { room, seat }
 }
@@ -346,12 +371,123 @@ export async function shareTable(
   return { room, seat }
 }
 
+/**
+ * A seat this name had here and isn't in: they left, or came back in another browser. A seat
+ * that only just dropped is kept for its own player, so a second Sam can't take the first's.
+ */
+function oldSeat(room: Room, name: string) {
+  const same = room.seats.filter((seat) => seat.name.toLowerCase() === name.toLowerCase())
+  return same.find((seat) => (seat.left && seat.bot) || (isPerson(seat) && longGone(seat)))
+}
+
+/** The bot a newcomer takes over from mid-game. In Codeword, a guesser before a clue-giver. */
+function spareBot(room: Room) {
+  const bots = room.seats.filter((seat) => !isPerson(seat))
+  const state = room.state as { leads?: Record<string, string>; players?: { id: string; chips?: number }[] } | null
+  const leads = Object.values(state?.leads ?? {})
+  const broke = (seat: Seat) => state?.players?.some((player) => player.id === seat.id && player.chips === 0) ?? false
+  // One nobody has left behind first, then the best of the rest.
+  const cost = (seat: Seat) => (leads.includes(seat.id) ? 4 : 0) + (broke(seat) ? 2 : 0) + (seat.left ? 1 : 0)
+  return bots.sort((a, b) => cost(a) - cost(b))[0]
+}
+
 /** Why a table has no seat for a newcomer, or null when it has one. */
-function noSeat(room: Room | null): string | null {
+function noSeat(room: Room | null, name?: string | null): string | null {
   if (!room) return NO_TABLE
-  if (room.status !== 'lobby') return 'That game’s already started.'
-  const game = gameById(room.gameId)
-  if (room.seats.length >= room.wanted || room.seats.length >= game.max) return 'That table’s full.'
+  if (name && oldSeat(room, name)) return null
+  if (room.seats.some((seat) => !isPerson(seat))) return null
+  return room.seats.length >= gameById(room.gameId).max ? 'That table’s full.' : null
+}
+
+/** Writes a new name over an old one everywhere the game keeps it for this seat. */
+function renameIn(value: unknown, id: string, from: string, to: string) {
+  if (!value || typeof value !== 'object') return
+  const item = value as Record<string, unknown>
+  if ((item.id === id || item.playerId === id) && item.name === from) item.name = to
+  if (item[id] === from) item[id] = to
+  for (const child of Object.values(item)) renameIn(child, id, from, to)
+}
+
+/**
+ * Sits someone down wherever there is room: the seat they had, an open one, a bot's, or one more
+ * chair. Mid-game, that chair is in from the next deal. Ask noSeat first.
+ */
+function takeSeat(room: Room, name: string, dropped: string[] = []): Seat {
+  const seat = oldSeat(room, name) ?? (room.status === 'playing' ? spareBot(room) : undefined)
+  if (seat) {
+    const returning = seat.name.toLowerCase() === name.toLowerCase()
+    if (isPerson(seat)) dropped.push(seat.token)
+    byToken.delete(seat.token)
+    if (!returning) {
+      const before = seat.name
+      seat.name = ''
+      seat.name = uniqueName(room, name)
+      renameIn(room.state, seat.id, before, seat.name)
+      const state = room.state as { banner?: unknown } | null
+      if (state && typeof state.banner === 'string') state.banner = state.banner.split(before).join(seat.name)
+      say(room, 'Table', `${seat.name} sat down in ${before}’s place.`, true)
+    } else {
+      say(room, 'Table', `${seat.name} is back.`, true)
+    }
+    seat.token = crypto.randomUUID()
+    seat.epoch += 1
+    seat.connected = true
+    seat.bot = false
+    delete seat.away
+    delete seat.left
+    delete seat.leftAt
+    delete seat.out
+    return seat
+  }
+  if (room.status === 'playing') {
+    const late = addSeat(room, name)
+    late.waiting = true
+    say(room, 'Table', `${late.name} is in from the next deal.`, true)
+    return late
+  }
+  if (room.seats.length >= room.wanted) {
+    // A friend is worth more than a bot, and more than the number picked when the table opened.
+    const bot = room.seats.filter((item) => !isPerson(item)).at(-1)
+    if (bot) removeSeat(room, bot)
+    else room.wanted += 1
+  }
+  return addSeat(room, name)
+}
+
+/** Takes a seat away before the deal. A team that loses its lead gets a new one. */
+function removeSeat(room: Room, seat: Seat) {
+  room.seats = room.seats.filter((item) => item.id !== seat.id)
+  if (!gameById(room.gameId).teams || !seat.lead) return
+  const mate = room.seats.find((item) => item.team === seat.team)
+  if (mate) mate.lead = true
+}
+
+/** Puts another game on the table. The people stay, with the same code; bots make way. */
+function setUp(room: Room, by: Seat, message: Extract<ClientMessage, { type: 'setup' }>): string | null {
+  const listed = GAMES.some((item) => item.id === message.game) && !PARKED.has(message.game)
+  const game = listed ? gameById(message.game) : null
+  if (!game || game.max < 2) return 'Pick a game for the table.'
+  const people = room.seats.filter(isPerson)
+  if (people.length > game.max) return `${game.name} seats ${game.max}, and there are ${people.length} of you.`
+  const same = room.gameId === game.id
+  room.seats = people
+  room.gameId = game.id
+  room.status = 'lobby'
+  // The same game again remembers what it has used, such as Imposter's words.
+  if (!same) room.state = null
+  room.wanted = Math.max(people.length, tableSize(game, message.seats ?? people.length))
+  room.category = typeof message.category === 'string' ? message.category : undefined
+  if (game.id === 'poker') room.chips = startingStack(message.chips)
+  else delete room.chips
+  people.forEach((seat, index) => {
+    seat.bot = false
+    delete seat.away
+    delete seat.waiting
+    if (same) return
+    seat.team = game.teams && index % 2 ? 'b' : 'a'
+    seat.lead = game.teams && index < 2
+  })
+  say(room, 'Table', same ? `${by.name} set the table for another game of ${game.name}.` : `${by.name} switched the table to ${game.name}.`, true)
   return null
 }
 
@@ -359,12 +495,16 @@ function noSeat(room: Room | null): string | null {
  * Whether a code leads to a free seat, without taking it, so a player can check before leaving the
  * table they're at. With a seat free, also what the table is, so an invite can say so.
  */
-export async function peekShared(rawCode: string): Promise<{ error: string | null; table?: TablePeek }> {
+export async function peekShared(rawCode: string, rawName?: unknown): Promise<{ error: string | null; table?: TablePeek }> {
   if (typeof rawCode !== 'string') return { error: NO_TABLE }
   const room = await readRoom(rawCode.trim().toUpperCase())
-  const error = noSeat(room)
+  const name = typeof rawName === 'string' ? cleanName(rawName) : ''
+  const error = noSeat(room, name)
   if (error || !room) return { error }
-  return { error: null, table: { game: room.gameId, host: host(room)?.name ?? '', seated: room.seats.length, wanted: room.wanted } }
+  const playing = room.status === 'playing'
+  const place = name && oldSeat(room, name) ? 'yours' : !playing ? 'open' : spareBot(room) ? 'bot' : 'next'
+  const seated = playing ? room.seats.filter(isPerson).length : room.seats.length
+  return { error: null, table: { game: room.gameId, host: host(room)?.name ?? '', seated, wanted: Math.max(room.wanted, room.seats.length), place } }
 }
 
 export async function joinShared(rawCode: string, rawName: string): Promise<{ room: Room; seat: Seat } | { error: string }> {
@@ -373,11 +513,12 @@ export async function joinShared(rawCode: string, rawName: string): Promise<{ ro
   const code = rawCode.trim().toUpperCase()
   return withLock(code, async () => {
     const room = await readRoom(code)
-    const problem = noSeat(room)
+    const problem = noSeat(room, name)
     if (problem || !room) return { error: problem ?? NO_TABLE }
-    const seat = addSeat(room, name)
+    const dropped: string[] = []
+    const seat = takeSeat(room, name, dropped)
     room.version += 1
-    await writeRoom(room, [])
+    await writeRoom(room, dropped)
     return { room, seat }
   }).catch(busy)
 }
@@ -393,7 +534,8 @@ export async function resume(token: string): Promise<{ room: Room; seat: Seat } 
     seat.connected = true
     seat.epoch += 1
     delete seat.leftAt
-    if (seat.away) {
+    // Someone who only stepped into the lobby is still there: a new connection isn't coming back.
+    if (seat.away && !seat.out) {
       seat.bot = false
       delete seat.away
       say(room, 'Table', `${seat.name} is back.`, true)
@@ -422,7 +564,10 @@ export async function disconnect(token: string, epoch: number, at = Date.now()):
 }
 
 function overdue(room: Room, now: number) {
-  return room.seats.filter((seat) => !seat.bot && !seat.connected && seat.leftAt !== undefined && now - seat.leftAt >= TAKEOVER_MS)
+  // Someone looking at the lobby is only covered if it keeps somebody at the table waiting.
+  const watched = room.seats.some((seat) => !seat.bot && seat.connected && !seat.out)
+  const steppedOut = (seat: Seat) => watched && seat.out !== undefined && now - seat.out >= TAKEOVER_MS
+  return room.seats.filter((seat) => !seat.bot && !seat.waiting && (longGone(seat, now) || steppedOut(seat)))
 }
 
 /** Hands a seat to a bot once its player has been gone for TAKEOVER_MS mid-game. They take it back by resuming. */
@@ -436,7 +581,7 @@ export async function takeOverSeats(seen: Room): Promise<Room | null> {
     for (const seat of late) {
       seat.bot = true
       seat.away = true
-      say(room, 'Table', `${seat.name} lost the connection. A bot plays their seat until they are back.`, true)
+      say(room, 'Table', `${seat.name} ${seat.connected ? 'stepped out' : 'lost the connection'}. A bot plays their seat until they are back.`, true)
     }
     room.version += 1
     await writeRoom(room, [])
@@ -454,6 +599,8 @@ export async function commit(
     if (!room) return { error: 'That table has packed up and gone.', room: null, closed: true }
     const plan: WritePlan = { closed: false, dropped: [] }
     const before = JSON.stringify(room)
+    // Playing a move means you're at the table, whatever another tab last said.
+    if (message.type === 'action') applyMessage(room, playerId, { type: 'out', out: false })
     const error = applyMessage(room, playerId, message, plan)
     if (plan.closed) {
       await removeRoom(room.code, plan.dropped)
@@ -520,23 +667,20 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
     // Mid-game, a bot takes the seat for good and the others play on. The table only packs up
     // once nobody real is left at it.
     const people = room.seats.filter((item) => item.id !== playerId && (!item.bot || item.away))
-    if (started && people.length > 0) {
+    if (started && people.length > 0 && !seat.waiting) {
       seat.bot = true
       seat.connected = true
+      seat.left = true
       delete seat.away
       delete seat.leftAt
+      delete seat.out
       seat.token = `left-${seat.token}`
       say(room, 'Table', `${seat.name} left. A bot plays their seat.`, true)
       return null
     }
-    room.seats = room.seats.filter((item) => item.id !== playerId)
-    // A team that just lost its lead in the lobby gets a new one, as when a bot is removed.
-    if (game.teams && seat.lead) {
-      const mate = room.seats.find((item) => item.team === seat.team)
-      if (mate) mate.lead = true
-    }
+    removeSeat(room, seat)
     say(room, 'Table', `${seat.name} left.`, true)
-    if (started || room.seats.every((item) => item.bot)) {
+    if (people.length === 0) {
       for (const other of room.seats) {
         plan.dropped.push(other.token)
         byToken.delete(other.token)
@@ -572,21 +716,40 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
   if (message.type === 'bot') return addBot(room)
   if (message.type === 'unbot') {
     if (room.status !== 'lobby') return 'That game’s already started.'
-    const bot = room.seats.find((item) => item.id === message.target && item.bot)
-    if (!bot) return 'That seat is not a bot.'
-    room.seats = room.seats.filter((item) => item.id !== bot.id)
-    // A team that just lost its lead gets a new one.
-    if (game.teams && bot.lead) {
-      const mate = room.seats.find((item) => item.team === bot.team)
-      if (mate) mate.lead = true
+    const target = room.seats.find((item) => item.id === message.target)
+    // The host can also free the seat of someone who has lost the connection.
+    const gone = target && !target.bot && !target.connected && host(room)?.id === playerId && target.id !== playerId
+    if (!target || (!target.bot && !gone)) return 'That seat is not a bot.'
+    if (gone) {
+      plan.dropped.push(target.token)
+      byToken.delete(target.token)
     }
-    say(room, 'Table', `${bot.name} leaves the table.`, true)
+    removeSeat(room, target)
+    say(room, 'Table', `${target.name} leaves the table.`, true)
+    return null
+  }
+  if (message.type === 'setup') {
+    if (host(room)?.id !== playerId) return `Only ${host(room)?.name ?? 'the host'} can change the game here.`
+    return setUp(room, seat, message)
+  }
+  if (message.type === 'out') {
+    if (message.out === true) {
+      seat.out ??= Date.now()
+      return null
+    }
+    delete seat.out
+    if (seat.away) {
+      seat.bot = false
+      delete seat.away
+      say(room, 'Table', `${seat.name} is back.`, true)
+    }
     return null
   }
   if (message.type === 'fill') return fillBots(room)
 
   if (message.type === 'start') {
     if (room.status !== 'lobby') return 'That game’s already started.'
+    if (message.short === true) room.wanted = Math.max(game.min, room.seats.length)
     const ready = hint(room)
     if (!ready.canStart) return ready.startHint
     deal(room)
@@ -614,7 +777,7 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
     if (typeof message.text !== 'string') return 'Bad message.'
     const text = message.text.replace(/\s+/g, ' ').trim().slice(0, 200)
     if (!text) return null
-    const rule = room.status === 'playing' ? game.chat(room.state, playerId) : null
+    const rule = room.status === 'playing' && !seat.waiting ? game.chat(room.state, playerId) : null
     if (rule && !rule.public) return rule.note ?? 'The table chat is closed for now.'
     say(room, seat.name, text)
     return null
@@ -622,13 +785,21 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
 
   if (message.type === 'action') {
     if (room.status !== 'playing') return 'Deal the game first.'
+    if (seat.waiting) return 'You’re in from the next deal.'
     if (!message.action || typeof message.action !== 'object' || typeof message.action.type !== 'string') return 'Bad message.'
     const lost = message.action.type === 'clue' ? lostOnBots(room, playerId, message.action.word) : null
     if (lost) return lost
     const before = room.gameId === 'blank' ? (room.state as ImposterSnap) : null
+    const over = (room.state as { phase?: string } | null)?.phase
     const result = game.apply(room.state, playerId, message.action, Math.random)
     if (!result.ok) return result.error
     room.state = result.state
+    // Someone who came late is dealt in with the next game. Poker's next hand is still the same
+    // match, so there they wait for the match to end.
+    if (message.action.type === 'continue' && room.seats.some((item) => item.waiting) && (room.gameId !== 'poker' || over === 'match-over')) {
+      deal(room)
+      return null
+    }
     if (before) announceImposter(room, before, room.state as ImposterSnap)
     return null
   }

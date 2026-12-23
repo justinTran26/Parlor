@@ -52,6 +52,8 @@ export interface PokerState {
   handNo: number
   /** The first hand of this match; hands keep counting up across matches. */
   firstHand?: number
+  /** Where each player who is out finished. Two who go out level share a place. */
+  places?: Record<string, number>
   /** What everyone sits down with, and gets again for a new match. */
   stack?: number
   log: string[]
@@ -89,8 +91,10 @@ export interface PokerSeatView {
   folded: boolean
   allIn: boolean
   busted: boolean
-  /** What the player has put in this hand: a tie-break for players who bust on the same hand. */
+  /** What the player has put in this hand. */
   committed: number
+  /** Where they finished, once they are out. */
+  place: number | null
   dealer: boolean
   smallBlind: boolean
   bigBlind: boolean
@@ -107,6 +111,8 @@ export interface PokerView {
   handNo: number
   /** Hands dealt in this match so far, this one included. */
   handsPlayed: number
+  /** What everyone sat down with. */
+  stack: number
   sb: number
   bb: number
   /** True on the first hand at a new, higher blind level. */
@@ -277,6 +283,11 @@ function awardShowdown(state: PokerState) {
     previous = level
   }
   for (const line of [...refunds, ...wins]) pushLog(state, line)
+  // Whoever goes out here put in all they had, so what they put in is what they started with.
+  const out = state.players.filter((player) => player.chips === 0 && player.committed > 0)
+  const left = state.players.filter((player) => player.chips > 0).length
+  state.places = { ...state.places }
+  for (const player of out) state.places[player.id] = left + 1 + out.filter((other) => other.committed > player.committed).length
   for (const player of state.players) player.committed = 0
   const revealed: Record<string, Card[]> = {}
   for (const player of state.players) {
@@ -348,7 +359,9 @@ function endStreet(state: PokerState) {
  */
 function bettingClosed(state: PokerState): boolean {
   const open = state.players.filter((player) => !player.folded && !player.allIn)
-  return open.length === 0 || (open.length === 1 && open[0].streetBet >= state.currentBet)
+  if (open.length !== 1) return open.length === 0
+  // What the others really have in, not the size of a big blind that couldn't be paid in full.
+  return state.players.every((player) => player.folded || player.streetBet <= open[0].streetBet)
 }
 
 function advance(state: PokerState) {
@@ -402,7 +415,8 @@ function beginHand(state: PokerState, deck: Card[] | null, rng: Rng) {
   resetStreet(state)
   pay(state.players[sbIndex], state.sb)
   pay(state.players[bbIndex], state.bb)
-  state.currentBet = Math.max(...state.players.map((player) => player.streetBet))
+  // The price is the full big blind, even when that player couldn't cover it.
+  state.currentBet = state.bb
   state.minRaise = state.bb
   state.lastFull = state.currentBet
   for (const player of state.players) {
@@ -491,6 +505,7 @@ function playPoker(input: PokerState, playerId: string, action: GameAction, rng:
       state.level = 0
       state.levelSince = pokerClock.now()
       state.outAtLevel = 0
+      state.places = {}
       state.raisedOn = undefined
       state.firstHand = state.handNo + 1
     } else {
@@ -625,6 +640,7 @@ export function viewPoker(state: PokerState, playerId: string): PokerView {
     blindsUp: state.raisedOn === state.handNo,
     nextBlinds: BLINDS[(state.level ?? 0) + 1] ?? null,
     blindsLeft: BLINDS[(state.level ?? 0) + 1] ? Math.max(0, (state.levelSince ?? pokerClock.now()) + LEVEL_MS - pokerClock.now()) : null,
+    stack: state.stack ?? STARTING_CHIPS,
     sb: state.sb,
     bb: state.bb,
     toActId: actor?.id ?? null,
@@ -638,6 +654,7 @@ export function viewPoker(state: PokerState, playerId: string): PokerView {
       allIn: player.allIn,
       busted: player.chips === 0 && player.hole.length === 0,
       committed: player.committed,
+      place: state.places?.[player.id] ?? null,
       dealer: index === state.dealer,
       smallBlind: index === state.smallBlind,
       bigBlind: index === state.bigBlind,

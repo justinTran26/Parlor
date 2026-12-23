@@ -89,12 +89,25 @@ function passTurn(state: SignalState) {
   state.banner = `${teamName(state.turn)}'s turn. ${lead} gives the clue.`
 }
 
-/** The covered tile a clue gives away: the same word, or one containing the other. */
+/**
+ * Whether a clue leans on a board word: the word itself, a form of it, or a compound of it, such as
+ * "snowfall" for Snow or "horse" for Horseshoe. Letters that only happen to line up are fair:
+ * "police" says nothing about Ice, nor "army" about Arm.
+ */
+function leansOn(clue: string, part: string) {
+  if (clue === part) return true
+  if (part.length < 3) return false
+  if (['s', 'es', 'ed', 'er', 'ers', 'ing'].some((end) => clue === part + end || part === clue + end)) return true
+  const [short, long] = clue.length < part.length ? [clue, part] : [part, clue]
+  return short.length >= 4 && (long.startsWith(short) || long.endsWith(short))
+}
+
+/** The covered tile a clue gives away. */
 export function clueClash(tiles: { text: string; revealed: boolean }[], word: string) {
   return tiles.find((tile) => {
     if (tile.revealed) return false
     const text = tile.text.toLowerCase()
-    return text === word || text.split(' ').some((part) => part.length > 2 && (word.includes(part) || part.includes(word)))
+    return [...text.split(' '), text.replace(/ /g, '')].some((part) => leansOn(word, part))
   })
 }
 
@@ -248,7 +261,8 @@ export function applySignal(input: SignalState, playerId: string, action: GameAc
 export function viewSignal(state: SignalState, playerId: string): SignalView {
   const yourTeam = state.teams.a.includes(playerId) ? 'a' : state.teams.b.includes(playerId) ? 'b' : null
   const youAreLead = yourTeam ? state.leads[yourTeam] === playerId : false
-  const showMap = youAreLead
+  // Once the board is over, everyone sees whose words were whose.
+  const showMap = youAreLead || state.phase === 'over'
   return {
     kind: 'signal',
     tiles: state.tiles.map((tile) => ({
@@ -256,7 +270,7 @@ export function viewSignal(state: SignalState, playerId: string): SignalView {
       text: tile.text,
       owner: tile.revealed || showMap ? tile.owner : null,
       revealed: tile.revealed,
-      yours: Boolean(showMap && yourTeam && tile.owner === yourTeam && !tile.revealed),
+      yours: Boolean(youAreLead && yourTeam && tile.owner === yourTeam && !tile.revealed),
     })),
     teams: state.teams,
     names: state.names,

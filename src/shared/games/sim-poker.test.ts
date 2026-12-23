@@ -109,7 +109,9 @@ function checkState(state: PokerState, n: number, problems: Problems, where: str
     if (live.length < 2) say('active hand with one live player')
     if (open.length < 2 && actor.streetBet >= state.currentBet) say(`asked lone ${actor.id} to act with nobody left to bet against`)
     const top = Math.max(0, ...state.players.map((player) => player.streetBet))
-    if (state.currentBet !== top) say(`currentBet ${state.currentBet} != top street bet ${top}`)
+    // A big blind who can't cover it doesn't make the round cheaper for everyone else.
+    const price = state.phase === 'preflop' ? Math.max(top, state.bb) : top
+    if (state.currentBet !== price) say(`currentBet ${state.currentBet} != ${price}`)
     for (const player of state.players) {
       if (player.streetBet > player.committed) say(`${player.id} street bet above committed`)
       if (player.chips === 0 && !player.folded && !player.allIn) say(`${player.id} has no chips but is not all in`)

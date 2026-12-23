@@ -1146,13 +1146,13 @@ describe('rooms', () => {
     expect(present(opened.room, opened.seat.id).wanted).toBe(2)
   })
 
-  it('refuses a seat past the chosen table', () => {
+  it('makes room for a friend past the chosen table, up to what the game seats', () => {
     const created = createRoom('poker', 'Ava', 2)
     if ('error' in created) throw new Error(created.error)
     expect(created.room.wanted).toBe(2)
-    const ben = joinRoom(created.room.code, 'Ben')
-    if ('error' in ben) throw new Error(ben.error)
-    expect(joinRoom(created.room.code, 'Cho')).toEqual({ error: 'That table’s full.' })
+    for (const name of ['Ben', 'Cho', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal']) expect('error' in joinRoom(created.room.code, name)).toBe(false)
+    expect(created.room.wanted).toBe(8)
+    expect(joinRoom(created.room.code, 'Ida')).toEqual({ error: 'That table’s full.' })
   })
 
   it('keeps Council, Cascade, and Rummy out of the menu', () => {

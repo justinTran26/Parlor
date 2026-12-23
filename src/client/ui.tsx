@@ -22,6 +22,17 @@ export function Dialog({ title, children, onClose }: { title: string; children: 
     box.current?.querySelector<HTMLElement>('[data-autofocus], button')?.focus()
     function onKey(event: KeyboardEvent) {
       if (event.key === 'Escape') closeRef.current()
+      if (event.key !== 'Tab' || !box.current) return
+      // Tab goes round the dialog, never out to the page behind it.
+      const stops = [...box.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), textarea, select, [tabindex="0"]')].filter((item) => item.offsetParent)
+      const first = stops[0]
+      const last = stops.at(-1)
+      const at = document.activeElement
+      const inside = box.current.contains(at)
+      if (event.shiftKey ? at === first || !inside : at === last || !inside) {
+        event.preventDefault()
+        ;(event.shiftKey ? last : first)?.focus()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => {

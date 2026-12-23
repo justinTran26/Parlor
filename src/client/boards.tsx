@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import type { GameAction } from '../shared/actions'
 import type { Card, Suit } from '../shared/cards'
 import { cardKey, JOKER, SUITS } from '../shared/cards'
@@ -67,6 +67,9 @@ export function Board({ table, players, youId, onAction, onLobby }: BoardProps) 
   return null
 }
 
+/** Set at a table you run with friends: picks another game for everyone, at the same table. */
+export const ChangeGame = createContext<(() => void) | null>(null)
+
 interface GameProps<T> {
   table: T
   onAction: Act
@@ -95,6 +98,7 @@ function SeatChip({
   marks,
   dim,
   away,
+  keepSub,
   said,
   onClick,
   picked,
@@ -107,6 +111,8 @@ function SeatChip({
   marks?: ReactNode
   dim?: boolean
   away?: boolean
+  /** Keep the usual line while a bot covers: what was said still matters. */
+  keepSub?: boolean
   said?: string | null
   onClick?: () => void
   picked?: boolean
@@ -121,7 +127,7 @@ function SeatChip({
         {marks}
       </b>
       <small>
-        {away ? 'Bot is covering' : sub}
+        {away && !keepSub ? 'Bot is covering' : sub}{away && keepSub ? ' · bot' : ''}
       </small>
       {said && <i className="said" key={said}>{said}</i>}
       {active && <span className="turn-dot" aria-hidden="true" />}
@@ -158,6 +164,7 @@ export function GameOver({
   onLobby?: () => void
 }) {
   const panel = useRef<HTMLDivElement>(null)
+  const change = useContext(ChangeGame)
   // After a first win, one gentle word about keeping Parlor on the Home Screen. Never again after.
   const [askHome] = useState(() => tone === 'win' && takeWinAsk())
   useEffect(() => {
@@ -180,7 +187,7 @@ export function GameOver({
       )}
       <div className="game-over-actions">
         <button className="btn primary" type="button" onClick={onPrimary}>{primary}</button>
-        {onLobby && <button className="btn ghost light" type="button" onClick={onLobby}>Back to lobby</button>}
+        {change ? <button className="btn ghost light" type="button" onClick={change}>Change game</button> : onLobby && <button className="btn ghost light" type="button" onClick={onLobby}>Back to lobby</button>}
       </div>
     </div>
   )
@@ -1250,7 +1257,7 @@ function President({ table, onAction, onLobby, away, youId }: GameProps<Presiden
             )}
           </div>
         </div>
-        <div className={`stage${chosen.length ? ' on' : ''}${tight ? ' tight' : ''}`} ref={stageBox} aria-label="Picked cards">
+        <div className={`stage${chosen.length ? ' on' : ''}${Number(table.dropCount) > 0 ? ' drop' : ''}${tight ? ' tight' : ''}`} ref={stageBox} aria-label="Picked cards">
           <div className="stage-float" ref={stageRef}>
             {chosen.length > 0 && (
               <div className="stage-cards">
@@ -1491,7 +1498,7 @@ function Signal({ table, onAction, onLobby, away }: GameProps<SignalView>) {
             <strong>{shownClue.word}</strong>
             <span>{shownClue.count === 0 ? 'any number' : shownClue.count}</span>
             <small>
-              {table.phase === 'guess' ? `${table.guessesLeft} guess${table.guessesLeft === 1 ? '' : 'es'} left` : 'Turn over'}
+              {table.phase === 'guess' && shownClue.count === 0 ? 'Guess as long as you like' : table.phase === 'guess' ? `${table.guessesLeft} guess${table.guessesLeft === 1 ? '' : 'es'} left` : 'Turn over'}
               {shownClue.picks.length ? ` · picked ${shownClue.picks.map((pick) => pick.text).join(', ')}` : ''}
             </small>
           </div>
@@ -1670,10 +1677,17 @@ function sayShort(said: string) {
  * bigger round numbers for a deep stack), and all in.
  */
 function raiseStops(minTo: number, maxTo: number, bb: number) {
-  const span = maxTo - minTo
-  const unit = [1, 2, 5, 10, 25, 50, 100].map((times) => times * bb).find((size) => span / size <= 60) ?? Math.ceil(span / 60)
+  // Fine steps near the smallest raise, where most of them are made, then longer and longer ones.
   const stops = [minTo]
-  for (let value = Math.floor(minTo / unit) * unit + unit; value < maxTo; value += unit) stops.push(value)
+  let value = minTo
+  for (const times of [1, 2, 5, 10, 25, 50, 100, 500]) {
+    const unit = times * bb
+    for (let step = 0; step < 12; step++) {
+      value = Math.floor(value / unit) * unit + unit
+      if (value >= maxTo) break
+      stops.push(value)
+    }
+  }
   if (maxTo > minTo) stops.push(maxTo)
   return stops
 }
@@ -1739,7 +1753,7 @@ function Plate({ seat, chips, you, finished, settled, won, away, style, showing,
     <div className={`plate-seat${you ? ' you' : ''}${seat.folded || seat.busted ? ' out' : ''}`} data-seat={seat.id} style={style}>
       <div className={`plate${seat.toAct ? ' on' : ''}${won ? ' won' : ''}`}>
         <b>
-          {you ? 'You' : seat.name}
+          <span className="plate-name">{you ? 'You' : seat.name}</span>
           {seat.dealer && <i className="dealer-mark" aria-label="Dealer">D</i>}
         </b>
         {showing ?? <small className={seat.allIn && !seat.busted && !paidOut ? 'gold' : ''}>{status}</small>}
@@ -1753,7 +1767,15 @@ function Plate({ seat, chips, you, finished, settled, won, away, style, showing,
 
 type PreAction = 'check-fold' | 'check' | 'call-any'
 
-function Poker({ table, onAction, onLobby, away, youId }: GameProps<PokerView>) {
+function Poker({ table, onAction: sendAction, onLobby, away, youId }: GameProps<PokerView>) {
+  // Heads-up, a check can bring the next card and your turn again at once. The second half of a
+  // double tap lands on that new turn, so moves this close together count as one.
+  const movedAt = useRef(0)
+  const onAction: typeof sendAction = (action) => {
+    if (Date.now() - movedAt.current < 700) return
+    movedAt.current = Date.now()
+    sendAction(action)
+  }
   const raise = table.legal.raise
   const finished = table.phase === 'complete' || table.phase === 'match-over'
   const anyBet = table.seats.some((seat) => seat.streetBet > 0)
@@ -1882,14 +1904,8 @@ function Poker({ table, onAction, onLobby, away, youId }: GameProps<PokerView>) 
   // A stack holds what it had until its winnings land.
   const paid = finished && !settled ? table.result?.paid ?? {} : {}
   const stackOf = (seat: PokerView['seats'][number]) => seat.chips - (paid[seat.id] ?? 0)
-  // Where you finished, fixed on the hand you went out.
-  const place = useRef<number | null>(null)
-  if (!you || you.chips > 0) place.current = null
-  else if (place.current === null && (out || settled)) {
-    // Players who go out on the same hand finish in order of what they started it with.
-    const ahead = table.seats.filter((seat) => seat.chips === 0 && !seat.busted && seat.committed > you.committed).length
-    place.current = table.seats.filter((seat) => seat.chips > 0).length + 1 + ahead
-  }
+  // Where you finished, once the hand you went out on has been settled.
+  const place = you && (out || settled) ? you.place : null
   // A real pot rains suits; a few blinds picked up, or someone else's pot, just slides past.
   const biggest = [...pots].sort((a, b) => b.amount - a.amount)[0]
   const taker = biggest ? table.seats.find((seat) => seat.id === biggest.winners[0]) : undefined
@@ -1953,7 +1969,7 @@ function Poker({ table, onAction, onLobby, away, youId }: GameProps<PokerView>) 
 
   const callAll = you && table.legal.call !== null && table.legal.call >= you.chips
   let note: string | null = null
-  if (out) note = place.current ? `You finished ${ordinal(place.current)} of ${table.seats.length}` : 'You are out'
+  if (out) note = place ? `You finished ${ordinal(place)} of ${table.seats.length}` : 'You are out'
   else if (finished) note = !resultIn && (shown || runout > 0) ? 'Showdown' : null
   else if (you?.folded) note = actor ? `You folded. ${actor.name} to act` : 'You folded'
   else if (you?.allIn) note = 'You’re all in'
@@ -2002,7 +2018,7 @@ function Poker({ table, onAction, onLobby, away, youId }: GameProps<PokerView>) 
             )
           })}
           <div className="ptable-middle">
-            <div className="pot" ref={potRef}>
+            <div className={`pot${finished && resultIn && potLines.length > 2 && !crowded ? ' below' : ''}`} ref={potRef}>
               {finished && table.result && resultIn ? (
                 <>
                   {potLines.map((line, index) => (
@@ -2053,7 +2069,7 @@ function Poker({ table, onAction, onLobby, away, youId }: GameProps<PokerView>) 
           <p>
             {champion?.id === youId
               ? `Every chip is yours, after ${plural(table.handsPlayed, 'hand')}${table.result?.pots[0]?.title ? `. The last pot with ${table.result.pots[0].title}` : ''}.`
-              : `${champion?.name ?? 'Someone'} took every chip in ${plural(table.handsPlayed, 'hand')}.${place.current ? ` You finished ${ordinal(place.current)} of ${table.seats.length}.` : ''}`}
+              : `${champion?.name ?? 'Someone'} took every chip in ${plural(table.handsPlayed, 'hand')}.${place ? ` You finished ${ordinal(place)} of ${table.seats.length}.` : ''}`}
           </p>
         </GameOver>
       ) : (
@@ -2203,6 +2219,7 @@ function Blank({ table, onAction, onLobby, away }: GameProps<BlankView>) {
               you={player.you}
               active={player.turn}
               away={away.has(player.id)}
+              keepSub
               picked={table.phase === 'vote' && table.yourVote === player.id}
               onClick={canPick ? () => onAction({ type: 'pick', target: player.id }) : undefined}
               marks={

@@ -136,7 +136,7 @@ describe('restart: who may restart, and when', () => {
     expect((await room(opened.code)).chat.at(-1)?.text).toBe('Ava restarted the game.')
   })
 
-  it('host away with a bot minding: still host, nobody else can restart; back again they can', async () => {
+  it('host gone for a minute: the next person stands in, and it is theirs again when back', async () => {
     seed(6)
     const opened = await open('poker', ['Ava'], { seats: 3 })
     await disconnect(opened.host.token, opened.host.epoch)
@@ -148,13 +148,13 @@ describe('restart: who may restart, and when', () => {
     const taken = await takeOverSeats(r)
     expect(taken!.seats[0]).toMatchObject({ bot: true, away: true })
     r = await room(opened.code)
-    expect(present(r, opened.host.id).canRestart).toBe(true)
-    for (const seat of r.seats.slice(1)) expect(present(r, seat.id).canRestart).toBe(false)
-    expect((await commit(opened.code, opened.others[0].id, restart)).error).toBe('Only the person who opened the table can restart it.')
-    // The away seat's id is still the host; a restart from it is accepted (the router only sends this from the person's socket).
+    expect(present(r, opened.host.id).canRestart).toBe(false)
+    expect(present(r, opened.others[0].id).canRestart).toBe(true)
+    expect((await commit(opened.code, opened.others[0].id, restart)).error).toBeNull()
     // The person returns and restarts.
     const back = await resume(opened.host.token)
     if ('error' in back) throw new Error(back.error)
+    expect((await commit(opened.code, opened.others[0].id, restart)).error).toBe('Only the person who opened the table can restart it.')
     expect((await commit(opened.code, opened.host.id, restart)).error).toBeNull()
     r = await room(opened.code)
     expect(r.seats[0]).toMatchObject({ bot: false, connected: true })

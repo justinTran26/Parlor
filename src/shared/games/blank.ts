@@ -189,6 +189,23 @@ function sameWord(a: string, b: string) {
   return forms(a).includes(b) || forms(b).includes(a)
 }
 
+/** Other ways people write a word on the lists. */
+const SPELLINGS: Record<string, string> = {
+  yoghurt: 'yogurt', doughnut: 'donut', barbeque: 'barbecue', bbq: 'barbecue', omelette: 'omelet', fries: 'french fries',
+  hippopotamus: 'hippo', rhinoceros: 'rhino', chimp: 'chimpanzee', rabbits: 'rabbit', bunny: 'rabbit', roach: 'cockroach', croc: 'crocodile', gator: 'alligator',
+  jeweller: 'jeweler', counsellor: 'counselor', fireman: 'firefighter', fisherman: 'fisher', vet: 'veterinarian', nyc: 'new york', la: 'los angeles', kiev: 'kyiv',
+}
+
+/** Whether a guess names the word: its plural, spacing, and the usual other spellings all count. */
+export function namesWord(secret: string, guess: string) {
+  const plain = (text: string) => text.toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').replace(/^(the|an?) /, '').replace(/ city$/, '').trim()
+  const word = plain(secret)
+  const said = plain(guess)
+  const tight = (text: string) => text.replace(/ /g, '')
+  const known = SPELLINGS[said] ?? SPELLINGS[said.replace(/s$/, '')] ?? SPELLINGS[word] ?? ''
+  return sameWord(tight(word), tight(said)) || tight(known) === tight(word) || (known !== '' && tight(known) === tight(said))
+}
+
 /**
  * Why a word can't be given, or null when it's fine. `secret` is the word for a player who
  * knows it: they can't give the word itself. The Imposter (no secret) can say anything.
@@ -253,7 +270,7 @@ export function applyBlank(input: BlankState, playerId: string, action: GameActi
     if (typeof action.word !== 'string') return fail('Name the word.')
     const word = action.word.trim().toLowerCase().replace(/\s+/g, ' ')
     state.guessed = word.slice(0, 40)
-    if (word === state.word) finish(state, 'blank', `${player.name} named the word.`)
+    if (namesWord(state.word, word)) finish(state, 'blank', `${player.name} named the word.`)
     else finish(state, 'table', `The word was ${state.word}.`)
     return { ok: true, state }
   }

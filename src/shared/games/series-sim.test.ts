@@ -128,9 +128,12 @@ function game(n: number, seed: number, mode: 'bots' | 'mixed', stats: Stats) {
       let holders = [...left.values()].filter((count) => count > 0).length
       const want = makers.filter((id) => {
         const count = left.get(id) ?? 0
-        if (count === 0 || (count === 1 && holders === 1)) return false
-        left.set(id, count - 1)
-        if (count === 1) holders -= 1
+        // As many as the plays were: a series of pairs drops two each.
+        let drop = Math.min(action.cards.length, count)
+        if (drop === count && holders === 1) drop -= 1
+        if (drop <= 0) return false
+        left.set(id, count - drop)
+        if (drop === count) holders -= 1
         return true
       })
       const got = fresh?.drops.map((drop) => drop.playerId) ?? []

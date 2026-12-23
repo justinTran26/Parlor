@@ -105,7 +105,7 @@ function checkSecrets(room: Room, view: RoomView, viewer: string) {
     return
   }
   const table = view.table as Record<string, unknown>
-  if (!room.seats.some((seat) => seat.id === viewer)) {
+  if (!room.seats.some((seat) => seat.id === viewer && !seat.waiting)) {
     expect(table).toBeNull()
     return
   }
@@ -155,7 +155,8 @@ function checkSecrets(room: Room, view: RoomView, viewer: string) {
     const leads = state.leads as { a: string; b: string }
     const lead = leads.a === viewer || leads.b === viewer
     expect(table.youAreLead).toBe(lead)
-    if (!lead) {
+    // Once the board is done, everyone sees the map.
+    if (!lead && state.phase !== 'over') {
       for (const tile of table.tiles as { owner: unknown; revealed: boolean; yours: boolean }[]) {
         if (tile.revealed) continue
         expect(tile.owner, 'a guesser sees who owns a hidden word').toBeNull()
@@ -510,7 +511,7 @@ const NAMES = ['Ava', 'Ben', 'Cy', 'Dee', 'Eli', 'Fay', 'Gus', 'Hal']
 describe('lobby', () => {
   beforeEach(() => seed(11))
 
-  it('joins by code in any case and refuses unknown, full and started tables', async () => {
+  it('joins by code in any case, refuses unknown and full tables, and lets a late friend wait', async () => {
     const sim = new Sim()
     const [ava, ben, cy, dee] = ['Ava', 'Ben', 'Cy', 'Dee'].map((name) => sim.add(name))
     const code = (await sim.create(ava, 'president', { seats: 3 }))!
@@ -519,10 +520,12 @@ describe('lobby', () => {
     expect(await sim.join(sim.add('Nobody'), 'ZZZZ1')).toBe('No table with that code.')
     expect(await sim.join(sim.add('Blank'), '')).toBe('No table with that code.')
     expect(await sim.join(cy, code)).toBeNull()
-    expect(await sim.join(dee, code)).toBe('That table’s full.')
-    expect(await sim.send(ben, { type: 'start' })).toBeNull()
-    expect(await sim.join(dee, code)).toBe('That game’s already started.')
     expect(await sim.send(dee, { type: 'chat', text: 'hi' })).toBe('Sit down at a table first.')
+    expect(await sim.send(ben, { type: 'start' })).toBeNull()
+    expect(await sim.join(dee, code)).toBeNull()
+    expect((await readRoom(code))!.seats[3]).toMatchObject({ name: 'Dee', waiting: true })
+    for (const name of ['Eli', 'Fay']) expect(await sim.join(sim.add(name), code)).toBeNull()
+    expect(await sim.join(sim.add('Gus'), code)).toBe('That table’s full.')
   })
 
   it('cleans names: blanks are refused, long ones clipped, duplicates numbered, unicode kept', async () => {
@@ -923,15 +926,15 @@ describe('races', () => {
   it('seats exactly as many as fit when everyone joins at once', async () => {
     const sim = new Sim()
     const ava = sim.add('Ava')
-    const code = (await sim.create(ava, 'blank', { seats: 4 }))!
+    const code = (await sim.create(ava, 'president', { seats: 4 }))!
     const crowd = NAMES.slice(1).map((name) => sim.add(name))
     const results = await Promise.all(crowd.map((who) => joinShared(code, who.name)))
     const seated = results.filter((item) => !('error' in item))
-    expect(seated).toHaveLength(3)
+    expect(seated).toHaveLength(5)
     expect(results.filter((item) => 'error' in item).every((item) => 'error' in item && item.error === 'That table’s full.')).toBe(true)
     const room = (await readRoom(code))!
-    expect(room.seats).toHaveLength(4)
-    expect(room.version).toBe(4)
+    expect(room.seats).toHaveLength(6)
+    expect(room.version).toBe(6)
   })
 
   it('a bot turn chosen on an old version is dropped, not played twice', async () => {

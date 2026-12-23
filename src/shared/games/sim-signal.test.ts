@@ -247,15 +247,17 @@ function checkInvariants(prev: SignalState | null, state: SignalState, ctx: stri
     if (view.scores.a !== state.tiles.filter((t) => t.owner === 'a' && t.revealed).length) fail('score a')
     if (view.scores.b !== state.tiles.filter((t) => t.owner === 'b' && t.revealed).length) fail('score b')
     if (view.scores.aTotal !== tally('a') || view.scores.bTotal !== tally('b')) fail('totals')
+    // Once the board is done, everyone sees the map.
+    const over = state.phase === 'over'
     view.tiles.forEach((vt, i) => {
       const tile = state.tiles[i]
       if (vt.revealed !== tile.revealed) fail('view revealed')
       if (tile.revealed && vt.owner !== tile.owner) fail('revealed owner hidden')
-      if (!tile.revealed && !isLead && vt.owner !== null) fail(`hidden owner leaked to ${id}`)
+      if (!tile.revealed && !isLead && !over && vt.owner !== null) fail(`hidden owner leaked to ${id}`)
       if (!tile.revealed && isLead && vt.owner !== tile.owner) fail('lead missing map')
-      if (!isLead && vt.yours) fail('yours leaked')
+      if (!isLead && !over && vt.yours) fail('yours leaked')
     })
-    if (!isLead) {
+    if (!isLead && !over) {
       // Nothing in the serialized view should name the owner of a covered tile.
       const json = JSON.stringify(view)
       const covered = state.tiles.filter((t) => !t.revealed)

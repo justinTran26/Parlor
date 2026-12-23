@@ -1116,6 +1116,10 @@ function awardShowdown(state) {
     previous = level;
   }
   for (const line of [...refunds, ...wins]) pushLog(state, line);
+  const out = state.players.filter((player) => player.chips === 0 && player.committed > 0);
+  const left = state.players.filter((player) => player.chips > 0).length;
+  state.places = { ...state.places };
+  for (const player of out) state.places[player.id] = left + 1 + out.filter((other) => other.committed > player.committed).length;
   for (const player of state.players) player.committed = 0;
   const revealed = {};
   for (const player of state.players) {
@@ -1177,7 +1181,8 @@ function endStreet(state) {
 }
 function bettingClosed(state) {
   const open2 = state.players.filter((player) => !player.folded && !player.allIn);
-  return open2.length === 0 || open2.length === 1 && open2[0].streetBet >= state.currentBet;
+  if (open2.length !== 1) return open2.length === 0;
+  return state.players.every((player) => player.folded || player.streetBet <= open2[0].streetBet);
 }
 function advance(state) {
   if (livePlayers(state).length <= 1) {
@@ -1226,7 +1231,7 @@ function beginHand(state, deck2, rng) {
   resetStreet(state);
   pay(state.players[sbIndex], state.sb);
   pay(state.players[bbIndex], state.bb);
-  state.currentBet = Math.max(...state.players.map((player) => player.streetBet));
+  state.currentBet = state.bb;
   state.minRaise = state.bb;
   state.lastFull = state.currentBet;
   for (const player of state.players) {
@@ -1310,6 +1315,7 @@ function playPoker(input, playerId, action, rng) {
       state.level = 0;
       state.levelSince = pokerClock.now();
       state.outAtLevel = 0;
+      state.places = {};
       state.raisedOn = void 0;
       state.firstHand = state.handNo + 1;
     } else {
@@ -1440,6 +1446,7 @@ function viewPoker(state, playerId) {
     blindsUp: state.raisedOn === state.handNo,
     nextBlinds: BLINDS[(state.level ?? 0) + 1] ?? null,
     blindsLeft: BLINDS[(state.level ?? 0) + 1] ? Math.max(0, (state.levelSince ?? pokerClock.now()) + LEVEL_MS - pokerClock.now()) : null,
+    stack: state.stack ?? STARTING_CHIPS,
     sb: state.sb,
     bb: state.bb,
     toActId: actor?.id ?? null,
@@ -1453,6 +1460,7 @@ function viewPoker(state, playerId) {
       allIn: player.allIn,
       busted: player.chips === 0 && player.hole.length === 0,
       committed: player.committed,
+      place: state.places?.[player.id] ?? null,
       dealer: index === state.dealer,
       smallBlind: index === state.smallBlind,
       bigBlind: index === state.bigBlind,
@@ -1741,7 +1749,7 @@ function dropForSeries(state) {
   state.series = { id, ranks, size, drops: [] };
   state.dropping = queue;
   const names = queue.map((item) => state.players.find((player) => player.id === item.playerId)?.name ?? "");
-  log3(state, `A series: ${ranks.map(rankWord).join("-")}. ${listNames(names)} ${names.length === 1 ? "drops" : "each drop"} ${cardCount(size)}.`);
+  log3(state, `A series: ${ranks.map(rankWord).join("-")}. ${listNames(names)} ${names.length === 1 ? "drops" : "each drop"} ${queue.some((item) => item.count < size) ? "up to " : ""}${cardCount(size)}.`);
   state.banner = `A series! ${listNames(names)} ${names.length === 1 ? "chooses" : "choose"} what to drop.`;
 }
 function listNames(names) {
@@ -1766,11 +1774,14 @@ function chooseDrop(state, playerId, action) {
   state.dropping = waiting.filter((item) => item !== mine);
   state.series?.drops.push({ playerId, name: player.name, cards: picked.taken });
   log3(state, `${player.name} drops ${cardCount(picked.taken.length)}.`);
-  markOut(state, player);
   if (state.dropping.length > 0) {
     const left = state.dropping.map((item) => state.players.find((p) => p.id === item.playerId)?.name ?? "");
     state.banner = `Waiting for ${listNames(left)} to drop.`;
     return { ok: true, state };
+  }
+  for (const play of state.pile ?? []) {
+    const maker = state.players.find((item) => item.id === play.playerId);
+    if (maker) markOut(state, maker);
   }
   moveTurn(state);
   return { ok: true, state };
@@ -2576,11 +2587,18 @@ function passTurn(state) {
   const lead = state.names[state.leads[state.turn]];
   state.banner = `${teamName(state.turn)}'s turn. ${lead} gives the clue.`;
 }
+function leansOn(clue, part) {
+  if (clue === part) return true;
+  if (part.length < 3) return false;
+  if (["s", "es", "ed", "er", "ers", "ing"].some((end) => clue === part + end || part === clue + end)) return true;
+  const [short, long] = clue.length < part.length ? [clue, part] : [part, clue];
+  return short.length >= 4 && (long.startsWith(short) || long.endsWith(short));
+}
 function clueClash(tiles, word2) {
   return tiles.find((tile) => {
     if (tile.revealed) return false;
     const text = tile.text.toLowerCase();
-    return text === word2 || text.split(" ").some((part) => part.length > 2 && (word2.includes(part) || part.includes(word2)));
+    return [...text.split(" "), text.replace(/ /g, "")].some((part) => leansOn(word2, part));
   });
 }
 function clueError(tiles, input) {
@@ -2723,7 +2741,7 @@ function applySignal(input, playerId, action, rng) {
 function viewSignal(state, playerId) {
   const yourTeam = state.teams.a.includes(playerId) ? "a" : state.teams.b.includes(playerId) ? "b" : null;
   const youAreLead = yourTeam ? state.leads[yourTeam] === playerId : false;
-  const showMap = youAreLead;
+  const showMap = youAreLead || state.phase === "over";
   return {
     kind: "signal",
     tiles: state.tiles.map((tile) => ({
@@ -2731,7 +2749,7 @@ function viewSignal(state, playerId) {
       text: tile.text,
       owner: tile.revealed || showMap ? tile.owner : null,
       revealed: tile.revealed,
-      yours: Boolean(showMap && yourTeam && tile.owner === yourTeam && !tile.revealed)
+      yours: Boolean(youAreLead && yourTeam && tile.owner === yourTeam && !tile.revealed)
     })),
     teams: state.teams,
     names: state.names,
@@ -2991,6 +3009,38 @@ function sameWord(a, b) {
   const forms = (word2) => [word2, `${word2}s`, `${word2}es`, word2.replace(/y$/, "ies")];
   return forms(a).includes(b) || forms(b).includes(a);
 }
+var SPELLINGS = {
+  yoghurt: "yogurt",
+  doughnut: "donut",
+  barbeque: "barbecue",
+  bbq: "barbecue",
+  omelette: "omelet",
+  fries: "french fries",
+  hippopotamus: "hippo",
+  rhinoceros: "rhino",
+  chimp: "chimpanzee",
+  rabbits: "rabbit",
+  bunny: "rabbit",
+  roach: "cockroach",
+  croc: "crocodile",
+  gator: "alligator",
+  jeweller: "jeweler",
+  counsellor: "counselor",
+  fireman: "firefighter",
+  fisherman: "fisher",
+  vet: "veterinarian",
+  nyc: "new york",
+  la: "los angeles",
+  kiev: "kyiv"
+};
+function namesWord(secret, guess) {
+  const plain = (text) => text.toLowerCase().normalize("NFD").replace(/[^a-z ]/g, "").replace(/^(the|an?) /, "").replace(/ city$/, "").trim();
+  const word2 = plain(secret);
+  const said = plain(guess);
+  const tight = (text) => text.replace(/ /g, "");
+  const known = SPELLINGS[said] ?? SPELLINGS[said.replace(/s$/, "")] ?? SPELLINGS[word2] ?? "";
+  return sameWord(tight(word2), tight(said)) || tight(known) === tight(word2) || known !== "" && tight(known) === tight(said);
+}
 function hintError(secret, input) {
   const word2 = input.trim().toLowerCase();
   if (!/^[a-z]{2,16}$/.test(word2)) return "One word, letters only.";
@@ -3046,7 +3096,7 @@ function applyBlank(input, playerId, action, rng) {
     if (typeof action.word !== "string") return fail("Name the word.");
     const word2 = action.word.trim().toLowerCase().replace(/\s+/g, " ");
     state.guessed = word2.slice(0, 40);
-    if (word2 === state.word) finish(state, "blank", `${player.name} named the word.`);
+    if (namesWord(state.word, word2)) finish(state, "blank", `${player.name} named the word.`);
     else finish(state, "table", `The word was ${state.word}.`);
     return { ok: true, state };
   }
@@ -3531,9 +3581,10 @@ var GAMES = [
       "Twos beat bigger sets: one 2 beats a pair, two 2s beat three of a kind, three 2s beat four.",
       "A joker, played on its own, wins the pile on the spot. It clears, and you lead the next one.",
       "Once everyone has had their turn, the pile clears and whoever played last leads the next one. If they just went out, the next player who still has cards leads.",
-      "A series is three or more plays in a row on one pile, all the same size, each climbing by the same step: 3-4-5, 2-4-6, or 3-6-9, as singles, pairs, or bigger sets. Everyone who played in it drops their lowest card. Each play that carries it on (8 after 2-4-6) drops one more for whoever made it.",
+      "A series is three or more plays in a row on one pile, all the same size, each climbing by the same step: 3-4-5, 2-4-6, or 3-6-9, as singles, pairs, or bigger sets. Everyone who played in it then drops cards of their choice: one in a series of singles, two in pairs, and so on. Each play that carries it on (8 after 2-4-6) does the same for whoever made it.",
+      "If two players go out on the same series, whoever played into it first finishes ahead. The last player holding cards always keeps one.",
       "The first hand has no roles. Whoever has the 3 of clubs starts, and can lead anything.",
-      "Play again writes the roles beside the names that earned them: President, Vice President, Vice Asshole, and Asshole. Everyone else stays unlabeled.",
+      "The next round writes the roles beside the names that earned them: President, Vice President, Vice Asshole, and Asshole. Everyone else stays unlabeled.",
       "On that next hand, the Asshole\u2019s two best cards go to the President, who chooses two cards to give back. With four or more, Vice Asshole and Vice President do the same with one card. The President leads."
     ],
     min: 3,
@@ -3554,6 +3605,7 @@ var GAMES = [
       "The board has 25 words. The opening team has 9, the other has 8, seven are neutral, and one is the snare.",
       "The lead gives a single word and a number. The team may make that many guesses, plus one. Zero means they may keep going.",
       "Your own word scores. The other team\u2019s word scores for them and ends your turn. A neutral word ends your turn. The snare loses the game. Make at least one guess before ending the turn.",
+      "A clue can\u2019t be a word on the board, another form of one, or a word built on one, such as snowfall for Snow.",
       "Clue-givers don\u2019t guess, and can\u2019t chat during the game."
     ],
     min: 4,
@@ -3610,11 +3662,11 @@ var GAMES = [
     players: "2\u20138",
     blurb: "Texas hold\u2019em with table chips. Nothing to cash out.",
     rules: [
-      "Each player starts with 1,000 chips. Blinds start at 10 and 20, and go up whenever someone is knocked out, or every 15 minutes.",
+      "Everyone starts with the same stack, picked before the deal. Blinds start at 10 and 20, and go up whenever someone is knocked out, or every 15 minutes.",
       "Two hole cards, dealt clockwise from the seat left of the dealer. Then a flop, turn, and river. One card is burned before each of those streets. Bet, call, raise, or fold.",
       "Heads-up, the dealer posts the small blind and acts first. With three or more, the small blind is left of the dealer and the seat after the big blind acts first.",
       "The best five-card hand from your hole cards and the board takes the pot. Ties split it.",
-      "Everyone starts with the same stack, picked before the deal. Play continues until one player has all the chips."
+      "Play continues until one player has all the chips. Players knocked out on the same hand finish in order of what they started it with."
     ],
     min: 2,
     max: 8,
@@ -3634,7 +3686,7 @@ var GAMES = [
       "Everyone sees the same word except one player, who is the Imposter.",
       "In turn, each player says a single related word, never the word itself or its plural. The Imposter has to blend in.",
       "Then everyone votes. Only a clear vote on the Imposter counts. A tie, or a vote on anyone else, starts another round of words. The word and the Imposter stay the same.",
-      "When the Imposter is found, they get one guess at the word. Naming it wins the round. A wrong guess wins it for the table."
+      "When the Imposter is found, they get one guess at the word. Naming it wins the round, and a plural or another spelling counts. A wrong guess wins it for the table."
     ],
     min: 3,
     max: 8,
@@ -5056,7 +5108,7 @@ function president(view) {
   const plays = [...groups.entries()].filter(([value, cards]) => value > top2 && (need === null || cards.length >= need)).sort((a, b) => a[0] - b[0]);
   const chosen = plays[0];
   if (chosen) {
-    const count = need ?? 1;
+    const count = need ?? (chosen[0] < 15 ? chosen[1].length : 1);
     return { type: "play", cards: chosen[1].slice(0, count).map(cardKey) };
   }
   const twos = groups.get(15) ?? [];
@@ -5440,7 +5492,7 @@ var PACES = ["relaxed", "normal", "quick"];
 // src/server/store.ts
 import { existsSync } from "node:fs";
 import { Redis } from "@upstash/redis";
-var TTL = 60 * 60 * 6;
+var TTL = 60 * 60 * 24 * 3;
 var releaseLock = `
 if redis.call("GET", KEYS[1]) == ARGV[1] then
   return redis.call("DEL", KEYS[1])
@@ -5570,8 +5622,8 @@ var BOT_NAMES = ["Nell", "Hugh", "Ida", "Otto", "Tess", "Remy", "Cora", "Wes", "
 var rooms = /* @__PURE__ */ new Map();
 var byToken = /* @__PURE__ */ new Map();
 function cleanName(name) {
-  const next = name.replace(/\s+/g, " ").trim().slice(0, 16).replace(/[\uD800-\uDBFF]$/, "");
-  if (!next) return null;
+  const next = name.replace(/[\u202A-\u202E\u2066-\u2069]/g, "").replace(/\s+/g, " ").trim().slice(0, 16).replace(/[\uD800-\uDBFF]$/, "");
+  if (!/[^\s\p{C}\p{M}\u3164\uFFA0\u115F\u1160\u2800]/u.test(next)) return null;
   return next;
 }
 function say(room, name, text, system = false) {
@@ -5608,7 +5660,7 @@ function present(room, playerId) {
   const game = gameById(room.gameId);
   const seat = room.seats.find((item) => item.id === playerId);
   const { canStart, startHint } = hint(room);
-  const chat = room.status === "lobby" ? { public: true } : game.chat(room.state, playerId);
+  const chat = room.status === "lobby" || !seat || seat.waiting ? { public: true } : game.chat(room.state, playerId);
   const chatOpen = chat.public;
   return {
     code: room.code,
@@ -5627,7 +5679,9 @@ function present(room, playerId) {
       team: item.team,
       lead: item.lead,
       bot: item.bot && !item.away,
-      away: Boolean(item.away)
+      away: Boolean(item.away),
+      out: Boolean(item.out),
+      waiting: Boolean(item.waiting)
     })),
     chat: room.chat,
     canStart: room.status === "lobby" && canStart,
@@ -5635,18 +5689,29 @@ function present(room, playerId) {
     chatOpen,
     chatNote: chatOpen ? "" : chat.note ?? "The table chat is closed for now.",
     wanted: room.wanted,
+    isHost: host(room)?.id === playerId,
+    hostName: host(room)?.name ?? "",
     canRestart: room.status === "playing" && host(room)?.id === playerId,
     deal: room.deals ?? 0,
     pace: room.pace ?? "normal",
-    table: room.status === "playing" && seat ? game.view(room.state, playerId) : null
+    table: room.status === "playing" && seat && !seat.waiting ? game.view(room.state, playerId) : null
   };
 }
+function isPerson(seat) {
+  return !seat.bot || Boolean(seat.away);
+}
+function longGone(seat, now = Date.now()) {
+  return !seat.connected && seat.leftAt !== void 0 && now - seat.leftAt >= TAKEOVER_MS;
+}
 function host(room) {
-  return room.seats.find((seat) => !seat.bot || seat.away);
+  const people = room.seats.filter(isPerson);
+  const here = people.filter((seat) => !longGone(seat));
+  return here.find((seat) => !seat.waiting) ?? here[0] ?? people[0];
 }
 function deal4(room) {
   const game = gameById(room.gameId);
   room.deals = (room.deals ?? 0) + 1;
+  for (const seat of room.seats) delete seat.waiting;
   const before = room.state;
   const leads = room.gameId === "signal" ? before?.leads : void 0;
   const used = room.gameId === "blank" && before ? before.used ?? (before.word ? [before.word] : void 0) : void 0;
@@ -5755,19 +5820,113 @@ async function shareTable(gameId, rawName, seats, bots, category, role, pace, ch
   if (!await claimRoom(room)) return { error: "Could not open a table." };
   return { room, seat };
 }
-function noSeat(room) {
+function oldSeat(room, name) {
+  const same = room.seats.filter((seat) => seat.name.toLowerCase() === name.toLowerCase());
+  return same.find((seat) => seat.left && seat.bot || isPerson(seat) && longGone(seat));
+}
+function spareBot(room) {
+  const bots = room.seats.filter((seat) => !isPerson(seat));
+  const state = room.state;
+  const leads = Object.values(state?.leads ?? {});
+  const broke = (seat) => state?.players?.some((player) => player.id === seat.id && player.chips === 0) ?? false;
+  const cost = (seat) => (leads.includes(seat.id) ? 4 : 0) + (broke(seat) ? 2 : 0) + (seat.left ? 1 : 0);
+  return bots.sort((a, b) => cost(a) - cost(b))[0];
+}
+function noSeat(room, name) {
   if (!room) return NO_TABLE;
-  if (room.status !== "lobby") return "That game\u2019s already started.";
-  const game = gameById(room.gameId);
-  if (room.seats.length >= room.wanted || room.seats.length >= game.max) return "That table\u2019s full.";
+  if (name && oldSeat(room, name)) return null;
+  if (room.seats.some((seat) => !isPerson(seat))) return null;
+  return room.seats.length >= gameById(room.gameId).max ? "That table\u2019s full." : null;
+}
+function renameIn(value, id, from, to) {
+  if (!value || typeof value !== "object") return;
+  const item = value;
+  if ((item.id === id || item.playerId === id) && item.name === from) item.name = to;
+  if (item[id] === from) item[id] = to;
+  for (const child of Object.values(item)) renameIn(child, id, from, to);
+}
+function takeSeat(room, name, dropped = []) {
+  const seat = oldSeat(room, name) ?? (room.status === "playing" ? spareBot(room) : void 0);
+  if (seat) {
+    const returning = seat.name.toLowerCase() === name.toLowerCase();
+    if (isPerson(seat)) dropped.push(seat.token);
+    byToken.delete(seat.token);
+    if (!returning) {
+      const before = seat.name;
+      seat.name = "";
+      seat.name = uniqueName(room, name);
+      renameIn(room.state, seat.id, before, seat.name);
+      const state = room.state;
+      if (state && typeof state.banner === "string") state.banner = state.banner.split(before).join(seat.name);
+      say(room, "Table", `${seat.name} sat down in ${before}\u2019s place.`, true);
+    } else {
+      say(room, "Table", `${seat.name} is back.`, true);
+    }
+    seat.token = crypto.randomUUID();
+    seat.epoch += 1;
+    seat.connected = true;
+    seat.bot = false;
+    delete seat.away;
+    delete seat.left;
+    delete seat.leftAt;
+    delete seat.out;
+    return seat;
+  }
+  if (room.status === "playing") {
+    const late = addSeat(room, name);
+    late.waiting = true;
+    say(room, "Table", `${late.name} is in from the next deal.`, true);
+    return late;
+  }
+  if (room.seats.length >= room.wanted) {
+    const bot = room.seats.filter((item) => !isPerson(item)).at(-1);
+    if (bot) removeSeat(room, bot);
+    else room.wanted += 1;
+  }
+  return addSeat(room, name);
+}
+function removeSeat(room, seat) {
+  room.seats = room.seats.filter((item) => item.id !== seat.id);
+  if (!gameById(room.gameId).teams || !seat.lead) return;
+  const mate = room.seats.find((item) => item.team === seat.team);
+  if (mate) mate.lead = true;
+}
+function setUp(room, by, message) {
+  const listed = GAMES.some((item) => item.id === message.game) && !PARKED.has(message.game);
+  const game = listed ? gameById(message.game) : null;
+  if (!game || game.max < 2) return "Pick a game for the table.";
+  const people = room.seats.filter(isPerson);
+  if (people.length > game.max) return `${game.name} seats ${game.max}, and there are ${people.length} of you.`;
+  const same = room.gameId === game.id;
+  room.seats = people;
+  room.gameId = game.id;
+  room.status = "lobby";
+  if (!same) room.state = null;
+  room.wanted = Math.max(people.length, tableSize(game, message.seats ?? people.length));
+  room.category = typeof message.category === "string" ? message.category : void 0;
+  if (game.id === "poker") room.chips = startingStack(message.chips);
+  else delete room.chips;
+  people.forEach((seat, index) => {
+    seat.bot = false;
+    delete seat.away;
+    delete seat.waiting;
+    if (same) return;
+    seat.team = game.teams && index % 2 ? "b" : "a";
+    seat.lead = game.teams && index < 2;
+  });
+  say(room, "Table", same ? `${by.name} set the table for another game of ${game.name}.` : `${by.name} switched the table to ${game.name}.`, true);
   return null;
 }
-async function peekShared(rawCode) {
+async function peekShared(rawCode, rawName) {
   if (typeof rawCode !== "string") return { error: NO_TABLE };
   const room = await readRoom(rawCode.trim().toUpperCase());
-  const error = noSeat(room);
+  const name = typeof rawName === "string" ? cleanName(rawName) : "";
+  const error = noSeat(room, name);
   if (error || !room) return { error };
-  return { error: null, table: { game: room.gameId, host: host(room)?.name ?? "", seated: room.seats.length, wanted: room.wanted } };
+  const playing = room.status === "playing";
+  const place = name && oldSeat(room, name) ? "yours" : !playing ? "open" : spareBot(room) ? "bot" : "next";
+  const seated = playing ? room.seats.filter(isPerson).length : room.seats.length;
+  return { error: null, table: { game: room.gameId, host: host(room)?.name ?? "", seated, wanted: Math.max(room.wanted, room.seats.length), place } };
 }
 async function joinShared(rawCode, rawName) {
   const name = cleanName(rawName);
@@ -5775,11 +5934,12 @@ async function joinShared(rawCode, rawName) {
   const code2 = rawCode.trim().toUpperCase();
   return withLock(code2, async () => {
     const room = await readRoom(code2);
-    const problem = noSeat(room);
+    const problem = noSeat(room, name);
     if (problem || !room) return { error: problem ?? NO_TABLE };
-    const seat = addSeat(room, name);
+    const dropped = [];
+    const seat = takeSeat(room, name, dropped);
     room.version += 1;
-    await writeRoom(room, []);
+    await writeRoom(room, dropped);
     return { room, seat };
   }).catch(busy);
 }
@@ -5794,7 +5954,7 @@ async function resume(token) {
     seat.connected = true;
     seat.epoch += 1;
     delete seat.leftAt;
-    if (seat.away) {
+    if (seat.away && !seat.out) {
       seat.bot = false;
       delete seat.away;
       say(room, "Table", `${seat.name} is back.`, true);
@@ -5820,7 +5980,9 @@ async function disconnect(token, epoch, at = Date.now()) {
   });
 }
 function overdue(room, now) {
-  return room.seats.filter((seat) => !seat.bot && !seat.connected && seat.leftAt !== void 0 && now - seat.leftAt >= TAKEOVER_MS);
+  const watched = room.seats.some((seat) => !seat.bot && seat.connected && !seat.out);
+  const steppedOut = (seat) => watched && seat.out !== void 0 && now - seat.out >= TAKEOVER_MS;
+  return room.seats.filter((seat) => !seat.bot && !seat.waiting && (longGone(seat, now) || steppedOut(seat)));
 }
 async function takeOverSeats(seen2) {
   if (seen2.status !== "playing" || overdue(seen2, Date.now()).length === 0) return null;
@@ -5832,7 +5994,7 @@ async function takeOverSeats(seen2) {
     for (const seat of late) {
       seat.bot = true;
       seat.away = true;
-      say(room, "Table", `${seat.name} lost the connection. A bot plays their seat until they are back.`, true);
+      say(room, "Table", `${seat.name} ${seat.connected ? "stepped out" : "lost the connection"}. A bot plays their seat until they are back.`, true);
     }
     room.version += 1;
     await writeRoom(room, []);
@@ -5845,6 +6007,7 @@ async function commit(code2, playerId, message) {
     if (!room) return { error: "That table has packed up and gone.", room: null, closed: true };
     const plan = { closed: false, dropped: [] };
     const before = JSON.stringify(room);
+    if (message.type === "action") applyMessage(room, playerId, { type: "out", out: false });
     const error = applyMessage(room, playerId, message, plan);
     if (plan.closed) {
       await removeRoom(room.code, plan.dropped);
@@ -5894,22 +6057,20 @@ function applyMessage(room, playerId, message, plan = { closed: false, dropped: 
     plan.dropped.push(seat.token);
     byToken.delete(seat.token);
     const people = room.seats.filter((item) => item.id !== playerId && (!item.bot || item.away));
-    if (started && people.length > 0) {
+    if (started && people.length > 0 && !seat.waiting) {
       seat.bot = true;
       seat.connected = true;
+      seat.left = true;
       delete seat.away;
       delete seat.leftAt;
+      delete seat.out;
       seat.token = `left-${seat.token}`;
       say(room, "Table", `${seat.name} left. A bot plays their seat.`, true);
       return null;
     }
-    room.seats = room.seats.filter((item) => item.id !== playerId);
-    if (game.teams && seat.lead) {
-      const mate = room.seats.find((item) => item.team === seat.team);
-      if (mate) mate.lead = true;
-    }
+    removeSeat(room, seat);
     say(room, "Table", `${seat.name} left.`, true);
-    if (started || room.seats.every((item) => item.bot)) {
+    if (people.length === 0) {
       for (const other of room.seats) {
         plan.dropped.push(other.token);
         byToken.delete(other.token);
@@ -5941,19 +6102,38 @@ function applyMessage(room, playerId, message, plan = { closed: false, dropped: 
   if (message.type === "bot") return addBot(room);
   if (message.type === "unbot") {
     if (room.status !== "lobby") return "That game\u2019s already started.";
-    const bot = room.seats.find((item) => item.id === message.target && item.bot);
-    if (!bot) return "That seat is not a bot.";
-    room.seats = room.seats.filter((item) => item.id !== bot.id);
-    if (game.teams && bot.lead) {
-      const mate = room.seats.find((item) => item.team === bot.team);
-      if (mate) mate.lead = true;
+    const target = room.seats.find((item) => item.id === message.target);
+    const gone2 = target && !target.bot && !target.connected && host(room)?.id === playerId && target.id !== playerId;
+    if (!target || !target.bot && !gone2) return "That seat is not a bot.";
+    if (gone2) {
+      plan.dropped.push(target.token);
+      byToken.delete(target.token);
     }
-    say(room, "Table", `${bot.name} leaves the table.`, true);
+    removeSeat(room, target);
+    say(room, "Table", `${target.name} leaves the table.`, true);
+    return null;
+  }
+  if (message.type === "setup") {
+    if (host(room)?.id !== playerId) return `Only ${host(room)?.name ?? "the host"} can change the game here.`;
+    return setUp(room, seat, message);
+  }
+  if (message.type === "out") {
+    if (message.out === true) {
+      seat.out ??= Date.now();
+      return null;
+    }
+    delete seat.out;
+    if (seat.away) {
+      seat.bot = false;
+      delete seat.away;
+      say(room, "Table", `${seat.name} is back.`, true);
+    }
     return null;
   }
   if (message.type === "fill") return fillBots(room);
   if (message.type === "start") {
     if (room.status !== "lobby") return "That game\u2019s already started.";
+    if (message.short === true) room.wanted = Math.max(game.min, room.seats.length);
     const ready = hint(room);
     if (!ready.canStart) return ready.startHint;
     deal4(room);
@@ -5978,20 +6158,26 @@ function applyMessage(room, playerId, message, plan = { closed: false, dropped: 
     if (typeof message.text !== "string") return "Bad message.";
     const text = message.text.replace(/\s+/g, " ").trim().slice(0, 200);
     if (!text) return null;
-    const rule = room.status === "playing" ? game.chat(room.state, playerId) : null;
+    const rule = room.status === "playing" && !seat.waiting ? game.chat(room.state, playerId) : null;
     if (rule && !rule.public) return rule.note ?? "The table chat is closed for now.";
     say(room, seat.name, text);
     return null;
   }
   if (message.type === "action") {
     if (room.status !== "playing") return "Deal the game first.";
+    if (seat.waiting) return "You\u2019re in from the next deal.";
     if (!message.action || typeof message.action !== "object" || typeof message.action.type !== "string") return "Bad message.";
     const lost = message.action.type === "clue" ? lostOnBots(room, playerId, message.action.word) : null;
     if (lost) return lost;
     const before = room.gameId === "blank" ? room.state : null;
+    const over = room.state?.phase;
     const result = game.apply(room.state, playerId, message.action, Math.random);
     if (!result.ok) return result.error;
     room.state = result.state;
+    if (message.action.type === "continue" && room.seats.some((item) => item.waiting) && (room.gameId !== "poker" || over === "match-over")) {
+      deal4(room);
+      return null;
+    }
     if (before) announceImposter(room, before, room.state);
     return null;
   }
@@ -6124,7 +6310,7 @@ function onlyWatching(room) {
   if (room.gameId !== "poker") return false;
   const state = room.state;
   if (state.phase !== "complete") return false;
-  const people = room.seats.filter((seat) => !seat.bot || seat.away);
+  const people = room.seats.filter((seat) => (!seat.bot || seat.away) && !seat.waiting);
   return people.length > 0 && people.every((seat) => state.players?.find((player) => player.id === seat.id)?.chips === 0);
 }
 function botPace(action, game, pace = "normal") {
@@ -6247,7 +6433,7 @@ async function route(socket, message) {
       send(socket, { type: "peeked", code: code2, error: TOO_MANY });
       return;
     }
-    const found2 = await peekShared(code2);
+    const found2 = await peekShared(code2, message.name);
     if (found2.error === NO_TABLE) misses.add(address);
     send(socket, { type: "peeked", code: code2, ...found2 });
     return;

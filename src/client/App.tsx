@@ -5,7 +5,7 @@ import { IMPOSTER_CATEGORIES } from '../shared/games/imposter-words'
 import { STACKS, STARTING_CHIPS, startingStack } from '../shared/games/poker'
 import { teamName } from '../shared/games/signal'
 import type { ClientMessage, Pace, RoomView, ServerMessage, TablePeek } from '../shared/protocol'
-import { Board, SOLITAIRE_UNDO, useHeldMove } from './boards'
+import { Board, ChangeGame, SOLITAIRE_UNDO, useHeldMove } from './boards'
 import { cue, resumeOnGesture, setMusic, setSong, setSound, useFeel } from './feel'
 import { GameMark } from './marks'
 import { describeEnd, forgetLast, lastGame, noteFor, remember } from './records'
@@ -16,10 +16,15 @@ import { PassPlay, UltimateHere } from './passplay'
 import { BackButton, CodeInput, Dialog, DialogClose, Reveal, SoundToggle } from './ui'
 import { foldAway, reduced } from './fx'
 
+const NEXT = JSON.stringify({ type: 'action', action: { type: 'continue' } })
 const TOKEN = 'parlor-token'
 const NAME = 'parlor-name'
 /** Deal and Join give up after this long without an answer, so the button never hangs. */
 const ANSWER_MS = 8000
+/** The last finished game this tab has added to your record. */
+const REMEMBERED = 'parlor-remembered'
+/** A refusal this soon after a repeated tap is about the repeat, which nobody meant. */
+const REPEAT_MS = 1500
 /** The page checks the table is still there this often, and after every move. */
 const CHECK_MS = 10_000
 /** No answer to a check for this long means the connection is dead, whatever the browser says. */
@@ -70,8 +75,8 @@ function saveSatAt(codes: Set<string>) {
   }
 }
 
-/** Asks the server whether a code has a free seat, on a socket of its own, without sitting down. */
-function peek(code: string): Promise<{ error: string | null; table?: TablePeek }> {
+/** Asks the server whether a code has a seat for you, on a socket of its own, without sitting down. */
+function peek(code: string, name: string): Promise<{ error: string | null; table?: TablePeek }> {
   return new Promise((resolve) => {
     const ws = new WebSocket(socketUrl())
     const done = (error: string | null, table?: TablePeek) => {
@@ -81,7 +86,7 @@ function peek(code: string): Promise<{ error: string | null; table?: TablePeek }
       resolve({ error, table })
     }
     const stop = window.setTimeout(() => done('The server didn’t answer. Try again.'), ANSWER_MS)
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'peek', code } satisfies ClientMessage))
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'peek', code, name } satisfies ClientMessage))
     ws.onmessage = (event) => {
       const message = JSON.parse(String(event.data)) as ServerMessage
       if (message.type === 'peeked') done(message.error, message.table)
@@ -125,6 +130,10 @@ export function App() {
   const shownTable = useRef('')
   const unsure = useRef<{ message: ClientMessage; table: string } | null>(null)
   const silence = useRef<number | undefined>(undefined)
+  /** The seat this page sits in, so another tab leaving or joining a table doesn't touch it. */
+  const seat = useRef<string | null>(null)
+  /** The last action sent, and whether it was a second tap on the same thing. */
+  const lastSent = useRef({ text: '', at: 0, repeat: false })
   const retry = useRef(0)
   const dealingLock = useRef(false)
   const answerTimer = useRef<number | undefined>(undefined)
@@ -146,6 +155,9 @@ export function App() {
   const [failed, setFailed] = useState<'deal' | 'join' | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [restarting, setRestarting] = useState(false)
+  /** Picking another game for the table you're at, and whether it goes on that table or a new one. */
+  const [changing, setChanging] = useState(false)
+  const [keepTable, setKeepTable] = useState(true)
   const [draft, setDraft] = useState('')
   const [talking, setTalking] = useState(false)
   const [chatLeaving, setChatLeaving] = useState(false)
@@ -284,7 +296,12 @@ export function App() {
   function send(message: ClientMessage) {
     const ws = socket.current
     if (ws && ws.readyState === WebSocket.OPEN && ready.current) {
-      if (message.type === 'action') unsure.current = { message, table: shownTable.current }
+      if (message.type === 'action') {
+        unsure.current = { message, table: shownTable.current }
+        const text = JSON.stringify(message)
+        const now = Date.now()
+        lastSent.current = { text, at: now, repeat: text === lastSent.current.text && now - lastSent.current.at < REPEAT_MS }
+      }
       ws.send(JSON.stringify(message))
       check()
       return
@@ -322,6 +339,7 @@ export function App() {
     const ws = new WebSocket(socketUrl())
     socket.current = ws
     ready.current = false
+    seat.current = first.type === 'resume' ? first.token : null
     window.clearTimeout(silence.current)
     silence.current = undefined
     let opened = false
@@ -343,7 +361,10 @@ export function App() {
       window.clearTimeout(silence.current)
       silence.current = undefined
       const message = JSON.parse(String(event.data)) as ServerMessage
-      if (message.type === 'hello') localStorage.setItem(TOKEN, message.token)
+      if (message.type === 'hello') {
+        seat.current = message.token
+        localStorage.setItem(TOKEN, message.token)
+      }
       if (message.type === 'view') {
         const arrived = !atTable.current
         const asked = dealingLock.current
@@ -379,6 +400,9 @@ export function App() {
       }
       if (message.type === 'error') {
         unsure.current = null
+        // Two taps on one button, or two people dealing the next hand at once: the first did it.
+        const sent = lastSent.current
+        if (Date.now() - sent.at < REPEAT_MS && (sent.repeat || sent.text === NEXT) && ready.current) return
         const lost = message.message.includes('gone')
         // The table is there but couldn't seat us just now (it was busy, say). The seat is still
         // ours, so keep it and try again.
@@ -405,7 +429,7 @@ export function App() {
         atTable.current = false
         pending.current = []
         unsure.current = null
-        localStorage.removeItem(TOKEN)
+        if (localStorage.getItem(TOKEN) === seat.current) localStorage.removeItem(TOKEN)
         setView(null)
         setTalking(false)
         if (routeRef.current.screen === 'table') {
@@ -518,19 +542,33 @@ export function App() {
     }
     if (route.screen === 'lobby') setLast(lastGame())
     setJoinSheet(false)
+    setChanging(false)
+    setLeaving(false)
+    setRestarting(false)
     setCodeError('')
     setEditingName(false)
     setNameError('')
     // The code boxes start empty in the lobby, and hold the code only on an invite.
     setCode(route.screen === 'join' ? route.code : '')
     if (route.screen === 'setup') {
-      setSeats(gameById(route.game).min)
+      setKeepTable(true)
+      setSeats(Math.max(gameById(route.game).min, Math.min(gameById(route.game).max, company.length + 1)))
       setBots(true)
       setPhone(false)
       setRole('lead')
       setCategory(IMPOSTER_CATEGORIES[0].id)
     }
   }, [screenKey])
+
+  // The table hears when you go to look at the lobby and when you are back, so the others know,
+  // and a bot covers you if you are gone for more than a minute.
+  const atIt = route.screen === 'table' && view?.code === route.code
+  const steppedOut = view?.players.find((player) => player.id === view.youId)?.out ?? false
+  useEffect(() => {
+    if (!view || offline || dealing || steppedOut === !atIt) return
+    send({ type: 'out', out: !atIt })
+    // Only when you move: two tabs at one table must not keep answering each other.
+  }, [view?.code, atIt, offline, dealing])
 
   // A table address with no seat behind it becomes an invite once we know there is no seat.
   // An address for a table you just left goes to the lobby; one you never sat at is an invite.
@@ -540,7 +578,8 @@ export function App() {
   }, [route, view, resuming, dealing])
 
   // When a game ends, remember how it went for you, for the lobby's "Last time" line.
-  const remembered = useRef('')
+  // Kept with the page, so a refresh on the last screen doesn't count the same win again.
+  const remembered = useRef(sessionStorage.getItem(REMEMBERED) ?? '')
   useEffect(() => {
     if (!view?.table) return
     const you = view.players.find((player) => player.id === view.youId)
@@ -549,11 +588,13 @@ export function App() {
     // A game under way clears the note, so a rematch with the same result still counts.
     if (!end) {
       remembered.current = ''
+      sessionStorage.removeItem(REMEMBERED)
       return
     }
     const key = `${view.code}:${view.deal}:${table.round ?? table.handNo ?? ''}:${end.line}`
     if (remembered.current !== key) {
       remembered.current = key
+      sessionStorage.setItem(REMEMBERED, key)
       remember(view.game, end)
     }
   }, [view])
@@ -587,9 +628,22 @@ export function App() {
     return next
   }
 
+  // The other people at your table, and whether the game being set up can go on that table.
+  const company = view ? view.players.filter((player) => !player.bot && player.id !== view.youId).map((player) => player.name) : []
+  const setupGame = route.screen === 'setup' ? gameById(route.game) : null
+  const canKeep = Boolean(view && setupGame && setupGame.max > 1 && view.isHost && (company.length > 0 || view.status === 'lobby'))
+  const tooMany = setupGame !== null && company.length + 1 > setupGame.max
+  const keeping = canKeep && !tooMany && keepTable
+
   function deal() {
     if (route.screen !== 'setup' || dealingLock.current) return
     const setup = route.game
+    if (keeping && view) {
+      cue('shuffle')
+      send({ type: 'setup', game: setup, seats, category: setup === 'blank' ? category : undefined, chips: setup === 'poker' ? chips : undefined })
+      go({ screen: 'table', code: view.code }, 'replace')
+      return
+    }
     if (ONE_PHONE.has(setup) && phone) {
       // A field shows your name until you change it; one left empty plays as its placeholder.
       const seated = Array.from({ length: seats }, (_, index) => (index === 0 ? names[0] ?? name : names[index])?.replace(/\s+/g, ' ').trim() || `Player ${index + 1}`)
@@ -652,7 +706,7 @@ export function App() {
       return
     }
     // You're at a table: make sure the code has a seat before giving yours up.
-    peek(wanted).then(({ error: problem }) => {
+    peek(wanted, asName.trim()).then(({ error: problem }) => {
       if (problem) {
         settle()
         setCodeError(problem)
@@ -691,13 +745,16 @@ export function App() {
     setView(null)
   }
 
-  /** Leaving a game in progress asks first; a lobby or a finished game just goes. */
+  /** Giving up the seat asks first, unless there is nothing left to lose. */
   function askToLeave() {
-    if (view && view.status === 'playing' && !gameOver(view)) {
-      setLeaving(true)
-      return
-    }
-    confirmLeave()
+    if (view && company.length === 0 && gameOver(view)) confirmLeave()
+    else setLeaving(true)
+  }
+
+  /** To the lobby with the seat kept. Your own finished game has nothing to come back to. */
+  function toLobby() {
+    if (view && company.length === 0 && gameOver(view)) return confirmLeave()
+    go({ screen: 'lobby' })
   }
 
   const confirmLeave = useCallback(() => {
@@ -752,7 +809,7 @@ export function App() {
   useEffect(() => {
     if (!inviteCode) return
     let live = true
-    peek(inviteCode).then((answer) => {
+    peek(inviteCode, name.trim()).then((answer) => {
       if (!live) return
       setInvitation({ code: inviteCode, ...answer })
       // A full or finished table says so before you try to sit.
@@ -778,7 +835,7 @@ export function App() {
     if (!news) return
     cue('pop')
     // In the waiting room the list of people already shows who sat down.
-    if (view.status !== 'playing') return
+    if (view.status !== 'playing' && !SWITCHED.test(news.text)) return
     setHeads(news)
     const timer = window.setTimeout(() => setHeads((current) => (current?.id === news.id ? null : current)), 4500)
     return () => window.clearTimeout(timer)
@@ -825,7 +882,15 @@ export function App() {
         <DialogClose className="btn" data-autofocus>Keep playing</DialogClose>
         <button className="btn primary" type="button" onClick={() => { setRestarting(false); cue('shuffle'); send({ type: 'restart' }) }}>Restart</button>
       </div>
+      {company.length > 0 && <button className="link restart-other" type="button" onClick={() => { setRestarting(false); setChanging(true) }}>Play a different game instead</button>}
     </Dialog>
+  )
+
+  const changeSheet = changing && view?.isHost && (
+    <Sheet className="change-sheet" label="change-title" onClose={() => setChanging(false)}>
+      <SheetHead id="change-title" mark={<GameMark id={view.game} />} title="Change the game" line={`Everyone stays at table ${view.code}.`} onClose={() => setChanging(false)} />
+      <GameList group onPick={(game) => { cue('open'); go({ screen: 'setup', game }) }} />
+    </Sheet>
   )
 
   if (passing) {
@@ -870,7 +935,7 @@ export function App() {
           <h1 className="display">{invitedTo?.table ? `${invitedTo.table.host} saved you a seat.` : invited ? `A seat’s open at table ${invited}.` : 'Pull up a chair.'}</h1>
           <p className="lede">
             {invitedTo?.table
-              ? `${gameById(invitedTo.table.game).name} · ${invitedTo.table.seated} of ${invitedTo.table.wanted} seated.`
+              ? inviteLine(invitedTo.table)
               : invitedTo?.error ?? 'Card and party games for a few friends. Bots fill any empty seats.'}
           </p>
           <label className="field-label" htmlFor="name">What should we call you?</label>
@@ -903,7 +968,7 @@ export function App() {
       <main className={`shell ${view.game}${solo ? ' solo' : ''}`} data-game={view.game}>
         <div className="table-col">
           <header className="bar">
-            <BackButton label="Leave the table" onClick={askToLeave} />
+            <BackButton label="Back to the lobby" onClick={toLobby} />
             <div className="bar-title">
               <strong>{view.gameName}</strong>
               <span className={move.yours && !offline ? 'yours' : ''} aria-live="polite">{offline ? 'Reconnecting…' : move.text}</span>
@@ -943,6 +1008,7 @@ export function App() {
             ) : null}
             {error && <p className="toast" role="alert">{error}</p>}
           </div>
+          {view.status === 'playing' && view.game !== 'ultimate' && <p className="upright">Turn your phone upright to see the whole table.</p>}
           {view.status === 'lobby' ? (
             <section className="lobby">
               <div className="invite">
@@ -963,7 +1029,12 @@ export function App() {
                           Remove
                         </button>
                       )}
-                      {!player.connected && <small className="tag">Away</small>}
+                      {!player.connected ? <small className="tag">Away</small> : player.out && <small className="tag">In the lobby</small>}
+                      {!player.connected && !player.bot && view.isHost && (
+                        <button className="link quiet" type="button" aria-label={`Remove ${player.name}`} onClick={() => { cue('tap'); send({ type: 'unbot', target: player.id }) }}>
+                          Remove
+                        </button>
+                      )}
                       {view.teams && <small className={`tag ${player.team === 'a' ? 'red' : 'blue'}`}>{teamName(player.team)}{player.lead ? ' · lead' : ''}</small>}
                     </span>
                   </div>
@@ -977,27 +1048,37 @@ export function App() {
               </div>
               {view.teams && <Teams view={view} send={send} />}
               <HowToPlay rules={view.rules} />
+              {view.isHost && <button className="link change-game" type="button" onClick={() => { cue('open'); setChanging(true) }}>Change the game</button>}
               <p className="hint" aria-live="polite">{view.startHint}</p>
               <div className="dock">
                 {view.players.length < view.wanted && (
                   <button className="btn" type="button" onClick={() => send({ type: 'fill' })}>Fill with bots</button>
                 )}
-                <button className="btn primary" type="button" disabled={!view.canStart} onClick={() => send({ type: 'start' })}>
-                  {CARD_GAMES.has(view.game) ? 'Deal' : 'Start'}
+                <button className="btn primary" type="button" disabled={!view.canStart && !enough(view)} onClick={() => send(view.canStart ? { type: 'start' } : { type: 'start', short: true })}>
+                  {CARD_GAMES.has(view.game) ? 'Deal' : 'Start'}{!view.canStart && enough(view) ? ` with ${view.players.length}` : ''}
                 </button>
               </div>
             </section>
           ) : (
             <section className={`play${offline ? ' stale' : ''}`} aria-busy={offline}>
+              {!view.table && (
+                <div className="sit-out">
+                  <h2>You’re in from the next deal.</h2>
+                  <p>{company.length > 0 ? `${listOf(company)} ${company.length > 1 ? 'are' : 'is'} mid-game.` : 'The others have gone.'} Your seat is kept.</p>
+                  {view.canRestart && <button className="btn primary" type="button" onClick={() => { cue('shuffle'); send({ type: 'restart' }) }}>Deal a new game</button>}
+                </div>
+              )}
               {view.table && (
+                <ChangeGame.Provider value={view.isHost && company.length > 0 ? () => { cue('open'); setChanging(true) } : null}>
                 <Board
                   key={view.deal}
                   table={view.table}
                   players={view.players}
                   youId={view.youId}
                   onAction={(action: GameAction) => send({ type: 'action', action })}
-                  onLobby={confirmLeave}
+                  onLobby={toLobby}
                 />
+                </ChangeGame.Provider>
               )}
             </section>
           )}
@@ -1012,8 +1093,8 @@ export function App() {
             <ChatPanel view={view} draft={draft} setDraft={setDraft} send={send} onClose={closeChat} startOn={chatTab} />
           </div>
         )}
-        {leaveDialog}
         {restartDialog}
+        {changeSheet}
         {installSheet}
       </main>
     )
@@ -1098,7 +1179,7 @@ export function App() {
                   {move.yours && view.status === 'playing' && !gameOver(view) && <span className="pulse" aria-hidden="true" />}
                   {view.status === 'lobby' ? `${view.players.length} of ${view.wanted} seated` : move.yours ? `Your turn${detailFor(view)}` : move.text}
                 </span>
-                <button className="link quiet" type="button" onClick={() => (view.status === 'playing' && !gameOver(view) ? setLeaving(true) : confirmLeave())}>Leave</button>
+                <button className="link quiet" type="button" onClick={askToLeave}>Leave</button>
               </span>
               <button className="btn primary" type="button" onClick={() => { cue('tap'); go({ screen: 'table', code: view.code }) }}>Back to it</button>
             </div>
@@ -1152,8 +1233,28 @@ export function App() {
           game={sheetGame}
           onClose={backToLobby}
         >
-          {view && view.code === tableAtSheet.current && !dealing && !(ONE_PHONE.has(sheetGame.id) && phone) && <p className="aside">Dealing leaves your {view.gameName} table.</p>}
-          {sheetGame.max > 1 && (
+          {canKeep && view && !dealing && (
+            <div className="sheet-block">
+              <p className="field-label">Which table?</p>
+              <div className="choice" role="radiogroup" aria-label="Which table">
+                <button className={`choice-btn${keeping ? ' on' : ''}`} type="button" role="radio" aria-checked={keeping} disabled={tooMany} onClick={() => { setKeepTable(true); setPhone(false) }}>
+                  <strong>Your table, {view.code}</strong>
+                  <small>{tooMany ? `${sheetGame.name} seats ${sheetGame.max}, and there are ${company.length + 1} of you` : company.length > 0 ? `${listOf(company)} ${company.length > 1 ? 'come' : 'comes'} along` : 'Same code, same link'}</small>
+                </button>
+                <button className={`choice-btn${keeping ? '' : ' on'}`} type="button" role="radio" aria-checked={!keeping} onClick={() => setKeepTable(false)}>
+                  <strong>A new table</strong>
+                  <small>You leave {view.code}</small>
+                </button>
+              </div>
+              {keeping && view.status === 'playing' && !gameOver(view) && <p className="aside">This ends the {view.gameName} game for everyone.</p>}
+            </div>
+          )}
+          {!canKeep && view && view.code === tableAtSheet.current && !dealing && !(ONE_PHONE.has(sheetGame.id) && phone) && (
+            <p className="aside">
+              {company.length > 0 && !view.isHost && `Only ${view.hostName} can change the game at table ${view.code}. `}Dealing here leaves your {view.gameName} table.
+            </p>
+          )}
+          {!keeping && sheetGame.max > 1 && (
             <div className="sheet-block">
               <p className="field-label">Who’s playing?</p>
               <div className={`choice${ONE_PHONE.has(sheetGame.id) ? ' three' : ''}`} role="radiogroup" aria-label="Who’s playing">
@@ -1179,7 +1280,7 @@ export function App() {
               <p className="field-label" id="seat-label">Players</p>
               <div className="counts" role="radiogroup" aria-labelledby="seat-label">
                 {Array.from({ length: sheetGame.max - sheetGame.min + 1 }, (_, index) => sheetGame.min + index).map((count) => (
-                  <button key={count} className={`count${seats === count ? ' on' : ''}`} type="button" role="radio" aria-checked={seats === count} onClick={() => setSeats(count)}>
+                  <button key={count} className={`count${seats === count ? ' on' : ''}`} type="button" role="radio" aria-checked={seats === count} disabled={keeping && count <= company.length} onClick={() => setSeats(count)}>
                     {count}
                   </button>
                 ))}
@@ -1232,7 +1333,7 @@ export function App() {
             </div>
             </Reveal>
           )}
-          {sheetGame.id === 'signal' && bots && (
+          {!keeping && sheetGame.id === 'signal' && bots && (
             <div className="sheet-block">
               <p className="field-label">Your job</p>
               <div className="choice" role="radiogroup" aria-label="Your job">
@@ -1281,9 +1382,9 @@ export function App() {
           )}
           <div className="sheet-foot">
             <button className="btn primary deal-btn" type="button" disabled={dealing} aria-busy={dealing} onClick={deal}>
-              {dealing ? (CARD_GAMES.has(sheetGame.id) ? 'Shuffling…' : 'Setting up…') : sheetGame.max === 1 || bots || (ONE_PHONE.has(sheetGame.id) && phone) ? (CARD_GAMES.has(sheetGame.id) ? 'Deal' : 'Start') : 'Open the table'}
+              {dealing ? (CARD_GAMES.has(sheetGame.id) ? 'Shuffling…' : 'Setting up…') : keeping ? (company.length > 0 ? 'Bring everyone over' : 'Change the game') : sheetGame.max === 1 || bots || (ONE_PHONE.has(sheetGame.id) && phone) ? (CARD_GAMES.has(sheetGame.id) ? 'Deal' : 'Start') : 'Open the table'}
             </button>
-            {sheetGame.max > 1 && (
+            {!keeping && sheetGame.max > 1 && (
               // Hidden, not removed, on one phone, so the Deal button doesn't jump.
               <p className="sheet-join" style={ONE_PHONE.has(sheetGame.id) && phone ? { visibility: 'hidden' } : undefined}>
                 Got a code? <button className="link" type="button" onClick={() => { cue('open'); setJoinSheet(true) }}>Join a friend’s table</button>
@@ -1301,7 +1402,8 @@ export function App() {
 const SHARES = typeof navigator !== 'undefined' && 'share' in navigator && typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
 
 /** Table lines worth a moment over the felt: people arriving, leaving, dropping out, coming back. */
-const COMINGS = / (sat down|is back|lost the connection|left|restarted the game)\b/
+const COMINGS = / (sat down|is back|lost the connection|stepped out|left|leaves the table|restarted the game|is in from the next deal|switched the table|set the table)\b/
+const SWITCHED = / (switched|set) the table\b/
 
 /** Games that can be played on a single phone, handed between players. */
 const ONE_PHONE = new Set<GameId>(['blank', 'ultimate'])
@@ -1321,11 +1423,31 @@ function uniqueNames(list: string[]) {
   })
 }
 
+function listOf(names: string[]) {
+  if (names.length > 3) return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}
+
+/** Whether the people here could play now, without the seats still empty. */
+function enough(view: RoomView) {
+  if (view.players.length >= view.wanted || view.players.length < gameById(view.game).min) return false
+  return !view.teams || (['a', 'b'] as const).every((team) => view.players.filter((player) => player.team === team).length > 1)
+}
+
+/** What an invite says about the table, and where you would sit. */
+function inviteLine(table: TablePeek) {
+  const game = gameById(table.game).name
+  if (table.place === 'yours') return `${game}. Your old seat is still here.`
+  if (table.place === 'bot') return `${game} is under way. You take over from a bot.`
+  if (table.place === 'next') return `${game} is under way. You’re in from the next deal.`
+  return `${game} · ${table.seated} of ${table.wanted} seated.`
+}
+
 /** What a restart throws away, in the game's own terms. */
 function restartCopy(view: RoomView) {
   const solo = view.players.filter((player) => !player.bot).length <= 1
   const who = solo ? 'You start' : 'Everyone starts'
-  if (view.game === 'poker') return `${who} again with 1,000 chips and the blinds back at 10/20.`
+  if (view.game === 'poker') return `${who} again with ${(((view.table as { stack?: number } | null)?.stack) ?? 1000).toLocaleString('en-US')} chips and the blinds back at 10/20.`
   if (view.game === 'president') return `${who} again with a fresh deal, and nobody keeps a title.`
   if (view.game === 'blank') return `${who} again with a new word and a new Imposter.`
   if (view.game === 'signal') return `${who} again on a fresh board.`
@@ -1352,10 +1474,10 @@ const BLURB: Partial<Record<GameId, string>> = {
   solitaire: 'Klondike.',
 }
 
-function GameList({ onPick }: { onPick: (game: GameId) => void }) {
+function GameList({ onPick, group = false }: { onPick: (game: GameId) => void; group?: boolean }) {
   return (
     <nav className="games" aria-label="Games">
-      {listedGames().map((game) => {
+      {listedGames().filter((game) => !group || game.max > 1).map((game) => {
         const note = noteFor(game.id)
         return (
           <a
@@ -1532,8 +1654,8 @@ function JoinSheet({ invited, table, closed, onClose, children }: { invited: str
       <SheetHead
         id="join-title"
         mark={table ? <GameMark id={table.game} /> : TICKET}
-        title={table ? `${table.host} saved you a seat` : invited && !closed ? `A seat at table ${invited}` : invited ? `Table ${invited}` : 'Join a table'}
-        line={table ? `${gameById(table.game).name} · ${table.seated} of ${table.wanted} seated` : invited && !closed ? 'Your friend saved you a seat.' : invited ? 'Ask your friend for a fresh link, or try another code.' : 'Enter the code your friend sent.'}
+        title={table?.place === 'yours' ? 'Welcome back' : table ? `${table.host} saved you a seat` : invited && !closed ? `A seat at table ${invited}` : invited ? `Table ${invited}` : 'Join a table'}
+        line={table ? inviteLine(table) : invited && !closed ? 'Your friend saved you a seat.' : invited ? 'Ask your friend for a fresh link, or try another code.' : 'Enter the code your friend sent.'}
         onClose={onClose}
       />
       {children}
@@ -1815,11 +1937,13 @@ function gameOver(view: RoomView) {
 
 function leaveCopy(view: RoomView) {
   const others = view.players.filter((player) => !player.bot && player.id !== view.youId).length
-  return others > 0 ? 'A bot takes your seat and the others play on.' : 'This ends the game.'
+  if (others === 0) return view.status === 'lobby' ? `Nobody else is here yet, so table ${view.code} closes and its link stops working.` : 'This ends the game.'
+  return view.status === 'lobby' ? 'Your seat opens up. The link brings you back.' : 'A bot takes your seat and the others play on. The link brings you back.'
 }
 
 function moveLine(view: RoomView): { text: string; yours: boolean } {
   if (view.status !== 'playing') return { text: `${view.players.length} of ${view.wanted} seated`, yours: false }
+  if (!view.table) return { text: 'In from the next deal', yours: false }
   const table = view.table as Record<string, unknown> | null
   if (table?.kind === 'solitaire') {
     if (table.phase === 'over') return { text: 'Solved', yours: false }

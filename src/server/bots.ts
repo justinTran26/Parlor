@@ -72,7 +72,8 @@ function president(view: PresidentView): GameAction | null {
     .sort((a, b) => a[0] - b[0])
   const chosen = plays[0]
   if (chosen) {
-    const count = need ?? 1
+    // Leading, a bot gets rid of the whole set, as a person would. Twos go one at a time.
+    const count = need ?? (chosen[0] < 15 ? chosen[1].length : 1)
     return { type: 'play', cards: chosen[1].slice(0, count).map(cardKey) }
   }
   // One fewer 2s beat a bigger set.

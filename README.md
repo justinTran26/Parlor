@@ -29,7 +29,17 @@ Rummy, Council, and Cascade are also in the code, but they are off the menu for 
 - **Just me.** Bots take the other seats and the game starts right away.
 - **One phone.** Imposter and Ultimate can be passed around on a single phone.
 
-If you refresh or lose your connection, your seat is held. The page notices a dead connection by itself and reconnects, and a move you made in the meantime is sent again. After a minute away mid-game a bot plays your seat until you are back. If you leave for good, a bot takes over so everyone else can finish.
+### One table for the evening
+
+You need one table and one link, however many games you play.
+
+- **Going back.** The back arrow takes you to the lobby and keeps your seat. "Back to it" returns you to the table. If the others are waiting on you, a bot plays your seat after a minute until you return.
+- **Changing the game.** Whoever opened the table can switch it to another game from the waiting room, the restart button, or the end of a game. Everyone moves over with the same code. If they are gone for more than a minute, the next person can do it.
+- **Coming late.** The invite link works mid-game. A late friend takes over from a bot, or waits for the next deal if there isn't one.
+- **Leaving.** "Leave" gives up your seat. Open the link again with the same name to get it back while a bot is still playing it.
+- **Empty seats.** Start with whoever is there, or fill the seats with bots.
+
+If you refresh or lose your connection, your seat is held. The page notices a dead connection by itself and reconnects, and a move you made in the meantime is sent again. After a minute away mid-game a bot plays your seat until you are back.
 
 ## Make it yours
 
@@ -85,7 +95,7 @@ Parlor is written in TypeScript, with React and Vite in the browser and Node.js 
 | `api` | The generated server file for Vercel |
 | `scripts` | The script that generates it |
 
-At an online table, the server holds every deck and checks every move. It sends each player only what they are allowed to see. With Redis connected, a table is kept for six hours after its last move.
+At an online table, the server holds every deck and checks every move. It sends each player only what they are allowed to see. With Redis connected, a table is kept for three days after the last thing that happened at it.
 
 The server also limits message size, message speed, and wrong table codes per visitor, so one person can't spoil the games for everyone else.
 

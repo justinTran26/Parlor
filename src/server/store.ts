@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs'
 import { Redis } from '@upstash/redis'
 import type { Room } from './room'
 
-const TTL = 60 * 60 * 6
+/** A table waits this long for its people after the last thing that happened at it. */
+const TTL = 60 * 60 * 24 * 3
 
 const releaseLock = `
 if redis.call("GET", KEYS[1]) == ARGV[1] then

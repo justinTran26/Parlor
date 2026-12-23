@@ -418,7 +418,7 @@ function dropForSeries(state: PresidentState) {
   state.series = { id, ranks, size, drops: [] }
   state.dropping = queue
   const names = queue.map((item) => state.players.find((player) => player.id === item.playerId)?.name ?? '')
-  log(state, `A series: ${ranks.map(rankWord).join('-')}. ${listNames(names)} ${names.length === 1 ? 'drops' : 'each drop'} ${cardCount(size)}.`)
+  log(state, `A series: ${ranks.map(rankWord).join('-')}. ${listNames(names)} ${names.length === 1 ? 'drops' : 'each drop'} ${queue.some((item) => item.count < size) ? 'up to ' : ''}${cardCount(size)}.`)
   state.banner = `A series! ${listNames(names)} ${names.length === 1 ? 'chooses' : 'choose'} what to drop.`
 }
 
@@ -447,11 +447,16 @@ function chooseDrop(state: PresidentState, playerId: string, action: GameAction)
   state.dropping = waiting.filter((item) => item !== mine)
   state.series?.drops.push({ playerId, name: player.name, cards: picked.taken })
   log(state, `${player.name} drops ${cardCount(picked.taken.length)}.`)
-  markOut(state, player)
   if (state.dropping.length > 0) {
     const left = state.dropping.map((item) => state.players.find((p) => p.id === item.playerId)?.name ?? '')
     state.banner = `Waiting for ${listNames(left)} to drop.`
     return { ok: true, state }
+  }
+  // Players who went out on the same series finish in the order they played into it, however fast
+  // each of them tapped Drop.
+  for (const play of state.pile ?? []) {
+    const maker = state.players.find((item) => item.id === play.playerId)
+    if (maker) markOut(state, maker)
   }
   // Everyone has dropped: the turn moves on from the play that made the series.
   moveTurn(state)

@@ -105,9 +105,9 @@ export function useRoute(): Route {
   return parse(path)
 }
 
-/** Closes an overlay screen: steps back if it was opened from the lobby, else goes to the lobby. */
+/** Closes an overlay screen: steps back to the lobby or table it was opened from, else goes to the lobby. */
 export function backToLobby() {
   const from = (history.state as { from?: string } | null)?.from
-  if (from === '/') history.back()
+  if (from === '/' || from?.startsWith('/t/')) history.back()
   else go({ screen: 'lobby' }, 'replace')
 }

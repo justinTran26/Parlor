@@ -71,7 +71,7 @@ function onlyWatching(room: Room) {
   if (room.gameId !== 'poker') return false
   const state = room.state as { phase?: string; players?: { id: string; chips: number }[] }
   if (state.phase !== 'complete') return false
-  const people = room.seats.filter((seat) => !seat.bot || seat.away)
+  const people = room.seats.filter((seat) => (!seat.bot || seat.away) && !seat.waiting)
   return people.length > 0 && people.every((seat) => state.players?.find((player) => player.id === seat.id)?.chips === 0)
 }
 
@@ -220,7 +220,7 @@ async function route(socket: WebSocket, message: ClientMessage) {
       send(socket, { type: 'peeked', code, error: TOO_MANY })
       return
     }
-    const found = await peekShared(code)
+    const found = await peekShared(code, message.name)
     if (found.error === NO_TABLE) misses.add(address)
     send(socket, { type: 'peeked', code, ...found })
     return
