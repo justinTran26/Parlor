@@ -135,9 +135,9 @@ function step(state, skips) {
   state.current = index;
 }
 function catchLast(state, actorId, rng) {
-  const watch = state.lastCall;
-  if (!watch || watch.called || watch.id === actorId) return;
-  const holder = state.players.findIndex((player) => player.id === watch.id);
+  const watch2 = state.lastCall;
+  if (!watch2 || watch2.called || watch2.id === actorId) return;
+  const holder = state.players.findIndex((player) => player.id === watch2.id);
   if (holder < 0) return;
   if (state.players[holder].hand.length === 1) {
     const drew = give(state, holder, 2, rng);
@@ -5490,16 +5490,31 @@ function addressOf(request, onVercel) {
 var PACES = ["relaxed", "normal", "quick"];
 
 // src/server/store.ts
+import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync } from "node:fs";
 import { Redis } from "@upstash/redis";
 var TTL = 60 * 60 * 24 * 3;
-var releaseLock = `
-if redis.call("GET", KEYS[1]) == ARGV[1] then
-  return redis.call("DEL", KEYS[1])
-else
-  return 0
-end
+var saveIfSame = `
+local now = redis.call("GET", KEYS[1])
+if now == ARGV[2] then return 1 end
+if not now or cjson.decode(now).version ~= tonumber(ARGV[1]) then return 0 end
+redis.call("SET", KEYS[1], ARGV[2], "EX", ARGV[3])
+return 1
 `;
+var removeIfSame = `
+local now = redis.call("GET", KEYS[1])
+if not now then return 1 end
+if cjson.decode(now).version ~= tonumber(ARGV[1]) then return 0 end
+redis.call("DEL", KEYS[1])
+return 1
+`;
+var copies = /* @__PURE__ */ new Map();
+function keepCopy(code2, version, text) {
+  if (copies.size > 500) copies.clear();
+  copies.set(code2, { version, text });
+}
+var seatKeys = /* @__PURE__ */ new Map();
+var SEAT_REFRESH_MS = 1e3 * 60 * 60 * 12;
 var client = null;
 function redis() {
   if (client) return client;
@@ -5529,7 +5544,20 @@ function lockKey(code2) {
 }
 async function readRoom(code2) {
   if (memory) return memoryGet(roomKey(code2.toUpperCase()));
-  return await redis().get(roomKey(code2.toUpperCase())) ?? null;
+  const key = code2.toUpperCase();
+  const current = changing.getStore();
+  const change = current?.code === key ? current : null;
+  const copy = copies.get(key);
+  if (change?.trust && copy) {
+    change.fromCopy = true;
+    change.base = copy.version;
+    return JSON.parse(copy.text);
+  }
+  const room = await redis().get(roomKey(key)) ?? null;
+  if (change) change.base = room?.version ?? null;
+  if (!room) copies.delete(key);
+  else if (change || room.version >= (copies.get(key)?.version ?? 0)) keepCopy(key, room.version, JSON.stringify(room));
+  return room;
 }
 async function readSeat(token) {
   if (memory) return memoryGet(seatKey(token));
@@ -5545,14 +5573,28 @@ async function writeRoom(room, dropped) {
     for (const token of dropped) memory.delete(seatKey(token));
     return;
   }
-  const pipe = redis().pipeline();
-  pipe.set(roomKey(room.code), room, { ex: TTL });
-  for (const seat of room.seats) {
-    if (seat.bot && !seat.away) continue;
-    pipe.set(seatKey(seat.token), { code: room.code, playerId: seat.id }, { ex: TTL });
+  const change = changing.getStore();
+  const text = JSON.stringify(room);
+  if (change?.code === room.code && change.base !== null) {
+    if (!await redis().eval(saveIfSame, [roomKey(room.code)], [String(change.base), text, String(TTL)])) throw new Stale();
+    change.wrote = true;
+  } else {
+    await redis().set(roomKey(room.code), text, { ex: TTL });
   }
-  for (const token of dropped) pipe.del(seatKey(token));
+  keepCopy(room.code, room.version, text);
+  await writeSeats(room, dropped);
+}
+async function writeSeats(room, dropped) {
+  const now = Date.now();
+  const due = room.seats.filter((seat) => (!seat.bot || seat.away) && now - (seatKeys.get(seat.token) ?? 0) >= SEAT_REFRESH_MS);
+  if (due.length === 0 && dropped.length === 0) return;
+  const pipe = redis().pipeline();
+  for (const seat of due) pipe.set(seatKey(seat.token), { code: room.code, playerId: seat.id }, { ex: TTL });
+  if (dropped.length > 0) pipe.del(...dropped.map(seatKey));
   await pipe.exec();
+  if (seatKeys.size > 5e3) seatKeys.clear();
+  for (const seat of due) seatKeys.set(seat.token, now);
+  for (const token of dropped) seatKeys.delete(token);
 }
 async function removeRoom(code2, tokens) {
   if (memory) {
@@ -5560,10 +5602,16 @@ async function removeRoom(code2, tokens) {
     for (const token of tokens) memory.delete(seatKey(token));
     return;
   }
-  const pipe = redis().pipeline();
-  pipe.del(roomKey(code2));
-  for (const token of tokens) pipe.del(seatKey(token));
-  await pipe.exec();
+  const change = changing.getStore();
+  if (change?.code === code2 && change.base !== null) {
+    if (!await redis().eval(removeIfSame, [roomKey(code2)], [String(change.base)])) throw new Stale();
+    change.wrote = true;
+  } else {
+    await redis().del(roomKey(code2));
+  }
+  copies.delete(code2);
+  if (tokens.length > 0) await redis().del(...tokens.map(seatKey));
+  for (const token of tokens) seatKeys.delete(token);
 }
 async function claimRoom(room) {
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -5575,27 +5623,32 @@ async function claimRoom(room) {
     }
     const claimed = await redis().set(roomKey(room.code), room, { nx: true, ex: TTL });
     if (claimed !== "OK") continue;
-    await writeRoom(room, []);
+    keepCopy(room.code, room.version, JSON.stringify(room));
+    await writeSeats(room, []);
     return true;
   }
   return false;
 }
+var changing = new AsyncLocalStorage();
+var Stale = class extends Error {
+};
 async function withLock(code2, work) {
   const key = lockKey(code2.toUpperCase());
-  const token = crypto.randomUUID();
   if (memory) return memoryLock(key, work);
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const claimed = await redis().set(key, token, { nx: true, ex: 5 });
-    if (claimed === "OK") {
+  return memoryLock(key, async () => {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const change = { code: code2.toUpperCase(), trust: attempt === 0, fromCopy: false, wrote: false, base: null };
       try {
-        return await work();
-      } finally {
-        await redis().eval(releaseLock, [key], [token]);
+        const result = await changing.run(change, work);
+        if (change.wrote || !change.fromCopy) return result;
+      } catch (error) {
+        if (!(error instanceof Stale)) throw error;
+        await new Promise((resolve) => setTimeout(resolve, Math.random() * (10 + attempt * 15)));
       }
+      copies.delete(change.code);
     }
-    await new Promise((resolve) => setTimeout(resolve, 25 + attempt * 15));
-  }
-  throw new Error("The table is busy.");
+    throw new Error("The table is busy.");
+  });
 }
 function randomCode() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -6366,6 +6419,24 @@ async function playBot(code2, expected) {
   publish(result.room);
   wakeBots(result.room);
 }
+var watch = /* @__PURE__ */ new Map();
+var TICK_MS = 700;
+function noteTable(room, now = Date.now()) {
+  const here = new Set([...sockets.values()].map((meta) => meta.token));
+  watch.set(room.code, {
+    // It was read or saved just now, and a save checks that it was still current.
+    read: now,
+    changed: now,
+    lobby: room.status === "lobby",
+    elsewhere: room.seats.some((seat) => seat.connected && (!seat.bot || seat.away) && !here.has(seat.token))
+  });
+}
+function readEvery(table, hidden, now) {
+  const quiet = now - table.changed;
+  if (table.elsewhere) return hidden || quiet > 6e5 ? 5e3 : quiet > 6e4 ? 2e3 : TICK_MS;
+  if (hidden) return 15e3;
+  return table.lobby && quiet < 6e5 ? 2e3 : 5e3;
+}
 function send(socket, message) {
   if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
 }
@@ -6374,6 +6445,7 @@ function publish(room, force = false) {
   if (current > room.version) return;
   if (!force && current === room.version) return;
   seen.set(room.code, room.version);
+  noteTable(room);
   broadcast(room);
 }
 function broadcast(room) {
@@ -6417,6 +6489,7 @@ function closeTable(code2, message) {
   clearBots(code2);
   shown.delete(code2);
   seen.delete(code2);
+  watch.delete(code2);
   botFailures.delete(code2);
   for (const [other, info] of [...sockets]) {
     if (info.code !== code2) continue;
@@ -6502,8 +6575,14 @@ async function route(socket, message) {
   if (!result.error) wakeBots(result.room, dealt ? dealPause(result.room) : void 0);
 }
 async function sync() {
-  const codes = new Set([...sockets.values()].map((meta) => meta.code));
-  for (const code2 of codes) {
+  const now = Date.now();
+  const codes = /* @__PURE__ */ new Map();
+  for (const [socket, meta] of sockets) codes.set(meta.code, (codes.get(meta.code) ?? true) && heard.get(socket)?.hidden === true);
+  for (const code2 of watch.keys()) if (!codes.has(code2)) watch.delete(code2);
+  for (const [code2, hidden] of codes) {
+    const table = watch.get(code2);
+    if (table && now - table.read < readEvery(table, hidden, now)) continue;
+    if (table) table.read = now;
     const room = await readRoom(code2);
     if (!room) {
       closeTable(code2, "That table has packed up and gone.");
@@ -6525,7 +6604,7 @@ function attachSockets(http, { onVercel = false } = {}) {
     watching = true;
     setInterval(() => {
       void sync().catch((error) => console.error(error));
-    }, 700);
+    }, TICK_MS);
     setInterval(() => dropQuiet(), 5e3);
   }
   const wss = new WebSocketServer({ server: http, maxPayload: MAX_MESSAGE });

@@ -79,6 +79,8 @@ The dev server accepts connections from other devices on your network, so only r
 - `KV_REST_API_URL` and `KV_REST_API_TOKEN`
 - `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`
 
+Upstash's free plan stops at 500,000 commands a month. A busy table uses roughly 10,000 an hour, and one left open uses under 1,000.
+
 Vercel runs `api/ws.js`, which is generated from `src/server`. Run `npm run build` and commit that file whenever the server or the game rules change.
 
 **Anywhere else.** Run `npm run build`, then `npm start`. One Node process serves both the app and the games, and Redis is optional. Set `PORT` to use a port other than `8787`.

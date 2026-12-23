@@ -139,6 +139,35 @@ async function playBot(code: string, expected: number) {
   wakeBots(result.room)
 }
 
+/**
+ * Reading a table from Redis only finds news from another copy of the server; whatever happens
+ * here is published straight away. So a table is read as often as that news is likely.
+ */
+const watch = new Map<string, { read: number; changed: number; lobby: boolean; elsewhere: boolean }>()
+const TICK_MS = 700
+
+/** Notes what a table looks like now, for how often to read it. */
+function noteTable(room: Room, now = Date.now()) {
+  const here = new Set([...sockets.values()].map((meta) => meta.token))
+  watch.set(room.code, {
+    // It was read or saved just now, and a save checks that it was still current.
+    read: now,
+    changed: now,
+    lobby: room.status === 'lobby',
+    elsewhere: room.seats.some((seat) => seat.connected && (!seat.bot || seat.away) && !here.has(seat.token)),
+  })
+}
+
+/** How long to leave a table between reads. */
+export function readEvery(table: { changed: number; lobby: boolean; elsewhere: boolean }, hidden: boolean, now: number) {
+  const quiet = now - table.changed
+  // A friend plays through another copy of the server, so their moves only show up by reading.
+  if (table.elsewhere) return hidden || quiet > 600_000 ? 5000 : quiet > 60_000 ? 2000 : TICK_MS
+  // Everyone is here. The only news is someone sitting down or coming back elsewhere.
+  if (hidden) return 15_000
+  return table.lobby && quiet < 600_000 ? 2000 : 5000
+}
+
 function send(socket: WebSocket, message: ServerMessage) {
   if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message))
 }
@@ -148,6 +177,7 @@ function publish(room: Room, force = false) {
   if (current > room.version) return
   if (!force && current === room.version) return
   seen.set(room.code, room.version)
+  noteTable(room)
   broadcast(room)
 }
 
@@ -203,6 +233,7 @@ function closeTable(code: string, message: string) {
   clearBots(code)
   shown.delete(code)
   seen.delete(code)
+  watch.delete(code)
   botFailures.delete(code)
   for (const [other, info] of [...sockets]) {
     if (info.code !== code) continue
@@ -293,8 +324,15 @@ async function route(socket: WebSocket, message: ClientMessage) {
 }
 
 async function sync() {
-  const codes = new Set([...sockets.values()].map((meta) => meta.code))
-  for (const code of codes) {
+  const now = Date.now()
+  /** Every table with someone here, and whether all its pages are in the background. */
+  const codes = new Map<string, boolean>()
+  for (const [socket, meta] of sockets) codes.set(meta.code, (codes.get(meta.code) ?? true) && heard.get(socket)?.hidden === true)
+  for (const code of watch.keys()) if (!codes.has(code)) watch.delete(code)
+  for (const [code, hidden] of codes) {
+    const table = watch.get(code)
+    if (table && now - table.read < readEvery(table, hidden, now)) continue
+    if (table) table.read = now
     const room = await readRoom(code)
     if (!room) {
       closeTable(code, 'That table has packed up and gone.')
@@ -317,7 +355,7 @@ export function attachSockets(http: Server, { onVercel = false } = {}) {
     watching = true
     setInterval(() => {
       void sync().catch((error) => console.error(error))
-    }, 700)
+    }, TICK_MS)
     setInterval(() => dropQuiet(), 5000)
   }
   const wss = new WebSocketServer({ server: http, maxPayload: MAX_MESSAGE })
