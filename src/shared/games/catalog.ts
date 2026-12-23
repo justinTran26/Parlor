@@ -1,0 +1,221 @@
+import type { GameAction, GameId, SeatInfo, Step } from '../actions'
+import type { Rng } from '../cards'
+import { applyCascade, cascadeChat, createCascade, viewCascade } from './cascade'
+import { applyCouncil, councilChat, createCouncil, viewCouncil } from './council'
+import { applyPoker, createPoker, pokerChat, viewPoker } from './poker'
+import { applyPresident, createPresident, presidentChat, viewPresident } from './president'
+import { applyRummy, createRummy, rummyChat, viewRummy } from './rummy'
+import { applySignal, createSignal, signalChat, viewSignal } from './signal'
+import { applyBlank, blankChat, createBlank, viewBlank } from './blank'
+import { applyUltimate, createUltimate, ultimateChat, viewUltimate } from './ultimate'
+import { applySolitaire, createSolitaire, solitaireChat, viewSolitaire } from './solitaire'
+
+/** Kept in the repo, off the menu, and refused when someone tries to open a table. */
+export const PARKED: ReadonlySet<GameId> = new Set(['council', 'cascade', 'rummy'])
+
+export interface GameModule {
+  id: GameId
+  name: string
+  players: string
+  blurb: string
+  rules: string[]
+  min: number
+  max: number
+  teams: boolean
+  create: (seats: SeatInfo[], rng: Rng, options?: { category?: string }) => unknown
+  apply: (state: unknown, playerId: string, action: GameAction, rng: Rng) => Step<unknown>
+  view: (state: unknown, playerId: string) => { kind: string }
+  chat: (state: unknown, playerId: string) => { public: boolean }
+}
+
+export const GAMES: GameModule[] = [
+  {
+    id: 'council',
+    name: 'Council',
+    players: '5–10',
+    blurb: 'Hidden roles, a vote, and two kinds of policy.',
+    rules: [
+      'Most players are Citizens. A few are Insiders, and one is the Patron. Insiders know the Patron. The Patron does not know them.',
+      'The Speaker nominates a Clerk. Everyone votes Aye or Nay. A tie fails. Three failures enact the top policy and clear the last government. The previous government sits out until nobody else can serve.',
+      'Otherwise the Speaker sets one of three policies aside and the Clerk enacts one of the remaining two.',
+      'The deck has six charters and eleven warrants. Five charters win for the civic side. Six warrants win for the inner circle. Seating the Patron as Clerk after three warrants also wins for the inner circle.',
+      'The warrant track depends on the table size. A Speaker may peek at the deck, read a ledger, name the next Speaker, or dismiss a player. Dismissing the Patron wins for the civic side.',
+    ],
+    min: 5,
+    max: 10,
+    teams: false,
+    create: createCouncil,
+    apply: (state, playerId, action, rng) => applyCouncil(state as never, playerId, action, rng),
+    view: (state, playerId) => viewCouncil(state as never, playerId),
+    chat: (state, playerId) => councilChat(state as never, playerId),
+  },
+  {
+    id: 'president',
+    name: 'President',
+    players: '3–6',
+    blurb: 'Climbing ranks. Last place gives up the best cards.',
+    rules: [
+      'Twos are highest, then aces, down to threes. Suits do not matter. Hands are shown low to high so sets sit together. The deck itself is shuffled.',
+      'Lead one to four cards of one rank. The next player matches that count with a higher rank, or passes. Passing does not lock you out: if someone else plays, you may play when it comes around.',
+      'The pile clears when everyone else has passed the last play. That player leads again. If they are already out, the next player who still has cards leads.',
+      'The first hand has no roles. Whoever has the 3 of clubs leads, and that card has to be part of the opening play.',
+      'Play again writes the roles beside the names that earned them: President, Vice President, Vice Asshole, and Asshole. Everyone else stays unlabeled.',
+      'On that next hand, the Asshole’s two best cards go to the President, who chooses two cards to give back. With four or more, Vice Asshole and Vice President do the same with one card. The President leads.',
+    ],
+    min: 3,
+    max: 6,
+    teams: false,
+    create: createPresident,
+    apply: (state, playerId, action, rng) => applyPresident(state as never, playerId, action, rng),
+    view: (state, playerId) => viewPresident(state as never, playerId),
+    chat: () => presidentChat(),
+  },
+  {
+    id: 'signal',
+    name: 'Codeword',
+    players: '4–8',
+    blurb: 'One word for your team. Avoid the snare.',
+    rules: [
+      'Two teams, Red and Blue. Each team picks a lead. The lead can see which words belong to whom.',
+      'The board has 25 words. The opening team has 9, the other has 8, seven are neutral, and one is the snare.',
+      'The lead gives a single word and a number. The team may make that many guesses, plus one. Zero means they may keep going.',
+      'Your own word scores. The other team’s word scores for them and ends your turn. A neutral word ends your turn. The snare loses the game. Make at least one guess before ending the turn.',
+      'Leads do not guess, and their chat is closed so the code stays to one word.',
+    ],
+    min: 4,
+    max: 8,
+    teams: true,
+    create: createSignal,
+    apply: (state, playerId, action, rng) => applySignal(state as never, playerId, action, rng),
+    view: (state, playerId) => viewSignal(state as never, playerId),
+    chat: (state, playerId) => signalChat(state as never, playerId),
+  },
+  {
+    id: 'cascade',
+    name: 'Cascade',
+    players: '2–8',
+    blurb: 'Match color or symbol and empty your hand.',
+    rules: [
+      'Play a card that matches the color or the symbol on the pile. Prism and +4 can be played on anything.',
+      'Halt skips the next player. Turn reverses the direction. +2 makes the next player draw two and miss a turn.',
+      'Prism names the next color. +4 names a color and the next player draws four, or challenges.',
+      'A challenge catches a +4 played while that player still held the current color. They draw four and you take a normal turn. A wrong challenge draws six.',
+      'Press Last when you have one card left. If the next player acts first, you draw two. Empty your hand to score. A last card that makes someone draw still counts those cards. First to 200 wins.',
+      'If the opening card reverses direction, the dealer leads. A skip or draw-two opening is played by the player it points to.',
+    ],
+    min: 2,
+    max: 8,
+    teams: false,
+    create: createCascade,
+    apply: (state, playerId, action, rng) => applyCascade(state as never, playerId, action, rng),
+    view: (state, playerId) => viewCascade(state as never, playerId),
+    chat: () => cascadeChat(),
+  },
+  {
+    id: 'rummy',
+    name: 'Rummy',
+    players: '2–5',
+    blurb: 'Draw, lay sets and runs, then discard.',
+    rules: [
+      'Draw from the stock or take the top discard. You cannot throw that same card straight back.',
+      'A meld is three or four of one rank, or three or more in a row in one suit. Aces are high or low and do not wrap.',
+      'You may lay melds and add onto melds already on the table. Then discard, unless that play emptied your hand.',
+      'Go out by laying your last cards or discarding your last card. You score what everyone else is still holding. The deal passes left. First to 100 wins.',
+    ],
+    min: 2,
+    max: 5,
+    teams: false,
+    create: createRummy,
+    apply: (state, playerId, action, rng) => applyRummy(state as never, playerId, action, rng),
+    view: (state, playerId) => viewRummy(state as never, playerId),
+    chat: () => rummyChat(),
+  },
+  {
+    id: 'poker',
+    name: 'Poker',
+    players: '2–8',
+    blurb: 'Texas hold’em with table chips. Nothing to cash out.',
+    rules: [
+      'Each player starts with 1,000 chips. Blinds are 10 and 20.',
+      'Two hole cards, dealt clockwise from the seat left of the dealer. Then a flop, turn, and river. One card is burned before each of those streets. Bet, call, raise, or fold.',
+      'Heads-up, the dealer posts the small blind and acts first. With three or more, the small blind is left of the dealer and the seat after the big blind acts first.',
+      'The best five-card hand from your hole cards and the board takes the pot. Ties split it.',
+      'Play continues until one player has the chips. There is no buy-in and no cash-out.',
+    ],
+    min: 2,
+    max: 8,
+    teams: false,
+    create: (seats, rng) => createPoker(seats, rng),
+    apply: (state, playerId, action, rng) => applyPoker(state as never, playerId, action, rng),
+    view: (state, playerId) => viewPoker(state as never, playerId),
+    chat: () => pokerChat(),
+  },
+  {
+    id: 'blank',
+    name: 'Imposter',
+    players: '3–8',
+    blurb: 'One player never sees the word.',
+    rules: [
+      'Pick a category before the deal. The word is chosen at random from that list.',
+      'Everyone sees the same word except one player, who is the Imposter.',
+      'In turn, each player says a single related word. The Imposter has to blend in.',
+      'Then everyone votes. Only a clear vote on the Imposter counts. A tie, or a vote on anyone else, starts another round of words. The word and the Imposter stay the same.',
+      'When the Imposter is found, they get one guess at the word. Naming it wins the round. A wrong guess wins it for the table.',
+    ],
+    min: 3,
+    max: 8,
+    teams: false,
+    create: createBlank,
+    apply: (state, playerId, action, rng) => applyBlank(state as never, playerId, action, rng),
+    view: (state, playerId) => viewBlank(state as never, playerId),
+    chat: (state, playerId) => blankChat(state as never, playerId),
+  },
+  {
+    id: 'ultimate',
+    name: 'Ultimate',
+    players: '2',
+    blurb: 'Tic-tac-toe inside tic-tac-toe.',
+    rules: [
+      'Standard Ultimate Tic-Tac-Toe. The first player is X and may play in any cell. The second is O.',
+      'The grid is nine tic-tac-toe boards. The cell you play sends the other player to that same board. They have to play there.',
+      'If that board is already won or full, the next player may play in any open board. A won board stays closed.',
+      'Three in a row claims a small board. Three claimed boards in a line wins. A full board with no line is a draw and belongs to neither player.',
+    ],
+    min: 2,
+    max: 2,
+    teams: false,
+    create: createUltimate,
+    apply: (state, playerId, action, rng) => applyUltimate(state as never, playerId, action, rng),
+    view: (state, playerId) => viewUltimate(state as never, playerId),
+    chat: () => ultimateChat(),
+  },
+  {
+    id: 'solitaire',
+    name: 'Solitaire',
+    players: '1',
+    blurb: 'Klondike. Turn one card at a time.',
+    rules: [
+      'Seven columns. The last card of each is face up. The rest of the deck is the stock.',
+      'Turn one card from the stock onto the waste. When the stock is empty, turn the waste back over.',
+      'On the table, build down in alternating colors. Only a king fills an empty column. A face-down card turns up when you uncover it.',
+      'Aces start the four piles above. Build those up by suit. The deck is up when every card is there.',
+    ],
+    min: 1,
+    max: 1,
+    teams: false,
+    create: createSolitaire,
+    apply: (state, playerId, action, rng) => applySolitaire(state as never, playerId, action, rng),
+    view: (state, playerId) => viewSolitaire(state as never, playerId),
+    chat: () => solitaireChat(),
+  },
+]
+
+export function listedGames(): GameModule[] {
+  return GAMES.filter((game) => !PARKED.has(game.id))
+}
+
+export function gameById(id: GameId): GameModule {
+  const game = GAMES.find((item) => item.id === id)
+  if (!game) throw new Error(`Unknown game ${id}`)
+  return game
+}
