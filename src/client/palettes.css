@@ -37,6 +37,7 @@
   --acc-blank: #7a4a78;
   --acc-ultimate: #3d5f7a;
   --acc-solitaire: #5a7a3a;
+  --acc-trivia: #1f6a70;
 }
 :root[data-palette='riviera'][data-theme='dark'] {
   --paper: #0a262d;
@@ -73,6 +74,7 @@
   --acc-blank: #bca4bc;
   --acc-ultimate: #9eafbc;
   --acc-solitaire: #acbc9c;
+  --acc-trivia: #8fc9cc;
 }
 :root[data-palette='riviera'] [data-game='poker'] { --felt: #0c4651; }
 :root[data-palette='riviera'] :is([data-game='president'], [data-game='solitaire']) { --felt: #0f5562; }
@@ -113,6 +115,7 @@
   --acc-blank: #6b3f6e;
   --acc-ultimate: #4a5a6e;
   --acc-solitaire: #7a6a2a;
+  --acc-trivia: #1f6a70;
 }
 :root[data-palette='indigo'][data-theme='dark'] {
   --paper: #121d2e;
@@ -149,6 +152,7 @@
   --acc-blank: #b59fb6;
   --acc-ultimate: #a4acb6;
   --acc-solitaire: #bcb494;
+  --acc-trivia: #8fc9cc;
 }
 :root[data-palette='indigo'] [data-game='poker'] { --felt: #1d385e; }
 :root[data-palette='indigo'] :is([data-game='president'], [data-game='solitaire']) { --felt: #22406a; }
@@ -189,6 +193,7 @@
   --acc-blank: #7a3f9a;
   --acc-ultimate: #5a4f8a;
   --acc-solitaire: #6a7a3a;
+  --acc-trivia: #1f6a70;
 }
 :root[data-palette='plum'][data-theme='dark'] {
   --paper: #1d1328;
@@ -225,6 +230,7 @@
   --acc-blank: #bc9fcc;
   --acc-ultimate: #aca7c4;
   --acc-solitaire: #b4bc9c;
+  --acc-trivia: #8fc9cc;
 }
 :root[data-palette='plum'] [data-game='poker'] { --felt: #33214a; }
 :root[data-palette='plum'] :is([data-game='president'], [data-game='solitaire']) { --felt: #3b2753; }
@@ -265,6 +271,7 @@
   --acc-blank: #7a3e8f;
   --acc-ultimate: #2f2f2f;
   --acc-solitaire: #c47a12;
+  --acc-trivia: #1f6a70;
 }
 :root[data-palette='bauhaus'][data-theme='dark'] {
   --paper: #161616;
@@ -301,6 +308,7 @@
   --acc-blank: #bc9ec7;
   --acc-ultimate: #979797;
   --acc-solitaire: #e2bc88;
+  --acc-trivia: #8fc9cc;
 }
 :root[data-palette='bauhaus'] [data-game='poker'] { --felt: #1f3f88; }
 :root[data-palette='bauhaus'] :is([data-game='president'], [data-game='solitaire']) { --felt: #24489a; }
@@ -341,6 +349,7 @@
   --acc-blank: #8a4a6a;
   --acc-ultimate: #5a5048;
   --acc-solitaire: #7a6a2a;
+  --acc-trivia: #1f6a70;
 }
 :root[data-palette='terracotta'][data-theme='dark'] {
   --paper: #22180f;
@@ -377,6 +386,7 @@
   --acc-blank: #c4a4b4;
   --acc-ultimate: #aca8a4;
   --acc-solitaire: #bcb494;
+  --acc-trivia: #8fc9cc;
 }
 :root[data-palette='terracotta'] [data-game='poker'] { --felt: #44502c; }
 :root[data-palette='terracotta'] :is([data-game='president'], [data-game='solitaire']) { --felt: #4d5a32; }
@@ -417,6 +427,7 @@
   --acc-blank: #7b4fa0;
   --acc-ultimate: #4a5866;
   --acc-solitaire: #5e8a3a;
+  --acc-trivia: #1f6a70;
 }
 :root[data-palette='ink'][data-theme='dark'] {
   --paper: #121213;
@@ -453,6 +464,7 @@
   --acc-blank: #bda7d0;
   --acc-ultimate: #a4acb2;
   --acc-solitaire: #aec49c;
+  --acc-trivia: #8fc9cc;
 }
 :root[data-palette='ink'] [data-game='poker'] { --felt: #2a404e; }
 :root[data-palette='ink'] :is([data-game='president'], [data-game='solitaire']) { --felt: #2f4858; }

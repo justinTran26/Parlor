@@ -9,11 +9,11 @@ import { CardBack, CascadeFace, PlayingCard } from './cards'
 
 /** Council, Cascade, and Rummy are off the menu. Their tables stay as they were. */
 export function Council({ table, onAction }: { table: CouncilView; onAction: (action: GameAction) => void }) {
-  const powerName: Record<string, string> = { none: '·', read: 'Read', peek: 'Peek', session: 'Call', dismiss: 'Dismiss' }
+  const powerName: Record<string, string> = { none: '–', read: 'Read', peek: 'Peek', session: 'Call', dismiss: 'Dismiss' }
   const role = table.you.role === 'patron' ? 'the Patron' : table.you.role === 'insider' ? 'an Insider' : 'a Citizen'
   return (
     <section className="felt council">
-      <div className="role">You are {role}{!table.you.alive ? ' · dismissed' : ''}</div>
+      <div className="role">You are {role}{!table.you.alive ? ', dismissed' : ''}</div>
       {table.allies.length > 0 && <p>You know {table.allies.map((ally) => `${ally.name} (${ally.role})`).join(', ')}.</p>}
       <div className="tracks">
         <div className="track" aria-label="Charters">
@@ -24,13 +24,13 @@ export function Council({ table, onAction }: { table: CouncilView; onAction: (ac
         <div className="track" aria-label="Warrants">
           {table.powers.map((power, index) => (
             <span key={index} className={`pip warrant${index < table.warrants ? ' on' : ''}`}>
-              {index === 5 ? 'Win' : powerName[power] ?? '·'}
+              {index === 5 ? 'Win' : powerName[power] ?? '–'}
             </span>
           ))}
         </div>
       </div>
       <h2 className="banner">{table.banner}</h2>
-      <p className="log">Failed votes {table.fails}/3{table.vetoUnlocked ? ' · set-aside is open' : ''}</p>
+      <p className="log">Failed votes {table.fails}/3{table.vetoUnlocked ? '. Set-aside is open.' : ''}</p>
       {table.you.notes.length > 0 && <div className="notes">{table.you.notes.map((note) => <p key={note}>{note}</p>)}</div>}
       <div className="seats">
         {table.players.map((player) => {
@@ -108,14 +108,14 @@ export function Cascade({ table, onAction }: { table: CascadeView; onAction: (ac
         {table.seats.map((seat) => (
           <div key={seat.id} className={`seat${seat.turn ? ' on' : ''}`}>
             <b>{seat.name}</b>
-            <small>{seat.cards}{seat.score ? ` · ${seat.score}` : ''}</small>
+            <small>{seat.cards}{seat.score ? `, ${seat.score}` : ''}</small>
           </div>
         ))}
       </div>
       <div className="pile">
         {table.color && <span className={`color-dot ${table.color}`} title={COLOR_LABEL[table.color]} />}
         {table.discard && <CascadeFace card={table.discard} />}
-        <span>{table.direction === 1 ? 'Clockwise' : 'Other way'} · {table.drawCount}</span>
+        <span>{table.direction === 1 ? 'Clockwise' : 'Other way'}, {table.drawCount}</span>
       </div>
       <div className="hand">
         {table.yourHand.map((card) => (
@@ -168,7 +168,7 @@ export function Rummy({ table, onAction }: { table: RummyView; onAction: (action
         {table.seats.map((seat) => (
           <div key={seat.id} className={`seat${seat.turn ? ' on' : ''}`}>
             <b>{seat.name}</b>
-            <small>{seat.cards} · {seat.score}</small>
+            <small>{seat.cards}, {seat.score}</small>
           </div>
         ))}
       </div>

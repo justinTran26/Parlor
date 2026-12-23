@@ -173,7 +173,7 @@ function endRound(state: PresidentState) {
     .map((id) => state.players.find((player) => player.id === id))
     .filter((player): player is PresPlayer => Boolean(player))
     .map((player) => (player.title ? `${player.name}: ${player.title}` : player.name))
-  state.banner = `Round over. ${places.join(' · ')}`
+  state.banner = `Round over. ${places.join(', ')}`
   log(state, 'The round is over.')
 }
 
@@ -225,7 +225,7 @@ function moveTurn(state: PresidentState) {
     return
   }
   state.current = next
-  state.banner = state.trick ? `${state.players[next].name}'s turn.` : `${state.players[next].name} leads.`
+  state.banner = state.trick ? `${state.players[next].name}’s turn.` : `${state.players[next].name} leads.`
 }
 
 function byRank(cards: Card[], high: boolean): Card[] {

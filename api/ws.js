@@ -234,7 +234,7 @@ function resolveEffect(state, index, card, rng) {
   }
   const current = state.players[state.current];
   state.phase = "play";
-  state.banner = `${current.name}'s turn.`;
+  state.banner = `${current.name}\u2019s turn.`;
 }
 function deal(state, rng) {
   const cards = shuffle(deck(), rng);
@@ -287,7 +287,7 @@ function deal(state, rng) {
       step(state, 1);
     }
     state.phase = "play";
-    state.banner = `${state.players[state.current].name}'s turn.`;
+    state.banner = `${state.players[state.current].name}\u2019s turn.`;
     return;
   }
 }
@@ -356,7 +356,7 @@ function applyCascade(input, playerId, action, rng) {
     }
     state.phase = "play";
     if (!opener) step(state, 1);
-    state.banner = `${state.players[state.current].name}'s turn.`;
+    state.banner = `${state.players[state.current].name}\u2019s turn.`;
     return { ok: true, state };
   }
   if ((action.type === "accept" || action.type === "challenge") && state.phase === "challenge" && state.challenge) {
@@ -366,20 +366,20 @@ function applyCascade(input, playerId, action, rng) {
         const drew = give(state, state.challenge.from, 4, rng);
         log(state, `The +4 was illegal. ${state.players[state.challenge.from].name} draws ${drew}.`);
         state.phase = "play";
-        state.banner = `${player.name}'s turn.`;
+        state.banner = `${player.name}\u2019s turn.`;
       } else {
         const drew = give(state, index, 6, rng);
         log(state, `The challenge fails. ${player.name} draws ${drew}.`);
         step(state, 1);
         state.phase = "play";
-        state.banner = `${state.players[state.current].name}'s turn.`;
+        state.banner = `${state.players[state.current].name}\u2019s turn.`;
       }
     } else {
       const drew = give(state, index, 4, rng);
       log(state, `${player.name} draws ${drew}.`);
       step(state, 1);
       state.phase = "play";
-      state.banner = `${state.players[state.current].name}'s turn.`;
+      state.banner = `${state.players[state.current].name}\u2019s turn.`;
     }
     state.challenge = null;
     return { ok: true, state };
@@ -399,7 +399,7 @@ function applyCascade(input, playerId, action, rng) {
         return { ok: true, state };
       }
       step(state, 1);
-      state.banner = `${state.players[state.current].name}'s turn.`;
+      state.banner = `${state.players[state.current].name}\u2019s turn.`;
       return { ok: true, state };
     }
     if (canPlayCard(state, card)) {
@@ -410,14 +410,14 @@ function applyCascade(input, playerId, action, rng) {
     }
     log(state, `${player.name} draws and cannot play.`);
     step(state, 1);
-    state.banner = `${state.players[state.current].name}'s turn.`;
+    state.banner = `${state.players[state.current].name}\u2019s turn.`;
     return { ok: true, state };
   }
   if (action.type === "pass") {
     if (!state.drawn) return fail("Play a card, or draw if you cannot.");
     state.drawn = null;
     step(state, 1);
-    state.banner = `${state.players[state.current].name}'s turn.`;
+    state.banner = `${state.players[state.current].name}\u2019s turn.`;
     log(state, `${player.name} holds the draw.`);
     return { ok: true, state };
   }
@@ -1101,8 +1101,8 @@ function awardShowdown(state) {
     }));
     scored.sort((a, b) => compare(b.score, a.score));
     const best = scored[0].score;
-    const winners = scored.filter((entry) => compare(entry.score, best) === 0).map((entry) => entry.player);
-    const ordered = orderFromDealer(state, winners);
+    const winners2 = scored.filter((entry) => compare(entry.score, best) === 0).map((entry) => entry.player);
+    const ordered = orderFromDealer(state, winners2);
     const share = Math.floor(amount / ordered.length);
     let extra = amount % ordered.length;
     for (const winner of ordered) {
@@ -1246,11 +1246,11 @@ function beginHand(state, deck2, rng) {
     if (state.players[cursor].chips > 0 || state.players[cursor].streetBet > 0) order.push(cursor);
     cursor = (cursor + 1) % state.players.length;
   } while (cursor !== (firstCard ?? sbIndex));
-  let draw = 0;
+  let draw2 = 0;
   for (let round = 0; round < 2; round++) {
-    for (const index of order) state.players[index].hole.push(cards[draw++]);
+    for (const index of order) state.players[index].hole.push(cards[draw2++]);
   }
-  state.deck = cards.slice(draw);
+  state.deck = cards.slice(draw2);
   state.phase = "preflop";
   pushLog(state, `Hand ${state.handNo}.`);
   const actor = firstActor(state, (bbIndex + 1) % state.players.length);
@@ -1382,8 +1382,8 @@ function playPoker(input, playerId, action, rng) {
     if (!actor.canRaise) return { ok: false, error: "You can only call." };
     const previous = state.currentBet;
     const increment = target - previous;
-    const allIn = target === maxTo;
-    if (!allIn && increment < state.minRaise) {
+    const allIn2 = target === maxTo;
+    if (!allIn2 && increment < state.minRaise) {
       return { ok: false, error: `The minimum raise is to ${previous + state.minRaise}.` };
     }
     pay(actor, target - actor.streetBet);
@@ -1412,7 +1412,7 @@ function playPoker(input, playerId, action, rng) {
     actor.acted = true;
     pushLog(
       state,
-      allIn ? `${actor.name} goes all in for ${chipText(actor.streetBet)}.` : previous === 0 ? `${actor.name} bets ${chipText(actor.streetBet)}.` : `${actor.name} raises to ${chipText(actor.streetBet)}.`
+      allIn2 ? `${actor.name} goes all in for ${chipText(actor.streetBet)}.` : previous === 0 ? `${actor.name} bets ${chipText(actor.streetBet)}.` : `${actor.name} raises to ${chipText(actor.streetBet)}.`
     );
     advance(state);
     return { ok: true, state };
@@ -1531,7 +1531,7 @@ function endRound(state) {
   state.passed = [];
   state.giveQueue = [];
   const places = state.finished.map((id) => state.players.find((player) => player.id === id)).filter((player) => Boolean(player)).map((player) => player.title ? `${player.name}: ${player.title}` : player.name);
-  state.banner = `Round over. ${places.join(" \xB7 ")}`;
+  state.banner = `Round over. ${places.join(", ")}`;
   log3(state, "The round is over.");
 }
 function closeTrick(state) {
@@ -1578,7 +1578,7 @@ function moveTurn(state) {
     return;
   }
   state.current = next;
-  state.banner = state.trick ? `${state.players[next].name}'s turn.` : `${state.players[next].name} leads.`;
+  state.banner = state.trick ? `${state.players[next].name}\u2019s turn.` : `${state.players[next].name} leads.`;
 }
 function byRank(cards, high) {
   return [...cards].sort((a, b) => high ? rankValue(b.rank) - rankValue(a.rank) : rankValue(a.rank) - rankValue(b.rank));
@@ -1719,11 +1719,11 @@ function giveBack(state, playerId, action) {
 }
 function seriesRun(pile) {
   if (pile.length < 3) return [];
-  const last = pile.length - 1;
-  const step2 = pile[last].rank - pile[last - 1].rank;
+  const last2 = pile.length - 1;
+  const step2 = pile[last2].rank - pile[last2 - 1].rank;
   if (step2 <= 0) return [];
-  let start = last;
-  while (start > 0 && pile[start - 1].count === pile[last].count && pile[start].rank - pile[start - 1].rank === step2) start -= 1;
+  let start = last2;
+  while (start > 0 && pile[start - 1].count === pile[last2].count && pile[start].rank - pile[start - 1].rank === step2) start -= 1;
   return pile.slice(start);
 }
 function dropForSeries(state) {
@@ -2585,7 +2585,7 @@ function passTurn(state) {
   state.guessesLeft = 0;
   state.madeGuess = false;
   const lead = state.names[state.leads[state.turn]];
-  state.banner = `${teamName(state.turn)}'s turn. ${lead} gives the clue.`;
+  state.banner = `${teamName(state.turn)}\u2019s turn. ${lead} gives the clue.`;
 }
 function leansOn(clue, part) {
   if (clue === part) return true;
@@ -2946,7 +2946,7 @@ function tally(state) {
       leaders = [id2];
     } else if (count === best) leaders.push(id2);
   }
-  log6(state, `Votes: ${state.players.map((player) => `${player.name} ${counts.get(player.id) ?? 0}`).join(", ")}.`);
+  log6(state, `Votes: ${state.players.filter((player) => counts.get(player.id)).map((player) => `${counts.get(player.id)} for ${player.name}`).join(", ")}.`);
   const blank2 = state.players.find((player) => player.id === state.blankId);
   if (leaders.length === 1 && leaders[0] === state.blankId) {
     state.lastVote = { id, outcome: "caught", accusedId: state.blankId, ballots, round: state.round };
@@ -2957,9 +2957,9 @@ function tally(state) {
   }
   const accused = leaders.length === 1 ? state.players.find((player) => player.id === leaders[0]) : null;
   const miss = accused ? `${accused.name} was not the Imposter.` : "A tie. Nobody is out.";
-  const last = state.round >= IMPOSTER_ROUNDS;
-  state.lastVote = { id, outcome: last ? "escaped" : accused ? "missed" : "tie", accusedId: accused?.id ?? null, ballots, round: state.round };
-  if (last) {
+  const last2 = state.round >= IMPOSTER_ROUNDS;
+  state.lastVote = { id, outcome: last2 ? "escaped" : accused ? "missed" : "tie", accusedId: accused?.id ?? null, ballots, round: state.round };
+  if (last2) {
     finish(state, "blank", `${miss} ${blank2?.name ?? "The Imposter"} got away after ${IMPOSTER_ROUNDS} rounds.`);
     return;
   }
@@ -3287,6 +3287,215 @@ function ultimateChat() {
   return { public: true };
 }
 
+// src/shared/games/trivia-topics.ts
+var TRIVIA_TOPICS = [
+  { id: "general", name: "General" },
+  { id: "science", name: "Science" },
+  { id: "geography", name: "Geography" },
+  { id: "history", name: "History" },
+  { id: "movies", name: "Movies" },
+  { id: "music", name: "Music" },
+  { id: "sports", name: "Sports" },
+  { id: "food", name: "Food" },
+  { id: "books", name: "Books" }
+];
+var TRIVIA_LEVELS = [
+  { id: "hard", name: "Hard", points: 100 },
+  { id: "expert", name: "Expert", points: 200 }
+];
+function triviaLevel(setting) {
+  return typeof setting === "string" && setting.slice(0, 200).split(",").includes("expert") ? "expert" : "hard";
+}
+function triviaTopics(setting) {
+  const asked = typeof setting === "string" ? setting.slice(0, 200).split(",") : [];
+  const known = TRIVIA_TOPICS.map((topic) => topic.id).filter((id) => asked.includes(id));
+  return known.length > 0 ? known : TRIVIA_TOPICS.map((topic) => topic.id);
+}
+var topicName = (id) => TRIVIA_TOPICS.find((topic) => topic.id === id).name;
+
+// src/shared/games/trivia.ts
+var QUESTIONS = 10;
+var ASK_MS = 15e3;
+var REVEAL_MS = 5e3;
+var READY_MS = 2400;
+var GRACE_MS = 700;
+function worth(level, left, double) {
+  const part = 0.5 + 0.5 * Math.max(0, Math.min(1, left / ASK_MS));
+  const full = TRIVIA_LEVELS.find((item) => item.id === level).points;
+  return Math.ceil(full * part / 10) * 10 * (double ? 2 : 1);
+}
+var triviaClock = { now: () => Date.now() };
+var bank = [];
+function loadQuestions(questions) {
+  bank = questions;
+}
+function draw(setting, used, rng) {
+  const topics = triviaTopics(setting);
+  const level = triviaLevel(setting);
+  const seen2 = new Set(used);
+  const spent = [];
+  const picked = [];
+  const all = bank.filter((item) => item.level === level && topics.includes(item.topic));
+  let fresh = all.filter((item) => !seen2.has(item.id));
+  if (fresh.length < QUESTIONS) {
+    for (const item of all) spent.push(item.id);
+    const recent = new Set(used.slice(-QUESTIONS));
+    const rest = all.filter((item) => !recent.has(item.id));
+    fresh = rest.length < QUESTIONS ? all : rest;
+  }
+  const left = shuffle([...fresh], rng);
+  const order = shuffle([...topics], rng);
+  for (let turn = 0; picked.length < QUESTIONS && left.length > 0; turn++) {
+    const at = left.findIndex((item) => item.topic === order[turn % order.length]);
+    if (at >= 0) picked.push(...left.splice(at, 1));
+  }
+  const questions = shuffle(picked, rng).map((item) => {
+    const choices = shuffle([item.answer, ...item.wrong], rng);
+    return { id: item.id, topic: item.topic, level: item.level, ask: item.ask, choices, right: choices.indexOf(item.answer) };
+  });
+  const kept = used.filter((id) => !spent.includes(id));
+  return { questions, used: [...kept, ...questions.map((item) => item.id)] };
+}
+function createTrivia(seats, rng, options) {
+  const setting = [triviaLevel(options?.category), ...triviaTopics(options?.category)].join(",");
+  const { questions, used } = draw(setting, options?.used ?? [], rng);
+  return {
+    phase: "ready",
+    players: seats.map((seat) => ({ id: seat.id, name: seat.name, score: 0, choice: null, took: 0, gained: 0, results: [], ready: false })),
+    questions,
+    index: 0,
+    endsAt: triviaClock.now() + READY_MS,
+    setting,
+    used,
+    round: options?.round ?? 1,
+    log: []
+  };
+}
+function triviaDue(state) {
+  if (state.phase === "over") return null;
+  return state.endsAt + (state.phase === "ask" ? GRACE_MS : 0);
+}
+var log8 = (state, line) => {
+  state.log = [...state.log, line].slice(-30);
+};
+var last = (state) => state.index + 1 >= state.questions.length;
+function reveal(state, now) {
+  const question = state.questions[state.index];
+  for (const player of state.players) {
+    const right2 = player.choice === question.right;
+    player.gained = right2 ? worth(question.level, ASK_MS - player.took, last(state)) : 0;
+    player.score += player.gained;
+    player.results.push(right2);
+    player.ready = false;
+  }
+  state.phase = "reveal";
+  state.endsAt = now + REVEAL_MS;
+  const right = state.players.filter((player) => player.gained > 0).map((player) => player.name);
+  log8(state, `The answer was ${question.choices[question.right]}. ${right.length > 0 ? `${right.length > 1 ? `${right.slice(0, -1).join(", ")} and ${right.at(-1)}` : right[0]} got it.` : "Nobody got it."}`);
+}
+function moveOn(state, now) {
+  if (state.phase === "ask") return reveal(state, now);
+  if (state.phase === "reveal" && last(state)) {
+    state.phase = "over";
+    const top2 = winners(state);
+    const names = state.players.filter((player) => top2.includes(player.id)).map((player) => player.name);
+    log8(state, names.length > 1 ? `${names.join(" and ")} tie.` : `${names[0]} wins.`);
+    return;
+  }
+  if (state.phase === "reveal") state.index += 1;
+  state.phase = "ask";
+  state.endsAt = now + ASK_MS;
+  for (const player of state.players) Object.assign(player, { choice: null, took: 0, gained: 0, ready: false });
+  log8(state, `Question ${state.index + 1}. ${state.questions[state.index].ask}`);
+}
+function allIn(state, ids) {
+  const here = state.players.filter((player) => ids.includes(player.id));
+  if (here.length === 0) return false;
+  return state.phase === "ask" ? here.every((player) => player.choice !== null) : state.phase === "reveal" && here.every((player) => player.ready);
+}
+function hurryTrivia(input) {
+  const state = structuredClone(input);
+  moveOn(state, triviaClock.now());
+  return state;
+}
+function applyTrivia(input, playerId, action, rng) {
+  if (!action || typeof action !== "object") return fail("You can\u2019t do that right now.");
+  if (!input.players.some((item) => item.id === playerId)) return fail("You\u2019re not at this table.");
+  const now = triviaClock.now();
+  if (action.type === "continue" && input.phase === "over") {
+    return { ok: true, state: createTrivia(input.players, rng, { category: input.setting, used: input.used, round: input.round + 1 }) };
+  }
+  const state = structuredClone(input);
+  if (action.type === "answer" && state.phase === "ask") {
+    const player = state.players.find((item) => item.id === playerId);
+    if (now > state.endsAt + GRACE_MS) return fail("Time\u2019s up.");
+    if (player.choice !== null) return fail("You\u2019ve already answered.");
+    const question = state.questions[state.index];
+    if (!Number.isInteger(action.choice) || action.choice < 0 || action.choice >= question.choices.length) return fail("Pick one of the answers.");
+    player.choice = action.choice;
+    const spent = Math.max(0, now - (state.endsAt - ASK_MS));
+    player.took = Math.min(ASK_MS, Math.max(spent, Number.isFinite(action.after) ? action.after : 0));
+    if (state.players.every((item) => item.choice !== null)) reveal(state, now);
+    return { ok: true, state };
+  }
+  if (action.type === "next") {
+    if (state.phase === "reveal" && action.number === state.index + 1) state.players.find((item) => item.id === playerId).ready = true;
+    return { ok: true, state };
+  }
+  if (action.type === "time" && state.phase !== "over") {
+    if (now < triviaDue(state)) return fail("There\u2019s still time.");
+    moveOn(state, now);
+    return { ok: true, state };
+  }
+  return fail("You can\u2019t do that right now.");
+}
+function winners(state) {
+  const best = Math.max(...state.players.map((player) => player.score));
+  return state.players.filter((player) => player.score === best).map((player) => player.id);
+}
+function viewTrivia(state, playerId) {
+  const question = state.questions[state.index];
+  const shown2 = state.phase === "reveal" || state.phase === "over";
+  const waiting = state.phase === "ready";
+  const you = state.players.find((player) => player.id === playerId);
+  return {
+    kind: "trivia",
+    phase: state.phase,
+    number: state.index + 1,
+    total: state.questions.length,
+    topics: triviaTopics(state.setting).length === triviaTopics().length ? "Every topic" : triviaTopics(state.setting).map(topicName).join(", "),
+    topic: topicName(question.topic),
+    level: question.level,
+    double: last(state),
+    // Nothing about a question goes out before its time starts.
+    ask: waiting ? "" : question.ask,
+    choices: waiting ? [] : question.choices,
+    right: shown2 ? question.right : null,
+    yourChoice: you?.choice ?? null,
+    canAnswer: state.phase === "ask" && you !== void 0 && you.choice === null,
+    left: Math.max(0, state.endsAt - triviaClock.now()),
+    players: state.players.map((player) => ({
+      id: player.id,
+      name: player.name,
+      you: player.id === playerId,
+      score: player.score,
+      answered: player.choice !== null,
+      choice: shown2 ? player.choice : null,
+      gained: player.gained,
+      correct: player.results.filter(Boolean).length,
+      streak: player.results.length - 1 - player.results.lastIndexOf(false),
+      ready: player.ready
+    })),
+    yourResults: you?.results ?? [],
+    winners: state.phase === "over" ? winners(state) : [],
+    round: state.round,
+    log: state.log
+  };
+}
+function triviaChat(state) {
+  return state.phase === "ask" ? { public: false, note: "Chat opens between questions." } : { public: true };
+}
+
 // src/shared/games/solitaire.ts
 var HISTORY = 100;
 var RANKS2 = "0123456789TJQKA";
@@ -3294,7 +3503,7 @@ var SUIT_CODE = "cdhs";
 function low(rank) {
   return rank === 14 ? 1 : rank;
 }
-function log8(state, line) {
+function log9(state, line) {
   state.log.push(line);
   if (state.log.length > 40) state.log.shift();
 }
@@ -3309,7 +3518,7 @@ function refresh(state) {
   if (up === 52) {
     state.phase = "over";
     state.banner = "Solved.";
-    log8(state, "Solved.");
+    log9(state, "Solved.");
     return;
   }
   state.banner = up === 0 ? "Aces start the piles." : `${up} of 52 home.`;
@@ -3361,7 +3570,7 @@ function lowest(state) {
 function decided(state) {
   return state.phase === "play" && state.tableau.every((pile) => pile.every((item) => item.up));
 }
-function reveal(pile) {
+function reveal2(pile) {
   const top2 = pile[pile.length - 1];
   if (top2 && !top2.up) top2.up = true;
 }
@@ -3420,7 +3629,7 @@ function applySolitaire(input, playerId, action, rng) {
     if (!previous) return fail("Nothing to take back.");
     unpack(state, previous);
     refresh(state);
-    log8(state, "A move is taken back.");
+    log9(state, "A move is taken back.");
     return { ok: true, state };
   }
   if (action.type === "finish") {
@@ -3442,7 +3651,7 @@ function applySolitaire(input, playerId, action, rng) {
     if (state.waste.length === 0) return fail("Nothing left to turn.");
     state.stock = [...state.waste].reverse();
     state.waste = [];
-    log8(state, "The stock is turned.");
+    log9(state, "The stock is turned.");
     remember(state, input);
     return { ok: true, state };
   }
@@ -3454,7 +3663,7 @@ function applySolitaire(input, playerId, action, rng) {
   if ("error" in moving) return fail(moving.error);
   const placed = put(state, moving.cards, action.to);
   if ("error" in placed) return fail(placed.error);
-  if (moving.reveal) reveal(moving.reveal);
+  if (moving.reveal) reveal2(moving.reveal);
   remember(state, input);
   refresh(state);
   return { ok: true, state };
@@ -3716,6 +3925,28 @@ var GAMES = [
     chat: () => ultimateChat()
   },
   {
+    id: "trivia",
+    name: "Trivia",
+    players: "2\u20138",
+    blurb: "Ten tough questions. Fast answers score more.",
+    rules: [
+      "Ten questions. Pick Hard or Expert, then play every topic or just the ones you want.",
+      "Everyone answers at once. Tap one of the four answers within 15 seconds. You can\u2019t change it.",
+      "Faster is worth more. A right answer starts at 100 points for Hard and 200 for Expert, and falls to half as the clock runs down.",
+      "The last question counts double.",
+      "A wrong answer costs nothing, so guess if you don\u2019t know.",
+      "Tap Next when you\u2019ve read the answer. It moves on by itself after 5 seconds.",
+      "The most points after ten questions wins. Level at the top is a tie."
+    ],
+    min: 2,
+    max: 8,
+    teams: false,
+    create: createTrivia,
+    apply: (state, playerId, action, rng) => applyTrivia(state, playerId, action, rng),
+    view: (state, playerId) => viewTrivia(state, playerId),
+    chat: (state) => triviaChat(state)
+  },
+  {
     id: "solitaire",
     name: "Solitaire",
     players: "1",
@@ -3891,7 +4122,7 @@ var CLUES = {
   reindeer: "santa sleigh rudolph antlers christmas",
   rhino: "horn armor africa charge thick",
   robin: "redbreast spring worm batman nest",
-  rooster: "crow dawn cockadoodle comb farm",
+  rooster: "crow dawn feathers comb farm",
   salamander: "amphibian newt moist fire slimy",
   salmon: "pink upstream sushi spawn river",
   seal: "flippers bark ocean ice clap",
@@ -3914,7 +4145,7 @@ var CLUES = {
   tiger: "stripes roar tony bengal jungle",
   toad: "warts frog hop pond bumpy",
   tortoise: "hare slow shell galapagos old",
-  toucan: "beak tropical colorful froot rainforest",
+  toucan: "beak tropical colorful cereal rainforest",
   trout: "fishing river rainbow stream fly",
   tuna: "can sandwich sushi fish ocean",
   turkey: "gobble thanksgiving roast feathers wattle",
@@ -3943,7 +4174,7 @@ var CLUES2 = {
   asparagus: "spears green stalks pee roasted hollandaise",
   avocado: "guacamole toast green pit creamy millennial",
   bacon: "sizzle crispy breakfast strips pig greasy",
-  bagel: "schmear hole lox newyork toasted chewy",
+  bagel: "schmear hole lox sesame toasted chewy",
   banana: "peel yellow monkey bunch split slip",
   barley: "grain beer soup malt field whole",
   basil: "pesto leaf herb italian margherita fragrant",
@@ -3956,7 +4187,7 @@ var CLUES2 = {
   bread: "loaf slice yeast crust bakery sourdough",
   broccoli: "florets green trees steamed cheddar veggie",
   brownie: "fudge chocolate square bake scout gooey",
-  bun: "bread burger hotdog sesame soft bakery",
+  bun: "bread burger cinnamon sesame soft bakery",
   burrito: "wrap mexican rice foil chipotle beans",
   butter: "churn spread dairy stick melted toast",
   cabbage: "coleslaw sauerkraut kimchi patch head leafy",
@@ -3971,7 +4202,7 @@ var CLUES2 = {
   cheese: "cheddar mouse wedge melt dairy smile",
   cherry: "pit red stem sundae blossom tart",
   chicken: "nugget wings fried cluck poultry rotisserie",
-  chili: "spicy beans pot cookoff hot pepper",
+  chili: "spicy beans pot texas hot pepper",
   chip: "crisp potato salsa bag crunch dip",
   chocolate: "cocoa bar sweet dark milk truffle",
   chowder: "clam creamy soup boston bowl potato",
@@ -3990,7 +4221,7 @@ var CLUES2 = {
   curry: "indian spicy yellow rice naan masala",
   date: "palm sweet dried desert pitted sticky",
   donut: "glazed sprinkles hole dozen police frosted",
-  dumpling: "steamed dimsum gyoza wrapper potsticker",
+  dumpling: "steamed soup gyoza wrapper potsticker",
   egg: "yolk shell scrambled chicken omelet fried",
   eggplant: "purple parmesan aubergine baba emoji moussaka",
   falafel: "chickpea pita fried balls tahini middle",
@@ -4028,7 +4259,7 @@ var CLUES2 = {
   milk: "cow dairy white glass carton cereal",
   muffin: "blueberry top bakery breakfast tin english",
   mushroom: "fungi mario shroom portobello spores forest",
-  mustard: "yellow dijon hotdog spicy seed squeeze",
+  mustard: "yellow dijon pretzel spicy seed squeeze",
   noodle: "ramen pasta slurp soup strand udon",
   oatmeal: "porridge breakfast bowl warm oats cookie",
   olive: "oil green black martini pit branch",
@@ -4067,7 +4298,7 @@ var CLUES2 = {
   salt: "shaker sea pepper ocean crystal sodium",
   sandwich: "bread deli sub lunch club bologna",
   sausage: "link grill bratwurst breakfast pork casing",
-  shrimp: "prawn cocktail scampi pink tiny forrest",
+  shrimp: "prawn cocktail scampi pink tiny gumbo",
   soup: "bowl spoon chicken broth tomato warm",
   spinach: "popeye leafy green iron salad strong",
   squash: "butternut gourd zucchini autumn yellow court",
@@ -4078,7 +4309,7 @@ var CLUES2 = {
   sushi: "rice raw fish chopsticks roll japan",
   taco: "tuesday shell mexican salsa crunchy truck",
   tea: "kettle bag cup herbal leaves chai",
-  toast: "butter bread popup breakfast crispy cheers",
+  toast: "butter bread jam breakfast crispy cheers",
   tofu: "soy bean curd vegan block silken",
   tomato: "red ketchup vine salad sauce juicy",
   tortilla: "wrap flat corn mexican flour chips",
@@ -4110,7 +4341,7 @@ var CLUES3 = {
   auditor: "books irs compliance review taxes inspection",
   author: "novel book writer pen publish chapters",
   baker: "bread oven dough flour croissant cakes",
-  banker: "money vault loans suit interest wallstreet",
+  banker: "money vault loans suit interest teller",
   barber: "haircut razor clippers shave pole fade",
   barista: "coffee latte espresso starbucks foam apron",
   bartender: "cocktails drinks pub shaker tips bar",
@@ -4118,7 +4349,7 @@ var CLUES3 = {
   biologist: "cells lab microscope dna species nature",
   blacksmith: "anvil forge hammer horseshoe iron sparks",
   brewer: "beer hops barrel malt ale yeast",
-  broker: "stocks deals commission trading wallstreet mortgage",
+  broker: "stocks deals commission trading insurance mortgage",
   butcher: "meat cleaver steak sausage apron chop",
   butler: "mansion alfred tray jeeves service tuxedo",
   carpenter: "wood saw hammer nails furniture lumber",
@@ -4141,9 +4372,9 @@ var CLUES3 = {
   director: "movie film camera action spielberg cut",
   doctor: "stethoscope hospital medicine patient clinic checkup",
   driver: "car wheel taxi uber truck road",
-  editor: "redpen newspaper magazine proofread revisions draft",
+  editor: "grammar newspaper magazine proofread revisions draft",
   electrician: "wires circuit voltage outlet breaker shock",
-  engineer: "bridge design math hardhat build machines",
+  engineer: "bridge design math blueprint build machines",
   farmer: "tractor barn crops cows harvest overalls",
   firefighter: "hose truck ladder flames helmet rescue",
   fisher: "boat rod net catch bait ocean",
@@ -4192,7 +4423,7 @@ var CLUES3 = {
   ranger: "park forest trails hat wildlife yellowstone",
   realtor: "houses listing sale showing mortgage keys",
   receptionist: "desk phone lobby appointments front greeting",
-  referee: "whistle stripes foul game penalty yellowcard",
+  referee: "whistle stripes foul game penalty offside",
   reporter: "news microphone camera story journalist headline",
   roofer: "shingles ladder rooftop nails tar gutters",
   sailor: "ship navy ocean boat anchor popeye",
@@ -4250,7 +4481,7 @@ var CLUES3 = {
   printer: "ink paper press copies toner laser",
   psychiatrist: "mind therapy couch medication mental doctor",
   publisher: "books print magazine press editor deals",
-  radiologist: "xray scans mri bones imaging hospital",
+  radiologist: "skeleton scans mri bones imaging hospital",
   sculptor: "statue marble chisel clay bronze carving",
   silversmith: "metal jewelry hammer spoons tarnish forge",
   statistician: "data numbers averages probability charts math",
@@ -4266,7 +4497,7 @@ var CLUES4 = {
   austin: "texas music bats tacos weird capital barbecue",
   baghdad: "iraq tigris ancient caliphs desert mesopotamia",
   bali: "island indonesia surfing temples beaches yoga",
-  bangkok: "thailand temples tuktuk markets spicy massage",
+  bangkok: "thailand temples canals markets spicy massage",
   barcelona: "spain gaudi football tapas catalonia beach",
   beijing: "china forbidden palace wall duck olympics",
   beirut: "lebanon mediterranean hummus nightlife coast cedar",
@@ -4274,24 +4505,24 @@ var CLUES4 = {
   berlin: "germany wall techno brandenburg currywurst clubs",
   bermuda: "triangle island shorts pink beaches atlantic",
   bogota: "colombia andes coffee mountains capital arepas",
-  boston: "harbor tea redsox marathon chowder clam harvard",
+  boston: "harbor tea fenway marathon chowder clam harvard",
   brasilia: "brazil capital planned modernist niemeyer concrete",
   brussels: "belgium waffles chocolate sprouts parliament europe",
   budapest: "hungary danube baths goulash bridges parliament",
   cairo: "egypt pyramids sphinx nile desert pharaoh",
   calgary: "stampede cowboy alberta rockies oil hockey",
-  cancun: "mexico beach resort springbreak margarita turquoise",
+  cancun: "mexico beach resort tequila margarita turquoise",
   caracas: "venezuela capital mountains arepas hilly andes",
   cardiff: "wales welsh rugby castle bay dragon",
   charleston: "carolina dance plantation southern historic harbor",
   chicago: "windy pizza bean deep lake bulls cubs",
-  colombo: "srilanka ceylon tea harbor tropical island",
+  colombo: "cricket ceylon tea harbor tropical island",
   copenhagen: "denmark mermaid tivoli hygge bikes nyhavn",
   dallas: "texas cowboys oil ranch stadium mavericks",
   delhi: "india capital curry crowded monuments rickshaw",
   denver: "colorado mile high broncos mountains skiing",
   detroit: "motor cars pistons motown michigan auto",
-  doha: "qatar desert gulf worldcup skyline wealthy",
+  doha: "qatar desert gulf stadiums skyline wealthy",
   dubai: "tower desert skyscrapers luxury malls emirates",
   dublin: "ireland guinness pubs irish shamrock joyce",
   edinburgh: "scotland castle fringe festival kilts bagpipes",
@@ -4302,7 +4533,7 @@ var CLUES4 = {
   hanoi: "vietnam pho scooters lake noodles hectic",
   havana: "cuba cigars classic cars rum salsa",
   helsinki: "finland sauna nordic baltic design cold",
-  "hong kong": "harbor skyline dimsum china ferry neon",
+  "hong kong": "harbor skyline dumplings china ferry neon",
   honolulu: "hawaii waikiki surf aloha luau volcano",
   houston: "texas rockets nasa oil astros humid",
   istanbul: "turkey bosphorus mosque bazaar kebab byzantine",
@@ -4316,7 +4547,7 @@ var CLUES4 = {
   "las vegas": "casino slots strip elvis gambling neon",
   lima: "peru ceviche pacific andes inca coastal",
   lisbon: "portugal trams hills fado pastries tiles",
-  london: "england bigben queen tube rainy thames",
+  london: "england palace queen tube rainy thames",
   "los angeles": "hollywood beaches traffic lakers movies palms",
   madrid: "spain real prado tapas capital flamenco",
   manila: "philippines jeepney bay tropical crowded",
@@ -4328,11 +4559,11 @@ var CLUES4 = {
   montreal: "quebec bagels poutine french canadiens hockey",
   moscow: "russia kremlin red square winter vodka",
   mumbai: "india bollywood crowded monsoon trains",
-  nashville: "country music tennessee guitars honkytonk",
+  nashville: "country music tennessee guitars boots",
   naples: "italy pizza vesuvius pompeii mafia",
   nassau: "bahamas cruise beaches caribbean island",
-  "new orleans": "jazz mardigras gumbo bourbon creole voodoo",
-  "new york": "bigapple manhattan subway broadway taxi bagels",
+  "new orleans": "jazz beads gumbo bourbon creole voodoo",
+  "new york": "yankees manhattan subway broadway taxi bagels",
   osaka: "japan castle takoyaki food neon",
   oslo: "norway fjord nordic viking peace",
   ottawa: "canada capital parliament tulips canal",
@@ -4345,7 +4576,7 @@ var CLUES4 = {
   porto: "portugal wine river tiles bridges",
   prague: "czech castle bridge beer astronomical",
   quebec: "canada french poutine maple winter",
-  quito: "ecuador equator andes volcano highaltitude",
+  quito: "ecuador equator andes volcano altitude",
   reykjavik: "iceland geysers northern lights volcano",
   rio: "brazil carnival samba copacabana christ",
   riyadh: "saudi desert capital oil arabia",
@@ -4363,7 +4594,7 @@ var CLUES4 = {
   sofia: "bulgaria balkan cathedral capital mountains",
   stockholm: "sweden abba islands nordic meatballs",
   sydney: "opera harbor bridge australia bondi kangaroo",
-  taipei: "taiwan bubble nightmarket tower dumplings",
+  taipei: "taiwan bubble noodles tower dumplings",
   tampa: "florida bay lightning buccaneers cigars",
   tehran: "iran persian capital mountains bazaar",
   tokyo: "japan sushi shibuya neon anime crowded",
@@ -4373,7 +4604,7 @@ var CLUES4 = {
   venice: "canals gondola italy carnival masks",
   vienna: "austria waltz opera coffeehouse schnitzel",
   warsaw: "poland pierogi capital vistula chopin",
-  washington: "capital president whitehouse congress monuments",
+  washington: "capital president senate congress monuments",
   zurich: "switzerland banks lake swiss chocolate",
   acapulco: "mexico cliffs divers beach resort",
   anchorage: "alaska moose cold mountains northern",
@@ -4402,9 +4633,9 @@ var CLUES4 = {
   "santa fe": "adobe art turquoise mexico pueblo",
   "sao paulo": "brazil huge skyscrapers traffic pizza",
   sapporo: "japan snow beer festival ramen",
-  tallinn: "estonia baltic medieval skype oldtown",
-  vilnius: "lithuania baltic baroque capital oldtown",
-  albuquerque: "balloons desert breakingbad chile adobe",
+  tallinn: "estonia baltic medieval skype cobblestone",
+  vilnius: "lithuania baltic baroque capital amber",
+  albuquerque: "balloons desert cactus chile adobe",
   baltimore: "crabs orioles ravens harbor maryland",
   richmond: "virginia confederate river capital monuments",
   charlotte: "carolina banks panthers hornets nascar",
@@ -4415,7 +4646,7 @@ var CLUES4 = {
 var CLUES5 = {
   archery: "bow arrow target bullseye quiver robin",
   badminton: "shuttlecock racket birdie net backyard smash",
-  baseball: "bat pitcher diamond homerun glove inning yankees",
+  baseball: "bat pitcher diamond catcher glove inning yankees",
   basketball: "hoop dunk court jordan dribble lebron",
   biathlon: "rifle skis snow shooting winter olympics",
   billiards: "cue chalk felt pocket balls table",
@@ -4439,8 +4670,8 @@ var CLUES5 = {
   dressage: "horse riding prance arena equine elegant",
   fencing: "sword foil epee mask lunge touche",
   fishing: "rod bait hook lake reel worm",
-  football: "touchdown quarterback helmet nfl tackle superbowl",
-  formula: "racecar pitstop ferrari grandprix speed hamilton",
+  football: "touchdown quarterback helmet nfl tackle huddle",
+  formula: "racing monaco ferrari champagne speed hamilton",
   frisbee: "disc throw park dog catch beach",
   golf: "tee club hole putter caddie tiger birdie",
   gymnastics: "beam vault flip leotard rings balance",
@@ -4467,12 +4698,12 @@ var CLUES5 = {
   netball: "hoop court bib shoot pass australia",
   orienteering: "map compass forest checkpoint navigate woods",
   paddling: "canoe kayak oar river lake boat",
-  parkour: "jump wall flip urban freerun rooftop",
+  parkour: "jump wall flip urban vault rooftop",
   pentathlon: "five events fencing riding olympics shooting",
   petanque: "boules france gravel balls jack toss",
   pickleball: "paddle court net wiffle retirees dink",
   polo: "horse mallet prince chukker shirt rich",
-  pool: "cue eightball chalk pocket table bar",
+  pool: "cue billiards chalk pocket table bar",
   racing: "car finish fast lap speed checkered",
   rafting: "river rapids paddle helmet whitewater raft",
   relay: "baton team handoff race sprint anchor",
@@ -4487,7 +4718,7 @@ var CLUES5 = {
   slalom: "gates ski zigzag downhill poles snow",
   snorkeling: "mask fins reef fish ocean tube",
   snowboarding: "board halfpipe snow slopes shaun jump",
-  soccer: "goal kick messi pitch worldcup cleats",
+  soccer: "goal kick messi pitch striker cleats",
   softball: "pitch underhand bat bases glove diamond",
   sprint: "fast dash bolt hundred track finish",
   squash: "racquet court wall ball rally glass",
@@ -4495,7 +4726,7 @@ var CLUES5 = {
   surfing: "waves board beach hawaii wetsuit tube",
   swimming: "pool laps goggles phelps stroke freestyle",
   synchronized: "swimming pool nose clip pairs routine",
-  "table tennis": "pingpong paddle net ball spin basement",
+  "table tennis": "serve paddle net ball spin basement",
   taekwondo: "kick korea belt dojang sparring olympics",
   tennis: "racket serve wimbledon net court ace",
   track: "oval laps sprint field runner spikes",
@@ -4537,7 +4768,7 @@ var CLUES5 = {
   nordic: "ski scandinavia norway cross snow trail",
   "pole vault": "bar leap flex height mat track",
   racquetball: "court wall racket blue ball rally",
-  rally: "car dirt gravel codriver race tennis",
+  rally: "car dirt gravel navigator race tennis",
   "road cycling": "bike tour lycra peloton helmet race",
   rounders: "bat bases england school ball posts",
   sculling: "oars boat river rowing single regatta",
@@ -5422,6 +5653,17 @@ function ultimate(view) {
   const pick = near[Math.floor(Math.random() * near.length)] ?? ranked[0];
   return { type: "place", board: pick.move.board, cell: pick.move.cell };
 }
+var KNOWS = { hard: 0.55, expert: 0.35 };
+function triviaBot(state, bots, hurried = false) {
+  if (state.phase !== "ask" || triviaClock.now() > state.endsAt) return null;
+  const open2 = state.players.filter((player2) => bots.includes(player2.id) && player2.choice === null);
+  const player = open2[Math.floor(Math.random() * open2.length)];
+  if (!player) return null;
+  const { right, choices, level } = state.questions[state.index];
+  const wrong = choices.map((_, index) => index).filter((index) => index !== right);
+  const choice = Math.random() < KNOWS[level] ? right : wrong[Math.floor(Math.random() * wrong.length)];
+  return { id: player.id, action: { type: "answer", choice, ...hurried ? { after: 3500 + Math.random() * 7500 } : {} } };
+}
 function chooseAction(view) {
   if (view.kind === "president") return president(view);
   if (view.kind === "cascade") return cascade(view);
@@ -5431,6 +5673,7 @@ function chooseAction(view) {
   if (view.kind === "signal") return signal(view);
   if (view.kind === "blank") return blank(view);
   if (view.kind === "ultimate") return ultimate(view);
+  if (view.kind === "trivia" && view.canAnswer) return { type: "answer", choice: Math.floor(Math.random() * 4) };
   return null;
 }
 
@@ -5443,10 +5686,10 @@ var BURST = 40;
 var PER_SECOND = 10;
 function messageLimit(now = Date.now()) {
   let left = BURST;
-  let last = now;
+  let last2 = now;
   return (at = Date.now()) => {
-    left = Math.min(BURST, left + Math.max(0, at - last) / 1e3 * PER_SECOND);
-    last = at;
+    left = Math.min(BURST, left + Math.max(0, at - last2) / 1e3 * PER_SECOND);
+    last2 = at;
     if (left < 1) return false;
     left -= 1;
     return true;
@@ -5488,6 +5731,414 @@ function addressOf(request, onVercel) {
 
 // src/shared/protocol.ts
 var PACES = ["relaxed", "normal", "quick"];
+
+// src/server/trivia-questions.ts
+var LINES4 = {
+  general: {
+    hard: `
+Which letter doesn\u2019t appear in any US state name? | Q | J | X | Z | U.S. state
+What is the dot over a lowercase i called? | Tittle | Serif | Cedilla | Caron | Tittle
+How many squares of every size are there on a chessboard? | 204 | 64 | 128 | 285 | Square pyramidal number
+What is the plastic tip of a shoelace called? | Aglet | Ferrule | Grommet | Eyelet | Aglet
+What is a group of owls called? | A parliament | A murder | A convocation | A charm | Owl
+How many dots are there on a pair of standard dice? | 42 | 36 | 48 | 21 | Dice
+Which country\u2019s flag is the only national flag that isn\u2019t a rectangle or a square? | Nepal | Bhutan | Switzerland | Qatar | Flag of Nepal
+What does a cooper make? | Barrels | Wheels | Candles | Copper pots | Cooper (profession)
+What is triskaidekaphobia a fear of? | The number 13 | Black cats | Thunder | Mirrors | Triskaidekaphobia
+What does a numismatist collect? | Coins | Stamps | Postcards | Butterflies | Numismatics
+What number is the Roman numeral CDXLIV? | 444 | 464 | 644 | 446 | Roman numerals
+What color is an airliner\u2019s \u201Cblack box\u201D? | Orange | Black | Yellow | Red | Flight recorder
+In the NATO alphabet, which word comes right after Quebec? | Romeo | Sierra | Papa | Tango | NATO phonetic alphabet
+What does an anemometer measure? | Wind speed | Air pressure | Humidity | Rainfall | Anemometer
+What does the QR in \u201CQR code\u201D stand for? | Quick Response | Query Result | Quality Record | Quadrant Reader | QR code
+How many cards are in a standard tarot deck? | 78 | 72 | 56 | 64 | Tarot
+What did the S in Harry S. Truman\u2019s name stand for? | Nothing | Samuel | Stephen | Scott | Harry S. Truman
+What is a baby puffin called? | A puffling | A squab | A chicklet | A kit | Puffin
+What was Google\u2019s search engine first called? | BackRub | Googol | PageFinder | WebCrawler | History of Google
+Which Latin word does \u201Clb\u201D, for pounds, come from? | Libra | Libera | Libellus | Labrum | Pound (mass)`,
+    expert: `
+Which number, spelled out in English, has its letters in alphabetical order? | Forty | Eighty | Fifty | Twelve | 40 (number)
+What is another name for the # symbol? | Octothorpe | Ampersand | Guillemet | Virgule | Number sign
+What is the \xB6 symbol called? | Pilcrow | Interrobang | Asterism | Tilde | Pilcrow
+What does a vexillologist study? | Flags | Coats of arms | Bells | Handwriting | Vexillology
+What is the \xF7 symbol called? | Obelus | Vinculum | Solidus | Caret | Obelus
+Which company began as Blue Ribbon Sports? | Nike | Adidas | Reebok | Puma | Nike, Inc.
+How many different first moves can White make in chess? | 20 | 16 | 18 | 24 | Shannon number
+What is the smell of rain on dry earth called? | Petrichor | Sillage | Ozone | Apricity | Petrichor
+What is the smooth area between your eyebrows called? | Glabella | Tragus | Columella | Canthus | Glabella
+What is the white crescent at the base of a fingernail called? | Lunula | Cuticle | Areola | Hyponychium | Lunula (anatomy)
+What does a tegestologist collect? | Beer mats | Matchboxes | Teapots | Wine labels | Coaster
+Which US state can be typed using only one row of a QWERTY keyboard? | Alaska | Ohio | Iowa | Utah | QWERTY
+In 1974, what was the first product sold by scanning its barcode? | Chewing gum | A can of soup | A box of cereal | A bar of soap | Universal Product Code
+What is the national animal of Scotland? | The unicorn | The red deer | The golden eagle | The lion | National symbols of Scotland
+How many tiles are in a double-six domino set? | 28 | 24 | 32 | 36 | Dominoes
+Who created the language Esperanto? | L. L. Zamenhof | Johann Schleyer | Otto Jespersen | J. R. R. Tolkien | Esperanto
+Which fabric is named after the French city of N\xEEmes? | Denim | Damask | Muslin | Calico | Denim
+In Morse code, which letter is a single dot? | E | T | A | I | Morse code
+Which birds are you looking at if you see an \u201Cunkindness\u201D? | Ravens | Magpies | Vultures | Gulls | Common raven
+Which card is nicknamed the suicide king? | King of hearts | King of spades | King of clubs | King of diamonds | King (playing card)`
+  },
+  science: {
+    hard: `
+Which element has the symbol W? | Tungsten | Titanium | Tin | Vanadium | Tungsten
+Which planet takes the longest to spin around once? | Venus | Mercury | Neptune | Uranus | Venus
+How many bones does a typical adult human have? | 206 | 198 | 212 | 226 | Human skeleton
+Which gas is the third most common in dry air? | Argon | Carbon dioxide | Neon | Helium | Atmosphere of Earth
+What is the smallest bone in the human body? | The stapes | The incus | The malleus | The hyoid | Stapes
+What is the largest internal organ in the human body? | The liver | The lungs | The brain | The stomach | Liver
+What unit measures electrical resistance? | Ohm | Farad | Henry | Weber | Ohm
+What is the largest moon in the Solar System? | Ganymede | Titan | Callisto | Triton | Ganymede (moon)
+How many hearts does an octopus have? | 3 | 2 | 8 | 1 | Octopus
+Which of these mammals lays eggs? | Echidna | Wombat | Pangolin | Aardvark | Echidna
+In DNA, which base pairs with adenine? | Thymine | Cytosine | Guanine | Uracil | DNA
+Which element has the symbol K? | Potassium | Krypton | Calcium | Phosphorus | Potassium
+Which part of the brain does most to control balance and coordination? | Cerebellum | Hippocampus | Thalamus | Amygdala | Cerebellum
+At what temperature do Celsius and Fahrenheit read the same? | \u221240 | \u221232 | 0 | \u221218 | Fahrenheit
+About how long does sunlight take to reach Earth? | 8 minutes | 3 minutes | 20 minutes | 43 minutes | Sunlight
+What is the lightest metal? | Lithium | Aluminum | Magnesium | Sodium | Lithium
+What is the study of fungi called? | Mycology | Phycology | Bryology | Myology | Mycology
+Which gas smells of rotten eggs? | Hydrogen sulfide | Methane | Ammonia | Carbon monoxide | Hydrogen sulfide
+What is absolute zero in degrees Celsius? | \u2212273.15 | \u2212459.67 | \u2212196 | \u2212300 | Absolute zero
+What does an entomologist study? | Insects | Word origins | Reptiles | Fossils | Entomology`,
+    expert: `
+Which element was spotted in the Sun before it was found on Earth? | Helium | Neon | Argon | Hydrogen | Helium
+Which physicist is element 109 named after? | Lise Meitner | Marie Curie | Emmy Noether | Enrico Fermi | Meitnerium
+What is the most common element in Earth\u2019s crust? | Oxygen | Silicon | Iron | Aluminum | Abundance of elements in Earth's crust
+Which planet has the shortest day? | Jupiter | Saturn | Neptune | Mercury | Jupiter
+Which moon has a thick atmosphere and lakes of liquid methane? | Titan | Europa | Io | Enceladus | Titan (moon)
+Which metal makes an octopus\u2019s blood blue? | Copper | Cobalt | Iron | Zinc | Hemocyanin
+What is the softest mineral on the Mohs scale? | Talc | Gypsum | Calcite | Fluorite | Mohs scale
+Who proposed the theory of continental drift in 1912? | Alfred Wegener | Charles Lyell | Harry Hess | James Hutton | Continental drift
+What is the SI unit of luminous intensity? | Candela | Lumen | Lux | Tesla | Candela
+Which hormone does the pineal gland make? | Melatonin | Cortisol | Insulin | Thyroxine | Pineal gland
+Which particle did James Chadwick discover in 1932? | The neutron | The electron | The positron | The proton | James Chadwick
+Which organ contains the islets of Langerhans? | The pancreas | The liver | The kidneys | The spleen | Pancreatic islets
+Who is the only person to win Nobel Prizes in two different sciences? | Marie Curie | Linus Pauling | John Bardeen | Frederick Sanger | Marie Curie
+Roughly how fast must you go to escape Earth\u2019s gravity from its surface? | 11.2 km/s | 7.9 km/s | 9.8 km/s | 15.4 km/s | Escape velocity
+Which star is closest to the Sun? | Proxima Centauri | Sirius | Barnard\u2019s Star | Vega | Proxima Centauri
+How many pairs of cranial nerves do humans have, by the usual count? | 12 | 10 | 8 | 14 | Cranial nerves
+What do you call animals that are most active at dawn and dusk? | Crepuscular | Diurnal | Nocturnal | Estival | Crepuscular animal
+Which acid takes its name from the Latin word for ant? | Formic acid | Acetic acid | Citric acid | Lactic acid | Formic acid
+Which volcanic rock is light enough to float on water? | Pumice | Basalt | Obsidian | Granite | Pumice
+Mendeleev predicted \u201Ceka-silicon\u201D. What do we call it now? | Germanium | Gallium | Scandium | Selenium | Germanium`
+  },
+  geography: {
+    hard: `
+Counting overseas territories, which country has the most time zones? | France | Russia | United States | United Kingdom | Time in France
+What is the capital of Kazakhstan? | Astana | Almaty | Tashkent | Bishkek | Kazakhstan
+What is the largest desert on Earth, counting cold ones? | Antarctica | The Sahara | The Arabian | The Gobi | Desert
+Which river runs through Vienna, Budapest and Belgrade? | The Danube | The Rhine | The Elbe | The Vistula | Danube
+Which country used to be known as Abyssinia? | Ethiopia | Eritrea | Sudan | Somalia | Ethiopian Empire
+What is the deepest lake in the world? | Lake Baikal | Lake Tanganyika | Lake Superior | Crater Lake | Lake Baikal
+Which sea has no land coastline at all? | The Sargasso Sea | The Tasman Sea | The Coral Sea | The Caribbean Sea | Sargasso Sea
+What is the capital of Morocco? | Rabat | Casablanca | Marrakesh | Fez | Morocco
+What is the longest mountain range on land? | The Andes | The Himalayas | The Rockies | The Urals | Andes
+Which country completely surrounds Lesotho? | South Africa | Botswana | Namibia | Zimbabwe | Lesotho
+What is the largest island in the Mediterranean? | Sicily | Sardinia | Cyprus | Crete | Sicily
+What was Istanbul called before it was Constantinople? | Byzantium | Troy | Ephesus | Nicaea | Istanbul
+Which country\u2019s capital is Ljubljana? | Slovenia | Slovakia | Latvia | Croatia | Ljubljana
+Which country is Mount Kilimanjaro in? | Tanzania | Kenya | Uganda | Ethiopia | Mount Kilimanjaro
+Which US state borders exactly one other state? | Maine | Florida | Washington | Rhode Island | Maine
+Which country does Easter Island belong to? | Chile | Peru | Ecuador | France | Easter Island
+What is the largest landlocked country in the world? | Kazakhstan | Mongolia | Chad | Bolivia | Landlocked country
+Which country is home to Angel Falls, the world\u2019s tallest waterfall? | Venezuela | Brazil | Zambia | Guyana | Angel Falls
+What is the capital of New Zealand? | Wellington | Auckland | Christchurch | Hamilton | New Zealand
+Which country is the ancient city of Petra in? | Jordan | Egypt | Syria | Lebanon | Petra`,
+    expert: `
+Which two countries are surrounded only by landlocked countries? | Liechtenstein and Uzbekistan | Luxembourg and Mongolia | Andorra and Bhutan | San Marino and Laos | Landlocked country
+What is the capital of Burkina Faso? | Ouagadougou | Bamako | Niamey | Lom\xE9 | Burkina Faso
+What is the capital of Bhutan? | Thimphu | Paro | Punakha | Kathmandu | Bhutan
+Which country is named after a woman who really lived? | Saint Lucia | Dominica | Grenada | Barbados | Saint Lucia
+How many countries border Germany? | 9 | 7 | 8 | 10 | Germany
+Which country borders both the Caspian Sea and the Persian Gulf? | Iran | Iraq | Azerbaijan | Turkmenistan | Iran
+What is the driest desert on Earth outside the polar regions? | The Atacama | The Namib | The Gobi | The Mojave | Atacama Desert
+Which country used to be called Dahomey? | Benin | Togo | Ghana | Mali | Benin
+Which two South American countries don\u2019t border Brazil? | Chile and Ecuador | Chile and Peru | Ecuador and Uruguay | Bolivia and Paraguay | Brazil
+Which US state capital has the fewest people? | Montpelier | Pierre | Augusta | Juneau | Montpelier, Vermont
+What is the capital of Myanmar? | Naypyidaw | Yangon | Mandalay | Bago | Naypyidaw
+Which island is shared by three countries? | Borneo | New Guinea | Timor | Hispaniola | Borneo
+Which strait separates New Zealand\u2019s North and South Islands? | Cook Strait | Bass Strait | Foveaux Strait | Torres Strait | Cook Strait
+What is the highest mountain in the Americas? | Aconcagua | Denali | Chimborazo | Huascar\xE1n | Aconcagua
+Which country\u2019s only land neighbor is Senegal? | The Gambia | Guinea-Bissau | Mauritania | Sierra Leone | The Gambia
+What is the capital of Suriname? | Paramaribo | Georgetown | Cayenne | Port of Spain | Suriname
+Which country is Timbuktu in? | Mali | Niger | Chad | Mauritania | Timbuktu
+Which country\u2019s capital is Nuku\u02BBalofa? | Tonga | Samoa | Fiji | Vanuatu | Tonga
+Which Central American country has no Pacific coast? | Belize | Honduras | Guatemala | Nicaragua | Belize
+Which river is the longest in Europe? | The Volga | The Danube | The Dnieper | The Rhine | Volga`
+  },
+  history: {
+    hard: `
+Which empire did Suleiman the Magnificent rule? | Ottoman | Safavid | Mughal | Byzantine | Suleiman the Magnificent
+In which year did the Berlin Wall come down? | 1989 | 1987 | 1991 | 1985 | Berlin Wall
+Who was the first Roman emperor? | Augustus | Julius Caesar | Nero | Tiberius | Augustus
+Who was US president when World War II ended? | Harry S. Truman | Franklin D. Roosevelt | Dwight D. Eisenhower | Herbert Hoover | Harry S. Truman
+Which conflict was fought between the houses of Lancaster and York? | The Wars of the Roses | The Hundred Years\u2019 War | The English Civil War | The Barons\u2019 War | Wars of the Roses
+Where did Napoleon die in exile? | Saint Helena | Elba | Corsica | Malta | Napoleon
+Which country sold Alaska to the United States? | Russia | Britain | Canada | France | Alaska Purchase
+Whose assassination in Sarajevo helped start World War I? | Franz Ferdinand | Franz Joseph I | Wilhelm II | Nicholas II | Assassination of Archduke Franz Ferdinand
+What kind of animal was the first to orbit Earth? | A dog | A chimpanzee | A monkey | A mouse | Laika
+Who was the first woman in space? | Valentina Tereshkova | Sally Ride | Svetlana Savitskaya | Mae Jemison | Valentina Tereshkova
+Which people built Machu Picchu? | The Inca | The Maya | The Aztecs | The Olmecs | Machu Picchu
+Who led the Soviet Union during the Cuban Missile Crisis? | Nikita Khrushchev | Joseph Stalin | Leonid Brezhnev | Georgy Malenkov | Cuban Missile Crisis
+What was the code name for the Allied invasion of Normandy? | Operation Overlord | Operation Barbarossa | Operation Market Garden | Operation Torch | Operation Overlord
+Who was the youngest person to become US president? | Theodore Roosevelt | John F. Kennedy | Bill Clinton | Ulysses S. Grant | Theodore Roosevelt
+How long did the Hundred Years\u2019 War last? | 116 years | 100 years | 99 years | 87 years | Hundred Years' War
+What did the Rosetta Stone help people read? | Egyptian hieroglyphs | Linear B | Maya glyphs | Norse runes | Rosetta Stone
+Which grandson of Genghis Khan founded China\u2019s Yuan dynasty? | Kublai Khan | Batu Khan | M\xF6ngke Khan | Hulagu Khan | Kublai Khan
+Which Roman wall crosses northern England? | Hadrian\u2019s Wall | The Antonine Wall | Offa\u2019s Dyke | The Aurelian Wall | Hadrian's Wall
+Which country was first to give women the vote in national elections, in 1893? | New Zealand | Finland | Australia | Norway | Women's suffrage in New Zealand
+Who was Britain\u2019s prime minister when World War II began? | Neville Chamberlain | Winston Churchill | Stanley Baldwin | Clement Attlee | Neville Chamberlain`,
+    expert: `
+Britain\u2019s 1896 war, over in under an hour, was against whom? | Zanzibar | Ashanti | Oman | Burma | Anglo-Zanzibar War
+Which 1494 treaty split new lands between Spain and Portugal? | Tordesillas | Utrecht | Westphalia | Verdun | Treaty of Tordesillas
+Which dynasty built most of the Great Wall you can visit today? | Ming | Qin | Han | Tang | Great Wall of China
+Which English king was killed at the Battle of Hastings? | Harold Godwinson | Edward the Confessor | \xC6thelred the Unready | Cnut | Battle of Hastings
+What ended the Thirty Years\u2019 War in 1648? | The Peace of Westphalia | The Peace of Augsburg | The Peace of Utrecht | The Peace of Lodi | Thirty Years' War
+In which year did Constantinople fall to the Ottomans? | 1453 | 1492 | 1415 | 1389 | Fall of Constantinople
+Who was the first US president to serve two terms that weren\u2019t back to back? | Grover Cleveland | Benjamin Harrison | Andrew Johnson | Chester A. Arthur | Grover Cleveland
+Which city was the Confederate capital for most of the American Civil War? | Richmond | Atlanta | Charleston | New Orleans | Confederate States of America
+At which battle in 216 BC did Hannibal crush a larger Roman army? | Cannae | Zama | Trebia | Lake Trasimene | Battle of Cannae
+Who completed the first voyage around the world after Magellan was killed? | Juan Sebasti\xE1n Elcano | Vasco da Gama | Amerigo Vespucci | Bartolomeu Dias | Juan Sebasti\xE1n Elcano
+Which country did the Soviet Union fight in the Winter War of 1939? | Finland | Poland | Estonia | Norway | Winter War
+What was China\u2019s last imperial dynasty? | Qing | Ming | Yuan | Song | Qing dynasty
+Who was the first Tudor king of England? | Henry VII | Henry VIII | Edward VI | Richard III | Henry VII of England
+Which archaeologist found Tutankhamun\u2019s tomb? | Howard Carter | Heinrich Schliemann | Flinders Petrie | Arthur Evans | Howard Carter
+What was the first US space station called? | Skylab | Mir | Freedom | Salyut 1 | Skylab
+Which emperor issued the Edict of Milan with Licinius, tolerating Christianity? | Constantine | Theodosius I | Diocletian | Julian | Edict of Milan
+Who was the first president of India? | Rajendra Prasad | Jawaharlal Nehru | Mahatma Gandhi | Vallabhbhai Patel | Rajendra Prasad
+Which ship rescued the Titanic\u2019s survivors? | Carpathia | Californian | Olympic | Lusitania | RMS Carpathia
+Which queen led the Iceni in revolt against Rome? | Boudica | Cartimandua | Zenobia | Matilda | Boudica
+Which war did the 1618 Defenestration of Prague set off? | The Thirty Years\u2019 War | The Seven Years\u2019 War | The Hussite Wars | The Great Northern War | Defenestrations of Prague`
+  },
+  movies: {
+    hard: `
+Who directed \u201CParasite\u201D (2019)? | Bong Joon Ho | Park Chan-wook | Hirokazu Kore-eda | Kim Jee-woon | Parasite (2019 film)
+What was Disney\u2019s first full-length animated film? | Snow White and the Seven Dwarfs | Pinocchio | Fantasia | Bambi | Snow White and the Seven Dwarfs (1937 film)
+Who wrote the music for \u201CStar Wars\u201D? | John Williams | Hans Zimmer | Jerry Goldsmith | James Horner | Star Wars (film)
+Which film has the line \u201CHere\u2019s looking at you, kid\u201D? | Casablanca | Citizen Kane | The Maltese Falcon | The Big Sleep | Casablanca (film)
+Who directed \u201C2001: A Space Odyssey\u201D? | Stanley Kubrick | Ridley Scott | Steven Spielberg | George Lucas | 2001: A Space Odyssey
+What is the hotel in \u201CThe Shining\u201D called? | The Overlook | The Bates | The Great Northern | The Grand Budapest | The Shining (film)
+Who played Hannibal Lecter in \u201CThe Silence of the Lambs\u201D? | Anthony Hopkins | Brian Cox | Mads Mikkelsen | Ben Kingsley | The Silence of the Lambs (film)
+Who has won the most Oscars for acting? | Katharine Hepburn | Meryl Streep | Jack Nicholson | Daniel Day-Lewis | Katharine Hepburn
+What is the name of Rocky\u2019s wife? | Adrian | Marie | Gloria | Connie | Adrian Balboa
+Which of these 1994 films won Best Picture? | Forrest Gump | Pulp Fiction | The Shawshank Redemption | Quiz Show | Forrest Gump
+Which studio made \u201CSpirited Away\u201D? | Studio Ghibli | Toei Animation | Madhouse | Gainax | Spirited Away
+Which city is \u201CBlade Runner\u201D set in? | Los Angeles | New York | Tokyo | Chicago | Blade Runner
+Who played the young Vito Corleone in \u201CThe Godfather Part II\u201D? | Robert De Niro | Al Pacino | James Caan | Joe Pesci | The Godfather Part II
+What is the name of the ship in \u201CAlien\u201D? | Nostromo | Sulaco | Prometheus | Event Horizon | Alien (film)
+What is Jack Sparrow\u2019s ship called? | Black Pearl | Flying Dutchman | Queen Anne\u2019s Revenge | Interceptor | Jack Sparrow
+Who directed \u201CGet Out\u201D? | Jordan Peele | Ryan Coogler | Barry Jenkins | Spike Lee | Get Out
+Who played James Bond in the most films made by Eon? | Roger Moore | Sean Connery | Daniel Craig | Pierce Brosnan | List of James Bond films
+Which candy does Elliott use to lure E.T.? | Reese\u2019s Pieces | M&M\u2019s | Skittles | Junior Mints | Reese's Pieces
+What is \u201CRosebud\u201D in \u201CCitizen Kane\u201D? | A sled | A horse | A boat | A doll | Citizen Kane
+What is the mean kid next door called in \u201CToy Story\u201D? | Sid | Andy | Al | Lenny | Toy Story`,
+    expert: `
+What is the only X-rated film to win Best Picture? | Midnight Cowboy | A Clockwork Orange | Last Tango in Paris | The French Connection | Midnight Cowboy
+Which film won the very first Oscar for Outstanding Picture? | Wings | The Jazz Singer | Metropolis | Ben-Hur | Wings (1927 film)
+Who directed \u201CThe Seventh Seal\u201D? | Ingmar Bergman | Federico Fellini | Carl Theodor Dreyer | Andrei Tarkovsky | The Seventh Seal
+Which film shares the record of 11 Oscars with \u201CBen-Hur\u201D and \u201CTitanic\u201D? | The Return of the King | Gone with the Wind | West Side Story | The Last Emperor | The Lord of the Rings: The Return of the King
+Who was the first woman to win the Oscar for Best Director? | Kathryn Bigelow | Jane Campion | Sofia Coppola | Chlo\xE9 Zhao | Kathryn Bigelow
+Which Kurosawa film was remade as \u201CThe Magnificent Seven\u201D? | Seven Samurai | Yojimbo | Rashomon | Ran | Seven Samurai
+Who directed the 1927 film \u201CMetropolis\u201D? | Fritz Lang | F. W. Murnau | Robert Wiene | G. W. Pabst | Metropolis (1927 film)
+Who is the youngest person to win a competitive Oscar? | Tatum O\u2019Neal | Anna Paquin | Jodie Foster | Haley Joel Osment | Tatum O'Neal
+How many characters does Peter Sellers play in \u201CDr. Strangelove\u201D? | 3 | 2 | 4 | 5 | Dr. Strangelove
+Who is killed in the shower in \u201CPsycho\u201D? | Marion Crane | Lila Crane | Melanie Daniels | Madeleine Elster | Psycho (1960 film)
+What was Hitchcock\u2019s first film in color? | Rope | Rear Window | Vertigo | Dial M for Murder | Rope (film)
+Who plays Harry Lime in \u201CThe Third Man\u201D? | Orson Welles | Joseph Cotten | Trevor Howard | James Mason | The Third Man
+Which film ends with the line \u201CWell, nobody\u2019s perfect\u201D? | Some Like It Hot | The Apartment | Sunset Boulevard | Sabrina | Some Like It Hot
+Which actor died while \u201CGladiator\u201D was being filmed? | Oliver Reed | Richard Harris | Derek Jacobi | David Hemmings | Gladiator (2000 film)
+Which year is \u201CSoylent Green\u201D, made in 1973, set in? | 2022 | 1999 | 2001 | 2050 | Soylent Green
+Who wrote \u201CChinatown\u201D? | Robert Towne | William Goldman | Paul Schrader | Paddy Chayefsky | Chinatown (1974 film)
+Who plays Bill in \u201CKill Bill\u201D? | David Carradine | Michael Madsen | Gordon Liu | Christopher Walken | Kill Bill: Volume 2
+Who wrote the music for \u201CThe Good, the Bad and the Ugly\u201D? | Ennio Morricone | Nino Rota | Bernard Herrmann | Elmer Bernstein | The Good, the Bad and the Ugly
+Which film won the first Oscar for Best Animated Feature? | Shrek | Monsters, Inc. | Ice Age | Spirited Away | Academy Award for Best Animated Feature
+Which state is most of \u201CFargo\u201D set in? | Minnesota | North Dakota | Wisconsin | Montana | Fargo (1996 film)`
+  },
+  music: {
+    hard: `
+Which band released \u201CRumours\u201D in 1977? | Fleetwood Mac | Eagles | Heart | Steely Dan | Rumours (album)
+What was the first music video shown on MTV? | Video Killed the Radio Star | Money for Nothing | Girls on Film | Bohemian Rhapsody | Video Killed the Radio Star
+How many strings does a violin have? | 4 | 5 | 6 | 3 | Violin
+Who composed \u201CThe Four Seasons\u201D? | Antonio Vivaldi | J. S. Bach | George Frideric Handel | Arcangelo Corelli | The Four Seasons (Vivaldi)
+Who played bass in Queen? | John Deacon | Roger Taylor | John Paul Jones | John Entwistle | Queen (band)
+Who wrote \u201CI Will Always Love You\u201D? | Dolly Parton | Whitney Houston | Linda Ronstadt | Carole King | I Will Always Love You
+What was Freddie Mercury\u2019s birth name? | Farrokh Bulsara | Steven Georgiou | Arnold Dorsey | Harry Webb | Freddie Mercury
+What was Elton John\u2019s birth name? | Reginald Dwight | David Jones | Gordon Sumner | Vincent Furnier | Elton John
+Which Beatle wrote \u201CHere Comes the Sun\u201D? | George Harrison | Paul McCartney | John Lennon | Ringo Starr | Here Comes the Sun
+Who was Led Zeppelin\u2019s drummer? | John Bonham | Keith Moon | Ginger Baker | Nick Mason | Led Zeppelin
+In sheet music, what does \u201Cpiano\u201D tell you to do? | Play softly | Play slowly | Play loudly | Play smoothly | Dynamics (music)
+Who composed \u201CThe Magic Flute\u201D? | Mozart | Beethoven | Rossini | Verdi | The Magic Flute
+Which song won Eurovision for ABBA in 1974? | Waterloo | Dancing Queen | Mamma Mia | Fernando | Waterloo (ABBA song)
+Which rapper\u2019s real name is Shawn Carter? | Jay-Z | Nas | 50 Cent | Ludacris | Jay-Z
+What is the best-selling album of all time? | Thriller | Back in Black | The Dark Side of the Moon | The Bodyguard | List of best-selling albums
+Which instrument is Miles Davis famous for playing? | Trumpet | Saxophone | Piano | Double bass | Miles Davis
+Which band does Thom Yorke sing in? | Radiohead | Muse | Blur | Travis | Thom Yorke
+How many keys does a standard piano have? | 88 | 76 | 92 | 84 | Piano
+Which musical is the song \u201CMemory\u201D from? | Cats | Evita | Les Mis\xE9rables | The Phantom of the Opera | Memory (Cats song)
+In sheet music, what does \u201Callegro\u201D mean? | Fast | Slow | Loud | Gradually | Tempo`,
+    expert: `
+How many black keys are on a standard piano? | 36 | 35 | 32 | 40 | Piano
+Which drummer did Ringo Starr replace in the Beatles? | Pete Best | Stuart Sutcliffe | Rory Storm | Billy Preston | Pete Best
+Who composed \u201CRhapsody in Blue\u201D? | George Gershwin | Aaron Copland | Leonard Bernstein | Duke Ellington | Rhapsody in Blue
+Which Beethoven symphony is known as the \u201CPastoral\u201D? | The Sixth | The Third | The Fourth | The Seventh | Symphony No. 6 (Beethoven)
+Which minor key has no sharps or flats in its key signature? | A minor | E minor | D minor | C minor | A minor
+Who composed the opera \u201CTosca\u201D? | Giacomo Puccini | Giuseppe Verdi | Gioachino Rossini | Gaetano Donizetti | Tosca
+Which band backed Prince on \u201CPurple Rain\u201D? | The Revolution | The New Power Generation | The Time | The Family | Purple Rain (album)
+How many strings does a full concert harp usually have? | 47 | 36 | 52 | 40 | Pedal harp
+Which band did the rest of Joy Division form after Ian Curtis died? | New Order | Depeche Mode | The Cure | Bauhaus | Joy Division
+Which Bob Dylan album opens with \u201CLike a Rolling Stone\u201D? | Highway 61 Revisited | Blonde on Blonde | Bringing It All Back Home | Blood on the Tracks | Highway 61 Revisited
+Who wrote \u201CNothing Compares 2 U\u201D? | Prince | Sin\xE9ad O\u2019Connor | David Bowie | Stevie Wonder | Nothing Compares 2 U
+Who was the first woman in the Rock and Roll Hall of Fame? | Aretha Franklin | Tina Turner | Janis Joplin | Diana Ross | Aretha Franklin
+Who wrote the jazz standard \u201CTake Five\u201D? | Paul Desmond | Dave Brubeck | John Coltrane | Thelonious Monk | Take Five
+Which founding member left Pink Floyd in 1968? | Syd Barrett | Roger Waters | Richard Wright | Nick Mason | Syd Barrett
+Which of these did Erik Satie compose? | Gymnop\xE9dies | Clair de lune | Bol\xE9ro | F\xFCr Elise | Gymnop\xE9dies
+What do you call a group of nine musicians? | A nonet | An octet | A dectet | A septet | Nonet (music)
+Who wrote the music for \u201CPeer Gynt\u201D? | Edvard Grieg | Jean Sibelius | Carl Nielsen | Anton\xEDn Dvo\u0159\xE1k | Peer Gynt (Grieg)
+Which city names David Bowie\u2019s trilogy of \u201CLow\u201D, \u201CHeroes\u201D and \u201CLodger\u201D? | Berlin | Vienna | Paris | Prague | Berlin Trilogy
+Which instrument did Charlie Parker mainly play? | Alto saxophone | Trumpet | Clarinet | Trombone | Charlie Parker
+What is the lowest female singing voice called? | Contralto | Mezzo-soprano | Soprano | Baritone | Contralto`
+  },
+  sports: {
+    hard: `
+What is the standard maximum break in snooker? | 147 | 155 | 180 | 100 | Maximum break
+How long is a marathon, in miles? | 26.2 | 25 | 24.8 | 27.5 | Marathon
+Which country hosted the first modern Olympics, in 1896? | Greece | France | Great Britain | United States | 1896 Summer Olympics
+How many players per side start a rugby union match? | 15 | 13 | 11 | 14 | Rugby union
+What surface is the French Open played on? | Clay | Grass | Hard court | Carpet | French Open
+How many balls, counting the cue ball, are used in snooker? | 22 | 21 | 16 | 15 | Snooker
+What is a perfect score in ten-pin bowling? | 300 | 200 | 250 | 360 | Perfect game (bowling)
+Which Korean martial art is an Olympic sport? | Taekwondo | Hapkido | Judo | Karate | Taekwondo
+Who has won the most Olympic gold medals? | Michael Phelps | Usain Bolt | Carl Lewis | Mark Spitz | Michael Phelps
+How high is a basketball hoop? | 10 feet | 9 feet | 11 feet | 12 feet | Basketball court
+Who did Muhammad Ali beat in the \u201CRumble in the Jungle\u201D? | George Foreman | Joe Frazier | Sonny Liston | Ken Norton | The Rumble in the Jungle
+Which trophy goes to the NHL champions? | The Stanley Cup | The Vezina Trophy | The Grey Cup | The Hart Trophy | Stanley Cup
+What does the polka-dot jersey mean in the Tour de France? | Best climber | Best sprinter | Best young rider | Race leader | Mountains classification in the Tour de France
+How many points is a try worth in rugby union? | 5 | 4 | 6 | 3 | Try (rugby)
+In golf, what is two under par on a hole called? | An eagle | A birdie | An albatross | A bogey | Par (score)
+How long is an Olympic swimming pool? | 50 meters | 25 meters | 75 meters | 100 meters | Olympic-size swimming pool
+Which city hosted the 2000 Summer Olympics? | Sydney | Athens | Atlanta | Barcelona | 2000 Summer Olympics
+How many legal balls are in an over in cricket? | 6 | 8 | 5 | 10 | Over (cricket)
+Which sport is the Ryder Cup for? | Golf | Tennis | Sailing | Polo | Ryder Cup
+In which sport would you do a clean and jerk? | Weightlifting | Wrestling | Rowing | Judo | Clean and jerk`,
+    expert: `
+Who won the first men\u2019s football World Cup, in 1930? | Uruguay | Argentina | Brazil | Italy | 1930 FIFA World Cup
+What is the last event of a decathlon? | 1500 meters | Javelin | High jump | 400 meters | Decathlon
+Which heavyweight champion retired unbeaten at 49\u20130? | Rocky Marciano | Joe Louis | Gene Tunney | Floyd Patterson | Rocky Marciano
+Which country did Maradona score his \u201CHand of God\u201D goal against? | England | West Germany | Belgium | Italy | The Hand of God
+Who was first to run a mile in under four minutes? | Roger Bannister | John Landy | Sebastian Coe | Paavo Nurmi | Roger Bannister
+Which of these is part of modern pentathlon? | Fencing | Archery | Cycling | Rowing | Modern pentathlon
+At which Olympics did Dick Fosbury win gold with his \u201Cflop\u201D? | Mexico City 1968 | Munich 1972 | Tokyo 1964 | Montreal 1976 | Dick Fosbury
+How wide is a basketball hoop? | 18 inches | 16 inches | 20 inches | 22 inches | Backboard (basketball)
+How many points did Wilt Chamberlain score in his record game? | 100 | 81 | 92 | 73 | Wilt Chamberlain's 100-point game
+Which woman has won the most Grand Slam singles titles in tennis? | Margaret Court | Serena Williams | Steffi Graf | Martina Navratilova | Margaret Court
+Which of golf\u2019s four men\u2019s majors is the oldest? | The Open Championship | The US Open | The Masters | The PGA Championship | The Open Championship
+Which national rugby team performs the Sipi Tau? | Tonga | Samoa | Fiji | New Zealand | Sipi Tau
+How far is the pitcher\u2019s plate from home plate in Major League Baseball? | 60 feet 6 inches | 66 feet | 54 feet | 90 feet | Pitcher
+Who scored the first perfect 10 in Olympic gymnastics? | Nadia Com\u0103neci | Olga Korbut | Mary Lou Retton | Nellie Kim | Nadia Com\u0103neci
+In which sport is a tournament called a bonspiel? | Curling | Lacrosse | Croquet | Bobsleigh | Bonspiel
+Which team won the first Super Bowl? | Green Bay Packers | Kansas City Chiefs | Dallas Cowboys | New York Jets | Super Bowl I
+Which country was cyclist Eddy Merckx from? | Belgium | France | Netherlands | Italy | Eddy Merckx
+What are three strikes in a row called in bowling? | A turkey | A hat-trick | A goose | An eagle | Strike (bowling)
+What are the ashes in cricket\u2019s Ashes urn usually said to be? | A burnt bail | A burnt bat | A burnt glove | A burnt scorecard | The Ashes urn
+Which fencing weapon lets you score a hit anywhere on the body? | \xC9p\xE9e | Foil | Sabre | Rapier | \xC9p\xE9e`
+  },
+  food: {
+    hard: `
+Which spice comes from a crocus flower? | Saffron | Turmeric | Cardamom | Sumac | Saffron
+Which nut is marzipan made from? | Almond | Hazelnut | Pistachio | Cashew | Marzipan
+What is tahini made from? | Sesame seeds | Chickpeas | Pine nuts | Sunflower seeds | Tahini
+Which pasta\u2019s name means \u201Clittle worms\u201D? | Vermicelli | Linguine | Orzo | Farfalle | Vermicelli
+Which grape is Chablis made from? | Chardonnay | Sauvignon blanc | Riesling | Pinot gris | Chablis wine
+Which spirit is in a daiquiri? | Rum | Gin | Tequila | Vodka | Daiquiri
+Which fruit has a variety called Cavendish? | Banana | Mango | Pear | Pineapple | Cavendish banana
+What is the pickled ginger served with sushi called? | Gari | Nori | Daikon | Shiso | Gari (ginger)
+Which country does the kipferl, the croissant\u2019s ancestor, come from? | Austria | France | Belgium | Denmark | Croissant
+What does \u201Cal dente\u201D literally mean? | To the tooth | To the taste | To the minute | To the fork | Al dente
+Which cheese goes into tiramisu? | Mascarpone | Ricotta | Mozzarella | Gorgonzola | Tiramisu
+Which berries give gin its main flavor? | Juniper | Elderberry | Bilberry | Cranberry | Gin
+What do Americans call a courgette? | Zucchini | Eggplant | Rutabaga | Arugula | Zucchini
+Which beans are edamame? | Soybeans | Mung beans | Fava beans | Lima beans | Edamame
+In which country was Hawaiian pizza invented? | Canada | United States | Italy | Australia | Hawaiian pizza
+What is baba ghanoush mostly made from? | Eggplant | Chickpeas | Lentils | Red peppers | Baba ghanoush
+Which pastry are \xE9clairs made with? | Choux | Puff | Filo | Shortcrust | \xC9clair
+Which nuts go into a traditional Genoese pesto? | Pine nuts | Walnuts | Almonds | Cashews | Pesto
+What makes tonic water bitter? | Quinine | Caffeine | Hops | Tannin | Tonic water
+Which country does halloumi come from? | Cyprus | Turkey | Lebanon | Italy | Halloumi`,
+    expert: `
+Which fish is in traditional Worcestershire sauce? | Anchovies | Sardines | Mackerel | Herring | Worcestershire sauce
+What does the Brix scale measure? | Sugar | Acidity | Alcohol | Spiciness | Brix
+Which compound makes chili peppers hot? | Capsaicin | Piperine | Allicin | Gingerol | Capsaicin
+Which animal\u2019s milk is Roquefort made from? | Sheep | Cow | Goat | Buffalo | Roquefort
+What is Bombay duck? | A fish | A curry | A pickle | A pigeon | Bombay duck
+What are sweetbreads? | Thymus or pancreas | Brains | Kidneys | Tongue | Sweetbread
+Which mother sauce is made from milk and a white roux? | B\xE9chamel | Velout\xE9 | Espagnole | Hollandaise | B\xE9chamel sauce
+Which taste did the chemist Kikunae Ikeda identify in 1908? | Umami | Sour | Bitter | Kokumi | Umami
+Which spice comes from the same fruit as mace? | Nutmeg | Clove | Allspice | Star anise | Nutmeg
+Which fruit used to be called the Chinese gooseberry? | Kiwifruit | Lychee | Starfruit | Dragon fruit | Kiwifruit
+Along with kombu, what is dashi usually made from? | Dried bonito flakes | Miso paste | Pork bones | Rice vinegar | Dashi
+Which pasta\u2019s name means \u201Clittle ears\u201D? | Orecchiette | Conchiglie | Cavatappi | Radiatori | Orecchiette
+Which Italian region does Barolo come from? | Piedmont | Tuscany | Veneto | Sicily | Barolo
+A Negroni is gin, Campari and what? | Sweet vermouth | Dry vermouth | Triple sec | Prosecco | Negroni
+What are soba noodles made from? | Buckwheat | Rice | Mung beans | Sweet potato | Soba
+What is Ethiopia\u2019s sour, spongy flatbread called? | Injera | Lavash | Arepa | Roti | Injera
+Which nut is blended with chocolate to make gianduja? | Hazelnut | Almond | Pistachio | Walnut | Gianduja (chocolate)
+Which nut grows on the bottom of an apple-like fruit? | Cashew | Macadamia | Brazil nut | Pecan | Cashew
+Which seeds give a rye bread its classic flavor? | Caraway | Poppy | Fennel | Nigella | Caraway
+Which cheese traditionally fills cannoli? | Ricotta | Mascarpone | Cream cheese | Provolone | Cannoli`
+  },
+  books: {
+    hard: `
+Who wrote \u201COne Hundred Years of Solitude\u201D? | Gabriel Garc\xEDa M\xE1rquez | Isabel Allende | Jorge Luis Borges | Mario Vargas Llosa | One Hundred Years of Solitude
+Which novel opens with \u201CCall me Ishmael\u201D? | Moby-Dick | Treasure Island | Robinson Crusoe | Lord Jim | Moby-Dick
+Who wrote \u201CDracula\u201D? | Bram Stoker | Mary Shelley | Robert Louis Stevenson | Edgar Allan Poe | Dracula
+What is the name of Don Quixote\u2019s squire? | Sancho Panza | Rocinante | Dulcinea | Sans\xF3n Carrasco | Don Quixote
+What is Winston\u2019s surname in \u201CNineteen Eighty-Four\u201D? | Smith | Parsons | O\u2019Brien | Goldstein | Nineteen Eighty-Four
+Who wrote \u201CThe Handmaid\u2019s Tale\u201D? | Margaret Atwood | Ursula K. Le Guin | Toni Morrison | Doris Lessing | The Handmaid's Tale
+Which Shakespeare play is Iago in? | Othello | Macbeth | King Lear | The Merchant of Venice | Iago
+Who wrote \u201CCrime and Punishment\u201D? | Fyodor Dostoevsky | Leo Tolstoy | Anton Chekhov | Ivan Turgenev | Crime and Punishment
+What is Sherlock Holmes\u2019s brother called? | Mycroft | Lestrade | Sebastian | Jabez | Mycroft Holmes
+What is Mr. Darcy\u2019s estate called? | Pemberley | Longbourn | Netherfield | Rosings | Pemberley
+How many lines does a sonnet have? | 14 | 12 | 16 | 10 | Sonnet
+Who wrote \u201CThings Fall Apart\u201D? | Chinua Achebe | Wole Soyinka | Ng\u0169g\u0129 wa Thiong\u2019o | Ben Okri | Things Fall Apart
+Which pig takes power in \u201CAnimal Farm\u201D? | Napoleon | Snowball | Squealer | Boxer | Animal Farm
+Who wrote \u201CBrave New World\u201D? | Aldous Huxley | George Orwell | H. G. Wells | Ray Bradbury | Brave New World
+What is the first part of Dante\u2019s \u201CDivine Comedy\u201D? | Inferno | Purgatorio | Paradiso | Limbo | Divine Comedy
+Who wrote \u201CThe Bell Jar\u201D? | Sylvia Plath | Virginia Woolf | Anne Sexton | Dorothy Parker | The Bell Jar
+Which are the cities in \u201CA Tale of Two Cities\u201D? | London and Paris | London and Rome | Paris and Vienna | London and Dublin | A Tale of Two Cities
+Which novel does Nick Carraway narrate? | The Great Gatsby | The Sun Also Rises | On the Road | The Catcher in the Rye | The Great Gatsby
+Who created the detective Hercule Poirot? | Agatha Christie | Dorothy L. Sayers | G. K. Chesterton | Georges Simenon | Hercule Poirot
+What is Bilbo Baggins\u2019s sword called? | Sting | Glamdring | Orcrist | And\xFAril | The Hobbit`,
+    expert: `
+What is the subtitle of \u201CFrankenstein\u201D? | The Modern Prometheus | The Modern Pygmalion | The New Adam | The Last Man | Frankenstein
+Which Shakespeare play has the stage direction \u201CExit, pursued by a bear\u201D? | The Winter\u2019s Tale | The Tempest | Cymbeline | As You Like It | The Winter's Tale
+What was George Eliot\u2019s real name? | Mary Ann Evans | Amantine Dupin | Elizabeth Gaskell | Anne Bront\xEB | George Eliot
+Who wrote \u201CThe Master and Margarita\u201D? | Mikhail Bulgakov | Boris Pasternak | Vladimir Nabokov | Nikolai Gogol | The Master and Margarita
+What is Mrs Dalloway\u2019s first name? | Clarissa | Sally | Lucrezia | Elizabeth | Mrs Dalloway
+Which novel takes place on 16 June 1904? | Ulysses | Howards End | To the Lighthouse | The Secret Agent | Ulysses (novel)
+Who wrote \u201CThe Tale of Genji\u201D? | Murasaki Shikibu | Sei Sh\u014Dnagon | Matsuo Bash\u014D | Natsume S\u014Dseki | The Tale of Genji
+Which poem asks, \u201CDo I dare to eat a peach?\u201D | The Love Song of J. Alfred Prufrock | The Waste Land | Howl | The Hollow Men | The Love Song of J. Alfred Prufrock
+Who wrote \u201CInvisible Man\u201D, published in 1952? | Ralph Ellison | James Baldwin | Richard Wright | H. G. Wells | Invisible Man
+What is Captain Ahab\u2019s ship called? | Pequod | Nautilus | Hispaniola | Patna | Pequod (Moby-Dick)
+Which novel did Charles Dickens leave unfinished? | The Mystery of Edwin Drood | Our Mutual Friend | Little Dorrit | Barnaby Rudge | The Mystery of Edwin Drood
+Who won the first Nobel Prize in Literature? | Sully Prudhomme | Leo Tolstoy | Rudyard Kipling | Rabindranath Tagore | Sully Prudhomme
+Which author used the pen name Boz? | Charles Dickens | William Thackeray | Anthony Trollope | Wilkie Collins | Sketches by Boz
+Who wrote the \u201CAeneid\u201D? | Virgil | Homer | Ovid | Horace | Aeneid
+What was Jane Austen\u2019s first published novel? | Sense and Sensibility | Pride and Prejudice | Northanger Abbey | Emma | Sense and Sensibility
+Who wakes up as an insect in Kafka\u2019s \u201CThe Metamorphosis\u201D? | Gregor Samsa | Josef K. | Karl Rossmann | Georg Bendemann | The Metamorphosis
+Who is the wife kept hidden in \u201CJane Eyre\u201D? | Bertha Mason | Blanche Ingram | Grace Poole | Ad\xE8le Varens | Bertha Mason
+Which language did Vladimir Nabokov write \u201CLolita\u201D in? | English | Russian | French | German | Lolita
+Who wrote \u201CCandide\u201D? | Voltaire | Jean-Jacques Rousseau | Denis Diderot | Moli\xE8re | Candide
+Which of these books did Harper Lee publish in 2015? | Go Set a Watchman | In Cold Blood | The Heart Is a Lonely Hunter | A Time to Kill | Go Set a Watchman`
+  }
+};
+var TRIVIA_QUESTIONS = Object.entries(LINES4).flatMap(
+  ([topic, levels]) => Object.entries(levels).flatMap(
+    ([level, text]) => text.trim().split("\n").map((line, index) => {
+      const [ask, answer, one, two, three, source] = line.split(" | ");
+      return { id: `${topic}-${level}-${index + 1}`, topic, level, ask, answer, wrong: [one, two, three], source };
+    })
+  )
+);
 
 // src/server/store.ts
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -5673,9 +6324,9 @@ async function memoryLock(key, work) {
 }
 
 // src/server/room.ts
+loadQuestions(TRIVIA_QUESTIONS);
 var NO_TABLE = "No table with that code.";
 var TAKEOVER_MS = 6e4;
-var BOT_NAMES = ["Nell", "Hugh", "Ida", "Otto", "Tess", "Remy", "Cora", "Wes", "June", "Paul", "Mo", "Bea", "Sal", "Dev", "Kit", "Lou", "Ari", "Pip", "Ravi", "Mina", "Theo", "Gus", "Lena", "Abe", "Rosie", "Frank", "Yuki", "Omar"];
 var rooms = /* @__PURE__ */ new Map();
 var byToken = /* @__PURE__ */ new Map();
 function cleanName(name) {
@@ -5689,11 +6340,11 @@ function say(room, name, text, system = false) {
 }
 function announceImposter(room, before, after) {
   if (before.phase === "clue" && after.phase === "vote" && after.players) {
-    say(room, "Table", `Words: ${after.players.map((player) => `${player.name} "${player.clue ?? "\u2026"}"`).join(", ")}.`, true);
+    say(room, "Table", `Words: ${after.players.map((player) => `${player.name} "${player.clue ?? "nothing"}"`).join(", ")}.`, true);
   }
   if (before.phase === "vote" && after.phase !== "vote" && after.players && after.lastVotes) {
     const votes = after.lastVotes;
-    say(room, "Table", `Votes: ${after.players.map((player) => `${player.name} ${votes[player.id] ?? 0}`).join(", ")}.`, true);
+    say(room, "Table", `Votes: ${after.players.filter((player) => votes[player.id]).map((player) => `${votes[player.id]} for ${player.name}`).join(", ")}.`, true);
     say(room, "Table", after.banner, true);
   }
 }
@@ -5771,7 +6422,7 @@ function deal4(room) {
   for (const seat of room.seats) delete seat.waiting;
   const before = room.state;
   const leads = room.gameId === "signal" ? before?.leads : void 0;
-  const used = room.gameId === "blank" && before ? before.used ?? (before.word ? [before.word] : void 0) : void 0;
+  const used = room.gameId === "trivia" ? before?.used : room.gameId === "blank" && before ? before.used ?? (before.word ? [before.word] : void 0) : void 0;
   const options = room.category || used || room.chips ? { ...room.category ? { category: room.category } : {}, ...used ? { used } : {}, ...room.chips ? { chips: room.chips } : {} } : void 0;
   room.state = game.create(
     room.seats.map((item) => ({ id: item.id, name: item.name, team: item.team, lead: leads && item.team ? leads[item.team] === item.id : item.lead })),
@@ -5816,10 +6467,10 @@ function addBot(room) {
   if (room.status !== "lobby") return "That game\u2019s already started.";
   const game = gameById(room.gameId);
   if (room.seats.length >= room.wanted || room.seats.length >= game.max) return "That table\u2019s full.";
-  const used = new Set(room.seats.map((seat) => seat.name));
-  const free = BOT_NAMES.filter((item) => !used.has(item));
-  const name = free[Math.floor(Math.random() * free.length)] ?? `Guest ${room.seats.length + 1}`;
-  addSeat(room, name, true);
+  const used = new Set(room.seats.map((seat) => seat.name.toLowerCase()));
+  let number = 1;
+  while (used.has(`bot ${number}`)) number += 1;
+  addSeat(room, `Bot ${number}`, true);
   return null;
 }
 function fillBots(room, target) {
@@ -6105,6 +6756,19 @@ function lostOnBots(room, playerId, word2) {
   if (clueReaches(state.tiles, word2)) return null;
   return `Your bot ${guessers.length > 1 ? "teammates don\u2019t" : "teammate doesn\u2019t"} link \u201C${word2.trim().toLowerCase()}\u201D to any word here. Try another.`;
 }
+function hurryQuiz(room) {
+  const people = room.seats.filter((seat) => !seat.bot && !seat.waiting && seat.connected && seat.out === void 0).map((seat) => seat.id);
+  if (!allIn(room.state, people)) return;
+  const bots = room.seats.filter((seat) => seat.bot).map((seat) => seat.id);
+  const phase = room.state.phase;
+  for (let guard = 0; phase === "ask" && guard < room.seats.length; guard++) {
+    const next = triviaBot(room.state, bots, true);
+    const step2 = next && applyTrivia(room.state, next.id, next.action, Math.random);
+    if (!step2?.ok) break;
+    room.state = step2.state;
+  }
+  if (room.state.phase === phase) room.state = hurryTrivia(room.state);
+}
 function applyMessage(room, playerId, message, plan = { closed: false, dropped: [] }) {
   const game = gameById(room.gameId);
   const seat = room.seats.find((item) => item.id === playerId);
@@ -6236,6 +6900,7 @@ function applyMessage(room, playerId, message, plan = { closed: false, dropped: 
       return null;
     }
     if (before) announceImposter(room, before, room.state);
+    if (room.gameId === "trivia") hurryQuiz(room);
     return null;
   }
   return null;
@@ -6244,16 +6909,18 @@ function applyMessage(room, playerId, message, plan = { closed: false, dropped: 
 // src/server/tempo.ts
 var THINK = {
   // A series drop is a small choice, and the call has already given everyone time to look.
-  president: { play: [900, 1500], pass: [600, 1e3], drop: [450, 850], default: [900, 1500] },
+  president: { play: [600, 1050], pass: [400, 700], drop: [350, 650], default: [600, 1050] },
   // A poker bot only deals the next hand when every person is out and watching: long enough to read the result.
-  poker: { fold: [600, 1e3], check: [600, 1e3], call: [900, 1500], raise: [1200, 2e3], continue: [5e3, 6e3], default: [900, 1500] },
-  signal: { clue: [1400, 2200], guess: [900, 1500], "end-turn": [600, 1e3], default: [900, 1500] },
-  blank: { hint: [1100, 1800], pick: [800, 2300], guess: [1300, 2200], default: [900, 1500] },
-  ultimate: { place: [700, 1300], default: [700, 1300] },
-  default: { default: [900, 1500] }
+  poker: { fold: [400, 750], check: [400, 750], call: [600, 1100], raise: [850, 1500], continue: [4e3, 5e3], default: [600, 1050] },
+  signal: { clue: [900, 1600], guess: [750, 1250], "end-turn": [450, 750], default: [600, 1050] },
+  blank: { hint: [800, 1350], pick: [450, 1200], guess: [1100, 1800], default: [600, 1050] },
+  ultimate: { place: [500, 950], default: [500, 950] },
+  trivia: { answer: [600, 1700], default: [600, 1700] },
+  default: { default: [600, 1050] }
 };
 var SPEED = { relaxed: 1.5, normal: 1, quick: 0.5 };
-function think(action, game, pace = "normal") {
+function think(action, game, pace = "normal", alone = false) {
+  if (alone && action.type !== "continue") return 150 + Math.round(Math.random() * 150);
   const table = THINK[game] ?? THINK.default;
   const [low2, high] = table[action.type] ?? table.default ?? THINK.default.default;
   let wait = low2 + Math.random() * (high - low2);
@@ -6293,6 +6960,7 @@ function facets(game, state) {
     const boards = s.boards ?? [];
     return { marks: boards.reduce((sum, board) => sum + board.cells.filter(Boolean).length, 0) };
   }
+  if (game === "trivia") return { question: Number(s.index ?? 0), phase: String(s.phase ?? "") };
   return {};
 }
 function settle2(game, before, after) {
@@ -6323,6 +6991,7 @@ function settle2(game, before, after) {
     return 0;
   }
   if (game === "ultimate") return changed("marks") ? 400 : 0;
+  if (game === "trivia") return after.phase === "ask" && (changed("question") || changed("phase")) ? 3200 : 0;
   return 0;
 }
 
@@ -6341,6 +7010,36 @@ var botFailures = /* @__PURE__ */ new Map();
 var DEAL_PAUSE = 2e3;
 var dealPause = (room) => (room.gameId === "president" ? 3200 : DEAL_PAUSE) + Math.round(Math.random() * 300);
 var watching = false;
+var clocks = /* @__PURE__ */ new Map();
+function stopClock(code2) {
+  const pending = clocks.get(code2);
+  if (pending) clearTimeout(pending);
+  clocks.delete(code2);
+}
+function setClock(room) {
+  stopClock(room.code);
+  if (room.gameId !== "trivia" || room.status !== "playing") return;
+  const due = triviaDue(room.state);
+  if (due === null) return;
+  const wait = Math.max(250, due - Date.now() + 40);
+  clocks.set(room.code, setTimeout(() => {
+    clocks.delete(room.code);
+    void timeUp(room.code, room.version);
+  }, wait));
+}
+async function timeUp(code2, expected) {
+  if (![...sockets.values()].some((meta) => meta.code === code2)) return;
+  const result = await takeBotTurn(code2, expected, (room) => {
+    const seat = room.seats.find((item) => !item.waiting);
+    return room.gameId === "trivia" && seat ? { id: seat.id, action: { type: "time" } } : null;
+  }).catch((error) => {
+    console.error(`Clock held at ${code2}:`, error);
+    return null;
+  });
+  if (!result?.room) return;
+  publish(result.room);
+  wakeBots(result.room);
+}
 function clearBots(code2) {
   const pending = botTimers.get(code2);
   if (pending) clearTimeout(pending);
@@ -6349,6 +7048,7 @@ function clearBots(code2) {
 function botTurn(room) {
   if (room.status !== "playing") return null;
   const game = gameById(room.gameId);
+  if (room.gameId === "trivia") return triviaBot(room.state, room.seats.filter((seat) => seat.bot).map((seat) => seat.id));
   const dealOn = onlyWatching(room);
   for (const seat of room.seats) {
     if (!seat.bot || personGuesses(room)) continue;
@@ -6370,18 +7070,31 @@ function onlyWatching(room) {
   const people = room.seats.filter((seat) => (!seat.bot || seat.away) && !seat.waiting);
   return people.length > 0 && people.every((seat) => state.players?.find((player) => player.id === seat.id)?.chips === 0);
 }
-function botPace(action, game, pace = "normal") {
-  return think(action, game ?? "", pace);
+function botPace(action, game, pace = "normal", alone = false) {
+  return think(action, game ?? "", pace, alone);
+}
+function onlyBotsIn(room) {
+  const people = room.seats.filter((seat) => (!seat.bot || seat.away) && !seat.waiting).map((seat) => seat.id);
+  if (room.gameId === "president") {
+    const state = room.state;
+    return state.phase === "play" && people.every((id) => state.finished.includes(id));
+  }
+  if (room.gameId === "poker") {
+    const state = room.state;
+    return state.phase !== "complete" && state.phase !== "match-over" && people.every((id) => state.players.find((player) => player.id === id)?.folded !== false);
+  }
+  return false;
 }
 var shown = /* @__PURE__ */ new Map();
 function wakeBots(room, delay) {
   clearBots(room.code);
+  setClock(room);
   const before = shown.get(room.code);
   const now = facets(room.gameId, room.state);
   shown.set(room.code, now);
   const next = botTurn(room);
   if (!next) return;
-  delay ??= settle2(room.gameId, before, now) + botPace(next.action, room.gameId, room.pace);
+  delay ??= settle2(room.gameId, before, now) + botPace(next.action, room.gameId, room.pace, onlyBotsIn(room));
   const failed = botFailures.get(room.code);
   if (failed && failed.version === room.version && failed.count >= 3) return;
   botTimers.set(
@@ -6472,21 +7185,21 @@ function bind(socket, room, token, playerId, epoch) {
 }
 function gone(socket) {
   const meta = sockets.get(socket);
-  const last = heard.get(socket);
+  const last2 = heard.get(socket);
   sockets.delete(socket);
   heard.delete(socket);
   addresses.delete(socket);
   if (!meta) return;
   const still = [...sockets.values()].some((item) => item.token === meta.token);
   if (still) return;
-  const quiet = last && Date.now() - last.at >= QUIET_MS ? last.at : void 0;
+  const quiet = last2 && Date.now() - last2.at >= QUIET_MS ? last2.at : void 0;
   void disconnect(meta.token, meta.epoch, quiet).then((room) => {
     if (room) publish(room);
   }).catch((error) => console.error(error));
 }
 function dropQuiet(now = Date.now()) {
-  for (const [socket, last] of heard) {
-    if (now - last.at >= (last.hidden ? HIDDEN_QUIET_MS : QUIET_MS)) socket.terminate();
+  for (const [socket, last2] of heard) {
+    if (now - last2.at >= (last2.hidden ? HIDDEN_QUIET_MS : QUIET_MS)) socket.terminate();
   }
 }
 function closeTable(code2, message) {
@@ -6494,6 +7207,7 @@ function closeTable(code2, message) {
   shown.delete(code2);
   seen.delete(code2);
   watch.delete(code2);
+  stopClock(code2);
   botFailures.delete(code2);
   for (const [other, info] of [...sockets]) {
     if (info.code !== code2) continue;
@@ -6646,8 +7360,8 @@ function attachSockets(http, { onVercel = false } = {}) {
         send(socket, { type: "pong" });
         return;
       }
-      const last = heard.get(socket);
-      if (last) last.at = Date.now();
+      const last2 = heard.get(socket);
+      if (last2) last2.at = Date.now();
       void route(socket, message).catch((error) => {
         console.error(error);
         const text = error instanceof Error && error.message === "The table is busy." ? error.message : "Something went wrong at the table.";

@@ -6,7 +6,7 @@ Card and party games for a group of friends, played in the browser. Send a link,
 
 ![Parlor. Pull up a chair.](public/og.png)
 
-![Four phone screens: a table waiting for one more player, a President hand, a poker flop, and a Codeword board.](docs/screens.jpg)
+![Four phone screens: the list of games, a right answer in Trivia, a President hand, and a poker flop.](docs/screens.jpg)
 
 ## Games
 
@@ -16,12 +16,15 @@ Card and party games for a group of friends, played in the browser. Send a link,
 | Codeword | 4–8 | Two teams, one-word clues, and a 25-word board with one word to avoid. |
 | Poker | 2–8 | Texas hold’em with table chips and rising blinds. No real money. |
 | Imposter | 3–8 | Everyone knows the word except one player, who has to blend in. |
+| Trivia | 2–8 | Ten questions, four answers each, Hard or Expert. The faster you’re right, the more it’s worth. |
 | Ultimate | 2 | Tic-tac-toe on nine boards, where your move picks your opponent’s board. |
 | Solitaire | 1 | Klondike, turning one card at a time. |
 
 The rules for each game are in the app, under **How to play**.
 
 Codeword and Imposter are original takes on familiar party styles. They do not use another publisher’s name or card art.
+
+Trivia has 360 questions, half Hard and half Expert, across nine topics: general, science, geography, history, movies, music, sports, food, and books. Play them all or pick the ones you want. A table doesn’t see a question twice until it has had them all.
 
 Rummy, Council, and Cascade are also in the code, but they are off the menu for now.
 
@@ -96,6 +99,7 @@ Parlor is written in TypeScript, with React and Vite in the browser and Node.js 
 | `src/client` | The React app |
 | `src/server` | Tables, bots, storage, and WebSocket connections |
 | `src/shared` | Game rules and the messages both sides use |
+| `src/server/trivia-questions.ts` | Trivia’s questions, one a line, each with the Wikipedia page behind it. They stay on the server, so the answers are never in the page. |
 | `api` | The generated server file for Vercel |
 | `scripts` | The script that generates it |
 

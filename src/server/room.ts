@@ -1,10 +1,12 @@
 import type { GameAction, GameId } from '../shared/actions'
 import { GAMES, PARKED, gameById } from '../shared/games/catalog'
 import { startingStack } from '../shared/games/poker'
+import { allIn, applyTrivia, hurryTrivia, loadQuestions, type TriviaState } from '../shared/games/trivia'
 import { clueError, type SignalState } from '../shared/games/signal'
 import { PACES, type ChatLine, type Pace, type RoomView, type TablePeek } from '../shared/protocol'
 import type { ClientMessage } from '../shared/protocol'
-import { clueReaches } from './bots'
+import { clueReaches, triviaBot } from './bots'
+import { TRIVIA_QUESTIONS } from './trivia-questions'
 import { claimRoom, randomCode, readRoom, readSeat, removeRoom, withLock, writeRoom } from './store'
 
 interface Seat {
@@ -28,11 +30,11 @@ interface Seat {
   waiting?: boolean
 }
 
+loadQuestions(TRIVIA_QUESTIONS)
+
 export const NO_TABLE = 'No table with that code.'
 /** How long a player may be gone mid-game before a bot plays their seat. */
 export const TAKEOVER_MS = 60_000
-
-const BOT_NAMES = ['Nell', 'Hugh', 'Ida', 'Otto', 'Tess', 'Remy', 'Cora', 'Wes', 'June', 'Paul', 'Mo', 'Bea', 'Sal', 'Dev', 'Kit', 'Lou', 'Ari', 'Pip', 'Ravi', 'Mina', 'Theo', 'Gus', 'Lena', 'Abe', 'Rosie', 'Frank', 'Yuki', 'Omar']
 
 export interface Room {
   code: string
@@ -89,12 +91,12 @@ interface ImposterSnap {
 
 function announceImposter(room: Room, before: ImposterSnap, after: ImposterSnap) {
   if (before.phase === 'clue' && after.phase === 'vote' && after.players) {
-    say(room, 'Table', `Words: ${after.players.map((player) => `${player.name} "${player.clue ?? '…'}"`).join(', ')}.`, true)
+    say(room, 'Table', `Words: ${after.players.map((player) => `${player.name} "${player.clue ?? 'nothing'}"`).join(', ')}.`, true)
   }
   // Read the votes from the state after the last vote, so every vote is counted.
   if (before.phase === 'vote' && after.phase !== 'vote' && after.players && after.lastVotes) {
     const votes = after.lastVotes
-    say(room, 'Table', `Votes: ${after.players.map((player) => `${player.name} ${votes[player.id] ?? 0}`).join(', ')}.`, true)
+    say(room, 'Table', `Votes: ${after.players.filter((player) => votes[player.id]).map((player) => `${votes[player.id]} for ${player.name}`).join(', ')}.`, true)
     say(room, 'Table', after.banner, true)
   }
 }
@@ -184,7 +186,8 @@ function deal(room: Room) {
   const before = room.state as { used?: string[]; word?: string; leads?: Record<string, string> } | null | undefined
   // A restart keeps what the table has been through: Imposter's spent words, Codeword's clue-givers.
   const leads = room.gameId === 'signal' ? before?.leads : undefined
-  const used = room.gameId === 'blank' && before ? before.used ?? (before.word ? [before.word] : undefined) : undefined
+  const used = room.gameId === 'trivia' ? (before as TriviaState | null | undefined)?.used
+    : room.gameId === 'blank' && before ? before.used ?? (before.word ? [before.word] : undefined) : undefined
   const options = room.category || used || room.chips
     ? { ...(room.category ? { category: room.category } : {}), ...(used ? { used } : {}), ...(room.chips ? { chips: room.chips } : {}) }
     : undefined
@@ -235,10 +238,10 @@ export function addBot(room: Room): string | null {
   if (room.status !== 'lobby') return 'That game’s already started.'
   const game = gameById(room.gameId)
   if (room.seats.length >= room.wanted || room.seats.length >= game.max) return 'That table’s full.'
-  const used = new Set(room.seats.map((seat) => seat.name))
-  const free = BOT_NAMES.filter((item) => !used.has(item))
-  const name = free[Math.floor(Math.random() * free.length)] ?? `Guest ${room.seats.length + 1}`
-  addSeat(room, name, true)
+  const used = new Set(room.seats.map((seat) => seat.name.toLowerCase()))
+  let number = 1
+  while (used.has(`bot ${number}`)) number += 1
+  addSeat(room, `Bot ${number}`, true)
   return null
 }
 
@@ -653,6 +656,25 @@ function lostOnBots(room: Room, playerId: string, word: unknown): string | null 
   return `Your bot ${guessers.length > 1 ? 'teammates don’t' : 'teammate doesn’t'} link “${word.trim().toLowerCase()}” to any word here. Try another.`
 }
 
+/**
+ * Trivia never waits on a bot, or on someone who isn't there. Once every person at the table has
+ * answered, the bots answer too and the result comes up; once they have all read it, the next
+ * question follows. All in the same save, so there is no gap.
+ */
+function hurryQuiz(room: Room) {
+  const people = room.seats.filter((seat) => !seat.bot && !seat.waiting && seat.connected && seat.out === undefined).map((seat) => seat.id)
+  if (!allIn(room.state as TriviaState, people)) return
+  const bots = room.seats.filter((seat) => seat.bot).map((seat) => seat.id)
+  const phase = (room.state as TriviaState).phase
+  for (let guard = 0; phase === 'ask' && guard < room.seats.length; guard++) {
+    const next = triviaBot(room.state as TriviaState, bots, true)
+    const step = next && applyTrivia(room.state as TriviaState, next.id, next.action, Math.random)
+    if (!step?.ok) break
+    room.state = step.state
+  }
+  if ((room.state as TriviaState).phase === phase) room.state = hurryTrivia(room.state as TriviaState)
+}
+
 export function applyMessage(room: Room, playerId: string, message: ClientMessage, plan: WritePlan = { closed: false, dropped: [] }): string | null {
   const game = gameById(room.gameId)
   const seat = room.seats.find((item) => item.id === playerId)
@@ -799,6 +821,7 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
       return null
     }
     if (before) announceImposter(room, before, room.state as ImposterSnap)
+    if (room.gameId === 'trivia') hurryQuiz(room)
     return null
   }
 

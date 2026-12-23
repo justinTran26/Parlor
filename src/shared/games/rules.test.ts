@@ -1,5 +1,5 @@
 import { settleDrops } from './president-test-kit'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { GameId } from '../actions'
 import { cardKey, mulberry32, shuffle, standardDeck, type Card } from '../cards'
 import { chooseAction } from '../../server/bots'
@@ -13,6 +13,7 @@ import { applyPresident, createPresident, viewPresident, type PresidentState } f
 import { applyRummy, createRummy, meldKind } from './rummy'
 import { applySignal, createSignal, viewSignal } from './signal'
 import { applyBlank, createBlank, viewBlank } from './blank'
+import { triviaDue, type TriviaState } from './trivia'
 import { applyUltimate, createUltimate, viewUltimate, type UltimateState } from './ultimate'
 import { applySolitaire, createSolitaire, viewSolitaire } from './solitaire'
 import { SIGNAL_WORDS } from './words'
@@ -873,7 +874,7 @@ describe('blank', () => {
     const after = present(room, opened.seat.id).chat.map((line) => line.text)
     // Every vote is counted, the last one too.
     const votes = after.find((line) => line.startsWith('Votes: ')) ?? ''
-    const total = [...votes.matchAll(/ (\d+)/g)].reduce((sum, match) => sum + Number(match[1]), 0)
+    const total = [...votes.matchAll(/(\d+) for /g)].reduce((sum, match) => sum + Number(match[1]), 0)
     expect(total).toBe(state.players.length)
     expect(after.some((line) => line.includes('was not the Imposter'))).toBe(true)
     expect(after.some((line) => line.toLowerCase().includes(word))).toBe(false)
@@ -1199,6 +1200,13 @@ function playWithBots(room: Room, limit: number) {
       if (error) throw new Error(`${room.gameId} ${seat.name}: ${error} (${JSON.stringify(action)})`)
       acted = true
       break
+    }
+    if (!acted && room.gameId === 'trivia') {
+      // Nobody has a move: it's waiting on the clock.
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(triviaDue(room.state as TriviaState)!)
+      expect(applyMessage(room, room.seats[0].id, { type: 'action', action: { type: 'time' } })).toBeNull()
+      clock.mockRestore()
+      acted = true
     }
     if (!acted) {
       const view = game.view(room.state, room.seats[0].id) as { phase?: string; banner?: string }

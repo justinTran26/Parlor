@@ -4,7 +4,8 @@ import type { GameAction, GameId } from '../shared/actions'
 import { gameById, GAMES } from '../shared/games/catalog'
 import type { SignalState } from '../shared/games/signal'
 import type { ClientMessage, Pace, ServerMessage } from '../shared/protocol'
-import { chooseAction } from './bots'
+import { triviaDue, type TriviaState } from '../shared/games/trivia'
+import { chooseAction, triviaBot } from './bots'
 import { addressOf, MAX_MESSAGE, MAX_MISSES, MAX_SOCKETS, MAX_TABLES, messageLimit, perMinute } from './guard'
 import { commit, disconnect, joinShared, NO_TABLE, peekShared, present, resume, shareTable, takeBotTurn, takeOverSeats, type Room } from './room'
 import { readRoom } from './store'
@@ -35,6 +36,45 @@ const DEAL_PAUSE = 2000
 const dealPause = (room: { gameId: string }) => (room.gameId === 'president' ? 3200 : DEAL_PAUSE) + Math.round(Math.random() * 300)
 let watching = false
 
+/** Tables whose game moves on by the clock: Trivia's questions run out of time. */
+const clocks = new Map<string, NodeJS.Timeout>()
+
+function stopClock(code: string) {
+  const pending = clocks.get(code)
+  if (pending) clearTimeout(pending)
+  clocks.delete(code)
+}
+
+/** Sets the table's clock for when its game next moves on by itself. */
+function setClock(room: Room) {
+  stopClock(room.code)
+  if (room.gameId !== 'trivia' || room.status !== 'playing') return
+  const due = triviaDue(room.state as TriviaState)
+  if (due === null) return
+  // A little late rather than early, and never in a tight loop if two servers' clocks disagree.
+  const wait = Math.max(250, due - Date.now() + 40)
+  clocks.set(room.code, setTimeout(() => {
+    clocks.delete(room.code)
+    void timeUp(room.code, room.version)
+  }, wait))
+}
+
+async function timeUp(code: string, expected: number) {
+  // With nobody here to see it the game holds, and goes on when someone is back.
+  if (![...sockets.values()].some((meta) => meta.code === code)) return
+  const result = await takeBotTurn(code, expected, (room) => {
+    const seat = room.seats.find((item) => !item.waiting)
+    return room.gameId === 'trivia' && seat ? { id: seat.id, action: { type: 'time' } } : null
+  }).catch((error) => {
+    console.error(`Clock held at ${code}:`, error)
+    return null
+  })
+  // Redis didn't answer: the regular check of the table sets the clock again.
+  if (!result?.room) return
+  publish(result.room)
+  wakeBots(result.room)
+}
+
 function clearBots(code: string) {
   const pending = botTimers.get(code)
   if (pending) clearTimeout(pending)
@@ -49,6 +89,7 @@ function clearBots(code: string) {
 export function botTurn(room: Room) {
   if (room.status !== 'playing') return null
   const game = gameById(room.gameId)
+  if (room.gameId === 'trivia') return triviaBot(room.state as TriviaState, room.seats.filter((seat) => seat.bot).map((seat) => seat.id))
   const dealOn = onlyWatching(room)
   for (const seat of room.seats) {
     if (!seat.bot || personGuesses(room)) continue
@@ -76,8 +117,22 @@ function onlyWatching(room: Room) {
 }
 
 /** How long a bot waits before a move: see tempo.ts. Kept under this name for callers and tests. */
-export function botPace(action: GameAction, game?: string, pace: Pace = 'normal') {
-  return think(action, game ?? '', pace)
+export function botPace(action: GameAction, game?: string, pace: Pace = 'normal', alone = false) {
+  return think(action, game ?? '', pace, alone)
+}
+
+/** True once every person has folded, or gone out of the round: only bots are still playing it. */
+export function onlyBotsIn(room: Room) {
+  const people = room.seats.filter((seat) => (!seat.bot || seat.away) && !seat.waiting).map((seat) => seat.id)
+  if (room.gameId === 'president') {
+    const state = room.state as { phase: string; finished: string[] }
+    return state.phase === 'play' && people.every((id) => state.finished.includes(id))
+  }
+  if (room.gameId === 'poker') {
+    const state = room.state as { phase: string; players: { id: string; folded: boolean; allIn: boolean }[] }
+    return state.phase !== 'complete' && state.phase !== 'match-over' && people.every((id) => state.players.find((player) => player.id === id)?.folded !== false)
+  }
+  return false
 }
 
 /** What each table last showed, so the next bot waits for the change on screen to finish. */
@@ -85,6 +140,7 @@ const shown = new Map<string, Facets>()
 
 function wakeBots(room: Room, delay?: number) {
   clearBots(room.code)
+  setClock(room)
   // Note what the table shows now, whoever moves next, so a bot never waits again for a change
   // that finished on screen while a person was thinking.
   const before = shown.get(room.code)
@@ -92,7 +148,7 @@ function wakeBots(room: Room, delay?: number) {
   shown.set(room.code, now)
   const next = botTurn(room)
   if (!next) return
-  delay ??= settle(room.gameId, before, now) + botPace(next.action, room.gameId, room.pace)
+  delay ??= settle(room.gameId, before, now) + botPace(next.action, room.gameId, room.pace, onlyBotsIn(room))
   const failed = botFailures.get(room.code)
   if (failed && failed.version === room.version && failed.count >= 3) return
   botTimers.set(
@@ -234,6 +290,7 @@ function closeTable(code: string, message: string) {
   shown.delete(code)
   seen.delete(code)
   watch.delete(code)
+  stopClock(code)
   botFailures.delete(code)
   for (const [other, info] of [...sockets]) {
     if (info.code !== code) continue

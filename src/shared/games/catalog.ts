@@ -8,6 +8,7 @@ import { applyRummy, createRummy, rummyChat, viewRummy } from './rummy'
 import { applySignal, createSignal, signalChat, viewSignal } from './signal'
 import { applyBlank, blankChat, createBlank, viewBlank } from './blank'
 import { applyUltimate, createUltimate, ultimateChat, viewUltimate } from './ultimate'
+import { applyTrivia, createTrivia, triviaChat, viewTrivia } from './trivia'
 import { applySolitaire, createSolitaire, solitaireChat, viewSolitaire } from './solitaire'
 
 /** Kept in the repo, off the menu, and refused when someone tries to open a table. */
@@ -193,6 +194,28 @@ export const GAMES: GameModule[] = [
     apply: (state, playerId, action, rng) => applyUltimate(state as never, playerId, action, rng),
     view: (state, playerId) => viewUltimate(state as never, playerId),
     chat: () => ultimateChat(),
+  },
+  {
+    id: 'trivia',
+    name: 'Trivia',
+    players: '2–8',
+    blurb: 'Ten tough questions. Fast answers score more.',
+    rules: [
+      'Ten questions. Pick Hard or Expert, then play every topic or just the ones you want.',
+      'Everyone answers at once. Tap one of the four answers within 15 seconds. You can’t change it.',
+      'Faster is worth more. A right answer starts at 100 points for Hard and 200 for Expert, and falls to half as the clock runs down.',
+      'The last question counts double.',
+      'A wrong answer costs nothing, so guess if you don’t know.',
+      'Tap Next when you’ve read the answer. It moves on by itself after 5 seconds.',
+      'The most points after ten questions wins. Level at the top is a tie.',
+    ],
+    min: 2,
+    max: 8,
+    teams: false,
+    create: createTrivia,
+    apply: (state, playerId, action, rng) => applyTrivia(state as never, playerId, action, rng),
+    view: (state, playerId) => viewTrivia(state as never, playerId),
+    chat: (state) => triviaChat(state as never),
   },
   {
     id: 'solitaire',

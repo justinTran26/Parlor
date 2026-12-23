@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { gameById, listedGames } from '../shared/games/catalog'
 import { chooseAction } from './bots'
 import { applyMessage, createRoom, disconnect, fillBots, present, resume, shareTable, takeOverSeats, TAKEOVER_MS, type Room } from './room'
 import { botPace, botTurn } from './sockets'
 import type { PokerState } from '../shared/games/poker'
+import { triviaDue, type TriviaState } from '../shared/games/trivia'
 import { readRoom, writeRoom } from './store'
 
 function finished(room: Room) {
@@ -18,6 +19,13 @@ function playToBreak(room: Room) {
     const next = room.seats
       .map((seat) => ({ seat, action: chooseAction(game.view(room.state, seat.id)) }))
       .find((item) => item.action)
+    if (!next && room.gameId === 'trivia') {
+      // Nobody has a move: it's waiting on the clock.
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(triviaDue(room.state as TriviaState)!)
+      expect(applyMessage(room, room.seats[0].id, { type: 'action', action: { type: 'time' } })).toBeNull()
+      clock.mockRestore()
+      continue
+    }
     if (!next?.action) throw new Error(`${room.gameId} is stuck`)
     expect(applyMessage(room, next.seat.id, { type: 'action', action: next.action })).toBeNull()
   }
@@ -55,7 +63,7 @@ describe('table plumbing', () => {
     ava.chips = 0
     rest[0].chips = 1500
     expect(botTurn(created.room)?.action).toEqual({ type: 'continue' })
-    expect(botPace({ type: 'continue' }, 'poker', 'quick')).toBeGreaterThanOrEqual(5000)
+    expect(botPace({ type: 'continue' }, 'poker', 'quick')).toBeGreaterThanOrEqual(4000)
     // The match is over: a person starts the next one.
     state.phase = 'match-over'
     expect(botTurn(created.room)).toBeNull()

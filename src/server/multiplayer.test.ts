@@ -13,6 +13,7 @@ import WebSocket from 'ws'
 import type { GameAction, GameId } from '../shared/actions'
 import { mulberry32, type Card } from '../shared/cards'
 import { gameById, listedGames, PARKED } from '../shared/games/catalog'
+import { triviaDue, type TriviaState } from '../shared/games/trivia'
 import type { ClientMessage, RoomView, ServerMessage } from '../shared/protocol'
 import { chooseAction } from './bots'
 import { commit, disconnect, joinShared, present, resume, shareTable, takeBotTurn, takeOverSeats, TAKEOVER_MS, type Room } from './room'
@@ -471,6 +472,15 @@ async function playTable(sim: Sim, code: string, games: number, chaos = true) {
       .filter((who) => who.bound && who.code === code)
       .map((who) => ({ who, action: personMove(fresh, who.id!) }))
       .filter((item) => item.action)
+    const due = gameId === 'trivia' ? triviaDue(fresh.state as TriviaState)! : null
+    if (due !== null && (movers.length === 0 || clock >= due)) {
+      // Everyone here has answered, the answer is up, or time ran out: the server's clock moves it on.
+      clock = Math.max(clock, due)
+      const moved = await takeBotTurn(code, fresh.version, (room) => ({ id: room.seats[0].id, action: { type: 'time' } }))
+      expect(moved?.error ?? null).toBeNull()
+      await sim.check(code)
+      continue
+    }
     if (movers.length === 0) {
       // Nobody connected can move: a disconnected person holds the turn, or the table is stuck.
       const waiting = fresh.seats.filter((seat) => !seat.connected && (!seat.bot || seat.away))

@@ -7,6 +7,7 @@ import type { PokerView } from '../shared/games/poker'
 import type { PresidentView } from '../shared/games/president'
 import { meldKind, type RummyView } from '../shared/games/rummy'
 import { clueClash, type SignalView } from '../shared/games/signal'
+import { triviaClock, type Level, type TriviaState, type TriviaView } from '../shared/games/trivia'
 import type { Mark, UltimateView } from '../shared/games/ultimate'
 
 import { cluesFor } from '../shared/games/imposter-clues'
@@ -442,6 +443,26 @@ function ultimate(view: UltimateView): GameAction | null {
   return { type: 'place', board: pick.move.board, cell: pick.move.cell }
 }
 
+/** How often a bot knows the answer. The rest of the time it picks a wrong one. */
+const KNOWS: Record<Level, number> = { hard: 0.55, expert: 0.35 }
+
+/**
+ * A Trivia bot's answer. What it sees doesn't hold the right answer, as for anyone, so the
+ * server decides here whether it happens to know. The bots answer in no fixed order.
+ */
+export function triviaBot(state: TriviaState, bots: string[], hurried = false): { id: string; action: GameAction } | null {
+  if (state.phase !== 'ask' || triviaClock.now() > state.endsAt) return null
+  const open = state.players.filter((player) => bots.includes(player.id) && player.choice === null)
+  const player = open[Math.floor(Math.random() * open.length)]
+  if (!player) return null
+  const { right, choices, level } = state.questions[state.index]
+  const wrong = choices.map((_, index) => index).filter((index) => index !== right)
+  const choice = Math.random() < KNOWS[level] ? right : wrong[Math.floor(Math.random() * wrong.length)]
+  // Nobody waits for a bot, so once the people are done it answers at once. Its points still come
+  // from the time it would have taken: a quick person beats it to the higher marks.
+  return { id: player.id, action: { type: 'answer', choice, ...(hurried ? { after: 3500 + Math.random() * 7500 } : {}) } }
+}
+
 export function chooseAction(view: { kind: string }): GameAction | null {
   if (view.kind === 'president') return president(view as PresidentView)
   if (view.kind === 'cascade') return cascade(view as CascadeView)
@@ -451,5 +472,6 @@ export function chooseAction(view: { kind: string }): GameAction | null {
   if (view.kind === 'signal') return signal(view as SignalView)
   if (view.kind === 'blank') return blank(view as BlankView)
   if (view.kind === 'ultimate') return ultimate(view as UltimateView)
+  if (view.kind === 'trivia' && (view as TriviaView).canAnswer) return { type: 'answer', choice: Math.floor(Math.random() * 4) }
   return null
 }

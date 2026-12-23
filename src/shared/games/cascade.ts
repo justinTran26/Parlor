@@ -246,7 +246,7 @@ function resolveEffect(state: CascadeState, index: number, card: CascadeCard, rn
   }
   const current = state.players[state.current]
   state.phase = 'play'
-  state.banner = `${current.name}'s turn.`
+  state.banner = `${current.name}’s turn.`
 }
 
 function deal(state: CascadeState, rng: Rng) {
@@ -300,7 +300,7 @@ function deal(state: CascadeState, rng: Rng) {
       step(state, 1)
     }
     state.phase = 'play'
-    state.banner = `${state.players[state.current].name}'s turn.`
+    state.banner = `${state.players[state.current].name}’s turn.`
     return
   }
 }
@@ -373,7 +373,7 @@ export function applyCascade(input: CascadeState, playerId: string, action: Game
     }
     state.phase = 'play'
     if (!opener) step(state, 1)
-    state.banner = `${state.players[state.current].name}'s turn.`
+    state.banner = `${state.players[state.current].name}’s turn.`
     return { ok: true, state }
   }
 
@@ -384,20 +384,20 @@ export function applyCascade(input: CascadeState, playerId: string, action: Game
         const drew = give(state, state.challenge.from, 4, rng)
         log(state, `The +4 was illegal. ${state.players[state.challenge.from].name} draws ${drew}.`)
         state.phase = 'play'
-        state.banner = `${player.name}'s turn.`
+        state.banner = `${player.name}’s turn.`
       } else {
         const drew = give(state, index, 6, rng)
         log(state, `The challenge fails. ${player.name} draws ${drew}.`)
         step(state, 1)
         state.phase = 'play'
-        state.banner = `${state.players[state.current].name}'s turn.`
+        state.banner = `${state.players[state.current].name}’s turn.`
       }
     } else {
       const drew = give(state, index, 4, rng)
       log(state, `${player.name} draws ${drew}.`)
       step(state, 1)
       state.phase = 'play'
-      state.banner = `${state.players[state.current].name}'s turn.`
+      state.banner = `${state.players[state.current].name}’s turn.`
     }
     state.challenge = null
     return { ok: true, state }
@@ -419,7 +419,7 @@ export function applyCascade(input: CascadeState, playerId: string, action: Game
         return { ok: true, state }
       }
       step(state, 1)
-      state.banner = `${state.players[state.current].name}'s turn.`
+      state.banner = `${state.players[state.current].name}’s turn.`
       return { ok: true, state }
     }
     if (canPlayCard(state, card)) {
@@ -430,7 +430,7 @@ export function applyCascade(input: CascadeState, playerId: string, action: Game
     }
     log(state, `${player.name} draws and cannot play.`)
     step(state, 1)
-    state.banner = `${state.players[state.current].name}'s turn.`
+    state.banner = `${state.players[state.current].name}’s turn.`
     return { ok: true, state }
   }
 
@@ -438,7 +438,7 @@ export function applyCascade(input: CascadeState, playerId: string, action: Game
     if (!state.drawn) return fail('Play a card, or draw if you cannot.')
     state.drawn = null
     step(state, 1)
-    state.banner = `${state.players[state.current].name}'s turn.`
+    state.banner = `${state.players[state.current].name}’s turn.`
     log(state, `${player.name} holds the draw.`)
     return { ok: true, state }
   }

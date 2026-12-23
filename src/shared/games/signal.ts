@@ -86,7 +86,7 @@ function passTurn(state: SignalState) {
   state.guessesLeft = 0
   state.madeGuess = false
   const lead = state.names[state.leads[state.turn]]
-  state.banner = `${teamName(state.turn)}'s turn. ${lead} gives the clue.`
+  state.banner = `${teamName(state.turn)}’s turn. ${lead} gives the clue.`
 }
 
 /**

@@ -249,7 +249,8 @@ function checkTransition(prev: PokerState, actorIndex: number, action: GameActio
   if (ended && live.length > 1) {
     const open = after.map((player, index) => ({ player, index })).filter(({ player }) => !player.folded && !player.allIn)
     const raised = after[actorIndex].streetBet > prev.currentBet
-    const lone = open.length === 1 && open[0].player.streetBet >= currentBet
+    // A short big blind still sets the price at a full blind, but nobody owes more than it really put in.
+    const lone = open.length === 1 && live.every((player) => player.streetBet <= open[0].player.streetBet)
     if (open.length > 1 || (open.length === 1 && !lone)) {
       for (const { player, index } of open) {
         if (player.streetBet !== currentBet) say(`street ended with ${player.id} at ${player.streetBet} of ${currentBet}`)

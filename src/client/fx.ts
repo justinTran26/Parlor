@@ -88,6 +88,88 @@ export function flyToken(from: Element | null, to: Element | null, className: st
   return cancel
 }
 
+const PAPER = ['#f1cf86', '#e6b54a', '#ef8f7e', '#7fd0b5', '#8fb8ee', '#fffdf9']
+
+/**
+ * Paper thrown in the air: strips burst out of `from`, tumble and fall. With no `from` it is thrown
+ * in from both bottom corners, for winning a game. Never in the way of a tap, and gone by itself.
+ */
+export function confetti(from?: Element | null, count = 28) {
+  if (reduced() || document.hidden) return
+  const layer = document.createElement('div')
+  layer.className = 'confetti'
+  layer.setAttribute('aria-hidden', 'true')
+  document.body.appendChild(layer)
+  // On a wide screen the table is a column in the middle: the paper stays over it.
+  const shell = document.querySelector('.shell')?.getBoundingClientRect() ?? document.body.getBoundingClientRect()
+  Object.assign(layer.style, { left: `${shell.left}px`, top: `${shell.top}px`, width: `${shell.width}px`, height: `${shell.height}px` })
+  const box = from?.getBoundingClientRect()
+  let longest = 0
+  for (let index = 0; index < count; index++) {
+    const piece = document.createElement('i')
+    const side = index % 2 ? 1 : -1
+    const x = box ? box.left - shell.left + Math.random() * box.width : side < 0 ? 0 : shell.width
+    const y = box ? box.top - shell.top + box.height * (0.2 + Math.random() * 0.5) : shell.height * 0.8
+    const wide = 5 + Math.random() * 5
+    Object.assign(piece.style, { left: `${x}px`, top: `${y}px`, width: `${wide}px`, height: `${wide * (1.4 + Math.random())}px`, background: PAPER[index % PAPER.length] })
+    layer.appendChild(piece)
+    // Up fast, then slowed by the air and pulled down.
+    let vx = box ? ((x + shell.left - box.left) / box.width - 0.5) * 14 + (Math.random() - 0.5) * 5 : -side * (4 + Math.random() * shell.width * 0.03)
+    let vy = box ? -6 - Math.random() * 9 : -shell.height * 0.028 - Math.random() * shell.height * 0.014
+    const spin = (Math.random() - 0.5) * 40
+    const flip = 12 + Math.random() * 26
+    const frames: Keyframe[] = []
+    let dx = 0
+    let dy = 0
+    const steps = box ? 44 : 84
+    for (let step = 0; step <= steps; step++) {
+      if (step % 4 === 0) frames.push({ transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) rotate(${(spin * step * 0.5).toFixed(0)}deg) rotateX(${(flip * step).toFixed(0)}deg)`, opacity: step > steps * 0.75 ? 1 - (step - steps * 0.75) / (steps * 0.25) : 1 })
+      vx *= 0.96
+      vy = vy * 0.97 + 0.62
+      dx += vx
+      dy += vy
+    }
+    const duration = paced(steps * 22)
+    const delay = box ? 0 : Math.random() * 380
+    longest = Math.max(longest, duration + delay)
+    piece.animate(frames, { duration, delay, fill: 'both' })
+  }
+  window.setTimeout(() => layer.remove(), longest + 100)
+}
+
+/** Points you won: they pop up where you earned them, then fly to your score. Lands after `POINTS_LAND`. */
+export const POINTS_LAND = 1050
+export function flyPoints(from: Element | null, to: Element | null, text: string) {
+  if (!from || !to || reduced()) return undefined
+  const a = from.getBoundingClientRect()
+  const b = to.getBoundingClientRect()
+  const note = document.createElement('div')
+  note.className = 'points-fly'
+  note.textContent = text
+  note.setAttribute('aria-hidden', 'true')
+  document.body.appendChild(note)
+  const size = note.getBoundingClientRect()
+  const x = a.left + a.width / 2 - size.width / 2
+  const y = a.top - size.height * 0.7
+  Object.assign(note.style, { left: `${x}px`, top: `${y}px` })
+  const dx = b.left + b.width / 2 - (x + size.width / 2)
+  const dy = b.top + b.height / 2 - (y + size.height / 2)
+  const flight = note.animate(
+    [
+      { transform: 'translateY(14px) scale(0.4)', opacity: 0 },
+      { transform: 'translateY(0) scale(1.18)', opacity: 1, offset: 0.18 },
+      { transform: 'translateY(-4px) scale(1)', opacity: 1, offset: 0.3 },
+      { transform: 'translateY(-8px) scale(1)', opacity: 1, offset: 0.58, easing: 'cubic-bezier(0.5, 0, 0.8, 0.4)' },
+      { transform: `translate(${dx}px, ${dy}px) scale(0.45)`, opacity: 0.9 },
+    ],
+    { duration: paced(POINTS_LAND), fill: 'both' },
+  )
+  flight.onfinish = () => note.remove()
+  flight.oncancel = () => note.remove()
+  // On to the next question already: they don't fly over it.
+  return () => flight.cancel()
+}
+
 /** A chip that slides between two elements, then disappears. */
 export function flyChip(from: Element | null, to: Element | null, count = 1) {
   flyToken(from, to, 'chip-fly', count)

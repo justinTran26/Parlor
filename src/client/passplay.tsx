@@ -111,9 +111,9 @@ export function PassPlay({ names, category, onExit }: { names: string[]; categor
     body = (
       <div className="pass">
         {step.seat === 0 ? (
-          <p className="role">{topic} · {names.length} players</p>
+          <p className="role">{topic}, {names.length} players</p>
         ) : (
-          <p className="pass-dots" role="img" aria-label={`${step.seat} of ${names.length} have seen their card`}>
+          <p className="pass-steps" role="img" aria-label={`${step.seat} of ${names.length} have seen their card`}>
             {order.map((seat, index) => <i key={seat} className={index < step.seat ? 'done' : index === step.seat ? 'now' : ''} />)}
           </p>
         )}
@@ -215,9 +215,9 @@ function Reveal({ topic, name, word, onAgain, onExit }: { topic: string; name: s
   return (
     <div className="pass reveal-step">
       <p className="role">{topic}</p>
-      <p className="pass-to">{done ? 'The Imposter was' : 'And the Imposter is…'}</p>
+      <p className="pass-to">{done ? 'The Imposter was' : 'And the Imposter is'}</p>
       <RevealCard
-        label={done ? `The Imposter was ${name}` : 'The Imposter is…'}
+        label={done ? `The Imposter was ${name}` : 'The Imposter is'}
         delay={paced(1000)}
         onUp={() => {
           cue('flip')

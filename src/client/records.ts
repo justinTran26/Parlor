@@ -97,6 +97,7 @@ export function noteFor(game: GameId): string | null {
   if (tally.wins === 0) return null
   if (game === 'signal') return `Your team has taken ${tally.wins} board${tally.wins === 1 ? '' : 's'}`
   if (game === 'poker') return `Took every chip ${times(tally.wins)}`
+  if (game === 'trivia') return `Won ${times(tally.wins)}`
   if (game === 'ultimate') return `Won ${times(tally.wins)}`
   if (game === 'solitaire') return `Solved ${tally.wins} deal${tally.wins === 1 ? '' : 's'}`
   return null
@@ -139,6 +140,16 @@ export function describeEnd(table: Record<string, unknown>, youId: string, youNa
     const champ = seats.find((seat) => seat.mark === table.winner)
     const won = champ?.id === youId
     return { line: won ? 'you won at Ultimate' : `${champ?.name ?? 'someone'} beat you at Ultimate`, nudge: won ? '' : 'Fancy another go?', win: won }
+  }
+  if (table.kind === 'trivia' && table.phase === 'over') {
+    const seats = (table.players as { id: string; name: string; score: number }[]) ?? []
+    const top = (table.winners as string[]) ?? []
+    const you = seats.find((seat) => seat.id === youId)
+    const champ = seats.find((seat) => seat.id === top[0])
+    if (!you) return null
+    const won = top.includes(youId)
+    if (won && top.length > 1) return { line: `you tied for first at Trivia with ${you.score}`, nudge: '', win: true }
+    return { line: won ? `you won at Trivia with ${you.score}` : `${champ?.name ?? 'someone'} won at Trivia with ${champ?.score ?? 0}`, nudge: won ? '' : 'Fancy another go?', win: won }
   }
   if (table.kind === 'solitaire' && table.phase === 'over') return { line: 'you solved a game of Solitaire', nudge: '', win: true }
   return null

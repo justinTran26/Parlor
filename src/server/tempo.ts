@@ -15,18 +15,21 @@ type Range = [number, number]
 
 const THINK: Record<string, Partial<Record<GameAction['type'] | 'default', Range>>> = {
   // A series drop is a small choice, and the call has already given everyone time to look.
-  president: { play: [900, 1500], pass: [600, 1000], drop: [450, 850], default: [900, 1500] },
+  president: { play: [600, 1050], pass: [400, 700], drop: [350, 650], default: [600, 1050] },
   // A poker bot only deals the next hand when every person is out and watching: long enough to read the result.
-  poker: { fold: [600, 1000], check: [600, 1000], call: [900, 1500], raise: [1200, 2000], continue: [5000, 6000], default: [900, 1500] },
-  signal: { clue: [1400, 2200], guess: [900, 1500], 'end-turn': [600, 1000], default: [900, 1500] },
-  blank: { hint: [1100, 1800], pick: [800, 2300], guess: [1300, 2200], default: [900, 1500] },
-  ultimate: { place: [700, 1300], default: [700, 1300] },
-  default: { default: [900, 1500] },
+  poker: { fold: [400, 750], check: [400, 750], call: [600, 1100], raise: [850, 1500], continue: [4000, 5000], default: [600, 1050] },
+  signal: { clue: [900, 1600], guess: [750, 1250], 'end-turn': [450, 750], default: [600, 1050] },
+  blank: { hint: [800, 1350], pick: [450, 1200], guess: [1100, 1800], default: [600, 1050] },
+  ultimate: { place: [500, 950], default: [500, 950] },
+  trivia: { answer: [600, 1700], default: [600, 1700] },
+  default: { default: [600, 1050] },
 }
 
 const SPEED: Record<Pace, number> = { relaxed: 1.5, normal: 1, quick: 0.5 }
 
-export function think(action: GameAction, game: string, pace: Pace = 'normal') {
+/** `alone`: no person is left in this hand or round. They are only watching, so the bots just get on with it. */
+export function think(action: GameAction, game: string, pace: Pace = 'normal', alone = false) {
+  if (alone && action.type !== 'continue') return 150 + Math.round(Math.random() * 150)
   const table = THINK[game] ?? THINK.default
   const [low, high] = table[action.type] ?? table.default ?? THINK.default.default!
   let wait = low + Math.random() * (high - low)
@@ -74,6 +77,7 @@ export function facets(game: string, state: unknown): Facets {
     const boards = (s.boards as { cells: unknown[] }[] | undefined) ?? []
     return { marks: boards.reduce((sum, board) => sum + board.cells.filter(Boolean).length, 0) }
   }
+  if (game === 'trivia') return { question: Number(s.index ?? 0), phase: String(s.phase ?? '') }
   return {}
 }
 
@@ -116,5 +120,7 @@ export function settle(game: string, before: Facets | undefined, after: Facets):
     return 0
   }
   if (game === 'ultimate') return changed('marks') ? 400 : 0
+  // A new question: nobody answers before they could have read it.
+  if (game === 'trivia') return after.phase === 'ask' && (changed('question') || changed('phase')) ? 3200 : 0
   return 0
 }

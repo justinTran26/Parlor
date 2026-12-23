@@ -121,7 +121,7 @@ function tally(state: BlankState) {
       leaders = [id]
     } else if (count === best) leaders.push(id)
   }
-  log(state, `Votes: ${state.players.map((player) => `${player.name} ${counts.get(player.id) ?? 0}`).join(', ')}.`)
+  log(state, `Votes: ${state.players.filter((player) => counts.get(player.id)).map((player) => `${counts.get(player.id)} for ${player.name}`).join(', ')}.`)
   const blank = state.players.find((player) => player.id === state.blankId)
   if (leaders.length === 1 && leaders[0] === state.blankId) {
     state.lastVote = { id, outcome: 'caught', accusedId: state.blankId, ballots, round: state.round }

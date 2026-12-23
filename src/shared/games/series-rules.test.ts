@@ -337,7 +337,7 @@ describe('series: going out', () => {
     expect(s.phase).toBe('between')
     expect(s.finished).toEqual(['ava', 'ben', 'cho'])
     expect(s.players.map((player) => player.title)).toEqual(['President', 'Vice President', 'Asshole'])
-    expect(s.banner).toBe('Round over. Ava: President · Ben: Vice President · Cho: Asshole')
+    expect(s.banner).toBe('Round over. Ava: President, Ben: Vice President, Cho: Asshole')
     expect(viewPresident(s, 'cho').places.map((place) => place.name)).toEqual(['Ava', 'Ben', 'Cho'])
   })
   it('a series never empties every hand: the last holder keeps their last card', () => {

@@ -8,6 +8,7 @@ A small multiplayer card table. One room code, friends in a browser, no accounts
 - **Codeword.** 4–8 players, two teams. One-word clues on a 25-word board.
 - **Poker.** 2–8 players. Texas hold’em with table chips, 1,000 each unless the table picks another amount. No buy-in and no cash-out.
 - **Imposter.** 3–8 players. Everyone has the word except one.
+- **Trivia.** 2–8 players. Ten multiple-choice questions, 15 seconds each. The table picks Hard or Expert, and its topics. A right answer is worth up to 100 points for Hard and 200 for Expert, falling to half as the clock runs down, and the last question counts double. Nobody waits for a bot: the answer comes up as soon as every person is in, and the next question as soon as they have all read it.
 - **Ultimate.** 2 players. Tic-tac-toe on nine boards.
 - **Solitaire.** 1 player. Klondike.
 

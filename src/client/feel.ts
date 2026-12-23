@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
  * Sounds are synthesized with Web Audio, so there are no audio files to license or load. The
  * music is written the same way: a song for the lobby and one for each game.
  */
-export type Cue = 'tap' | 'open' | 'shuffle' | 'deal' | 'snap' | 'chip' | 'flip' | 'pop' | 'turn' | 'win' | 'error'
+export type Cue = 'tap' | 'open' | 'shuffle' | 'deal' | 'snap' | 'chip' | 'flip' | 'pop' | 'turn' | 'win' | 'lose' | 'right' | 'streak' | 'wrong' | 'tick' | 'error'
 
 interface Settings {
   sound: boolean
@@ -124,7 +124,7 @@ function tone(ctx: AudioContext, out: AudioNode, at: number, freq: number, level
   osc.stop(at + decay + 0.05)
 }
 
-const HAPTIC: Partial<Record<Cue, number | number[]>> = { tap: 4, deal: 8, snap: 8, chip: 6, pop: 8, turn: [10, 40, 10], error: [30, 30, 30] }
+const HAPTIC: Partial<Record<Cue, number | number[]>> = { tap: 4, deal: 8, snap: 8, chip: 6, pop: 8, turn: [10, 40, 10], right: [12, 50, 22], streak: [12, 40, 12, 40, 30], wrong: 45, win: [15, 60, 15, 60, 40], error: [30, 30, 30] }
 
 /** Plays a short, quiet sound and a light vibration. Silent unless the player turned sound on. */
 export function cue(name: Cue) {
@@ -182,8 +182,17 @@ function play(ctx: AudioContext, out: AudioNode, name: Cue) {
     tone(ctx, out, now + 0.09, 988, 0.08, 0.3)
   }
   if (name === 'win') [523, 659, 784, 1047].forEach((freq, index) => tone(ctx, out, now + index * 0.09, freq, 0.1, 0.4, 'triangle'))
+  // Right: two bright notes up. A run of them climbs higher. Wrong: a soft slide down. Never a buzzer.
+  if (name === 'right') [784, 1175].forEach((freq, index) => tone(ctx, out, now + index * 0.08, freq, 0.13, 0.3, 'triangle'))
+  if (name === 'streak') [784, 988, 1175, 1568].forEach((freq, index) => tone(ctx, out, now + index * 0.07, freq, 0.12, 0.34, 'triangle'))
+  if (name === 'wrong') {
+    tone(ctx, out, now, 294, 0.13, 0.22, 'triangle', 247)
+    tone(ctx, out, now + 0.16, 233, 0.13, 0.4, 'triangle', 175)
+  }
+  if (name === 'lose') [392, 370, 349, 294].forEach((freq, index) => tone(ctx, out, now + index * 0.15, freq, 0.08, index === 3 ? 0.6 : 0.2, 'triangle'))
+  if (name === 'tick') tone(ctx, out, now, 1320, 0.05, 0.04, 'square')
   if (name === 'error') tone(ctx, out, now, 196, 0.12, 0.16, 'square', 150)
-  if (name === 'win' || name === 'flip') duck()
+  if (name === 'win' || name === 'lose' || name === 'right' || name === 'streak' || name === 'wrong' || name === 'flip') duck()
 }
 
 // Music: a song for the lobby and one for each game, written as chord charts and played bar by
@@ -209,7 +218,7 @@ interface Song {
   lilt: number
 }
 
-export type SongId = 'lobby' | 'president' | 'signal' | 'poker' | 'blank' | 'ultimate' | 'solitaire'
+export type SongId = 'lobby' | 'president' | 'signal' | 'poker' | 'blank' | 'ultimate' | 'solitaire' | 'trivia'
 
 const SONGS: Record<SongId, Song> = {
   // The lobby: a soft lounge ii-V-I on electric piano with brushes.
@@ -253,6 +262,13 @@ const SONGS: Record<SongId, Song> = {
     chords: [[60, 64, 67], [59, 62, 67], [57, 60, 64], [53, 57, 60, 65], [60, 64, 67], [55, 59, 62], [57, 60, 64], [55, 59, 62, 65]],
     bass: [36, 35, 33, 29, 36, 31, 33, 31],
     comp: [[0, 0.035, 0.5], [1.5, 0.03, 0.5], [2.5, 0.03, 0.5]],
+  },
+  // Trivia: a quiz-show clock in G minor, ticking under a plucked figure.
+  trivia: {
+    bpm: 104, meter: 4, voice: 'pluck', bassStyle: 'pulse', drums: 'tick', lilt: 0.3,
+    chords: [[55, 58, 62], [51, 55, 58], [48, 51, 55], [50, 54, 57], [55, 58, 62], [53, 57, 60], [51, 55, 58], [50, 54, 57, 60]],
+    bass: [31, 27, 36, 26, 31, 29, 27, 26],
+    comp: [[0, 0.03, 0.4], [1.5, 0.025, 0.4], [2.5, 0.025, 0.4]],
   },
   // Solitaire: quiet company for one. Long chords, nothing in a hurry.
   solitaire: {

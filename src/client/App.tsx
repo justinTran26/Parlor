@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { GameAction, GameId } from '../shared/actions'
 import { gameById, listedGames } from '../shared/games/catalog'
 import { IMPOSTER_CATEGORIES } from '../shared/games/imposter-words'
+import { TRIVIA_LEVELS, TRIVIA_TOPICS, type Level, type TopicId } from '../shared/games/trivia-topics'
 import { STACKS, STARTING_CHIPS, startingStack } from '../shared/games/poker'
 import { teamName } from '../shared/games/signal'
 import type { ClientMessage, Pace, RoomView, ServerMessage, TablePeek } from '../shared/protocol'
@@ -110,10 +111,10 @@ function farewell(token: string) {
 }
 
 function titleFor(route: Route, view: RoomView | null) {
-  if (route.screen === 'setup') return `${gameById(route.game).name} · Parlor`
-  if (route.screen === 'table' && view) return `${view.gameName} · ${view.code} · Parlor`
-  if (route.screen === 'join') return `Join ${route.code} · Parlor`
-  if (route.screen === 'missing') return 'Not found · Parlor'
+  if (route.screen === 'setup') return `${gameById(route.game).name} at Parlor`
+  if (route.screen === 'table' && view) return `${view.gameName}, table ${view.code}`
+  if (route.screen === 'join') return `Join table ${route.code}`
+  if (route.screen === 'missing') return 'Page not found'
   return 'Parlor'
 }
 
@@ -174,6 +175,10 @@ export function App() {
   const [passing, setPassing] = useState<{ game: GameId; names: string[]; category: string } | null>(null)
   const [role, setRole] = useState<'lead' | 'guess'>('lead')
   const [category, setCategory] = useState(IMPOSTER_CATEGORIES[0].id)
+  /** Trivia's topics. None picked means all of them. */
+  const [topics, setTopics] = useState<TopicId[]>([])
+  const [level, setLevel] = useState<Level>('hard')
+  const categoryFor = (game: GameId) => (game === 'blank' ? category : game === 'trivia' ? [level, ...topics].join(',') : undefined)
   // Poker's starting stack, remembered for the next table you open.
   const [chips, setChipsState] = useState(() => {
     try {
@@ -268,7 +273,7 @@ export function App() {
     }
     retry.current = 0
     setOffline(false)
-    if (atTable.current) setNotice('Reconnecting…')
+    if (atTable.current) setNotice('Reconnecting')
     connect({ type: 'resume', token }, atTable.current)
   }
 
@@ -316,7 +321,7 @@ export function App() {
       return
     }
     setOffline(false)
-    setNotice('Reconnecting…')
+    setNotice('Reconnecting')
     connect({ type: 'resume', token }, true)
   }
 
@@ -379,7 +384,7 @@ export function App() {
         setOffline(false)
         if (arrived) {
           setError('')
-          // The sheet keeps saying "Shuffling…" until the table has taken its place, so its last
+          // The sheet keeps saying "Shuffling" until the table has taken its place, so its last
           // frame never flips back to Deal on the way out.
           const there = arrive(message.view, asked)
           if (there) there.then(() => settle())
@@ -472,7 +477,7 @@ export function App() {
         setOffline(true)
         return
       }
-      if (atTable.current) setNotice('Reconnecting…')
+      if (atTable.current) setNotice('Reconnecting')
       window.setTimeout(() => {
         if (socket.current || localStorage.getItem(TOKEN) !== token) return
         connect({ type: 'resume', token }, atTable.current)
@@ -640,7 +645,7 @@ export function App() {
     const setup = route.game
     if (keeping && view) {
       cue('shuffle')
-      send({ type: 'setup', game: setup, seats, category: setup === 'blank' ? category : undefined, chips: setup === 'poker' ? chips : undefined })
+      send({ type: 'setup', game: setup, seats, category: categoryFor(setup), chips: setup === 'poker' ? chips : undefined })
       go({ screen: 'table', code: view.code }, 'replace')
       return
     }
@@ -667,7 +672,7 @@ export function App() {
       game: setup,
       seats,
       bots: game.max === 1 ? true : bots,
-      category: setup === 'blank' ? category : undefined,
+      category: categoryFor(setup),
       chips: setup === 'poker' ? chips : undefined,
       role: setup === 'signal' && bots ? role : undefined,
       pace,
@@ -971,7 +976,7 @@ export function App() {
             <BackButton label="Back to the lobby" onClick={toLobby} />
             <div className="bar-title">
               <strong>{view.gameName}</strong>
-              <span className={move.yours && !offline ? 'yours' : ''} aria-live="polite">{offline ? 'Reconnecting…' : move.text}</span>
+              <span className={move.yours && !offline ? 'yours' : ''} aria-live="polite">{offline ? 'Reconnecting' : move.text}</span>
             </div>
             <div className="bar-end">
               {view.game === 'solitaire' && (view.table as { phase?: string } | null)?.phase === 'play' && (
@@ -1008,7 +1013,7 @@ export function App() {
             ) : null}
             {error && <p className="toast" role="alert">{error}</p>}
           </div>
-          {view.status === 'playing' && view.game !== 'ultimate' && <p className="upright">Turn your phone upright to see the whole table.</p>}
+          {view.status === 'playing' && view.game !== 'ultimate' && view.game !== 'trivia' && <p className="upright">Turn your phone upright to see the whole table.</p>}
           {view.status === 'lobby' ? (
             <section className="lobby">
               <div className="invite">
@@ -1021,9 +1026,9 @@ export function App() {
               <div className="people">
                 {view.players.map((player) => (
                   <div key={player.id} className={`person${player.connected ? '' : ' off'}${player.id === view.youId ? ' you' : ''}${arrivals.has(player.id) ? ' arrived' : ''}`}>
-                    <b>{player.name}{player.id === view.youId ? ' · you' : ''}</b>
+                    <b>{player.name}</b>
                     <span className="person-tags">
-                      {player.bot && <small className="tag">Bot</small>}
+                      {player.id === view.youId && <small className="tag">You</small>}
                       {player.bot && (
                         <button className="link quiet" type="button" aria-label={`Remove ${player.name}`} onClick={() => { cue('tap'); send({ type: 'unbot', target: player.id }) }}>
                           Remove
@@ -1035,7 +1040,7 @@ export function App() {
                           Remove
                         </button>
                       )}
-                      {view.teams && <small className={`tag ${player.team === 'a' ? 'red' : 'blue'}`}>{teamName(player.team)}{player.lead ? ' · lead' : ''}</small>}
+                      {view.teams && <small className={`tag ${player.team === 'a' ? 'red' : 'blue'}`}>{teamName(player.team)}{player.lead ? ', gives clues' : ''}</small>}
                     </span>
                   </div>
                 ))}
@@ -1110,7 +1115,7 @@ export function App() {
             <button className="link" type="button" onClick={() => go({ screen: 'lobby' }, 'replace')}>Back to the lobby</button>
           </>
         ) : (
-          <p className="lede" role="status">Finding your table…</p>
+          <p className="lede" role="status">Finding your table</p>
         )}
       </main>
     )
@@ -1162,7 +1167,7 @@ export function App() {
           <div className="tag-card" data-game={view.game}>
             <p className="ticket-head">
               <span className="tag-mark"><GameMark id={view.game} /></span>
-              {view.gameName} · {view.code}
+              Table {view.code}
             </p>
             <p className="lead-line">
               {view.status === 'lobby'
@@ -1176,7 +1181,6 @@ export function App() {
             <div className="tag-foot">
               <span className="aside tag-status">
                 <span>
-                  {move.yours && view.status === 'playing' && !gameOver(view) && <span className="pulse" aria-hidden="true" />}
                   {view.status === 'lobby' ? `${view.players.length} of ${view.wanted} seated` : move.yours ? `Your turn${detailFor(view)}` : move.text}
                 </span>
                 <button className="link quiet" type="button" onClick={askToLeave}>Leave</button>
@@ -1224,7 +1228,7 @@ export function App() {
           >
             <CodeInput value={code} invalid={Boolean(codeError)} onChange={(next) => { setCode(next); setCodeError('') }} onComplete={invite ? undefined : (next) => join(next)} />
             {codeError && <p className="field-error" role="alert">{codeError}{failed === 'join' && <> <button className="link" type="button" onClick={() => join()}>Try again</button></>}</p>}
-            <button className="btn primary deal-btn" type="submit" disabled={dealing || code.length !== 4} aria-busy={dealing}>{dealing ? 'Sitting…' : 'Sit down'}</button>
+            <button className="btn primary deal-btn" type="submit" disabled={dealing || code.length !== 4} aria-busy={dealing}>{dealing ? 'Sitting down' : 'Sit down'}</button>
           </form>
         </JoinSheet>
       )}
@@ -1373,6 +1377,35 @@ export function App() {
               </div>
             </div>
           )}
+          {sheetGame.id === 'trivia' && (
+            <div className="sheet-block">
+              <p className="field-label">Difficulty</p>
+              <div className="choice" role="radiogroup" aria-label="Difficulty">
+                {TRIVIA_LEVELS.map((item) => (
+                  <button key={item.id} className={`choice-btn${level === item.id ? ' on' : ''}`} type="button" role="radio" aria-checked={level === item.id} onClick={() => { if (level !== item.id) cue('tap'); setLevel(item.id) }}>
+                    <strong>{item.name}</strong>
+                    <small>Up to {item.points} points each</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {sheetGame.id === 'trivia' && (
+            <div className="sheet-block">
+              <p className="field-label">Questions about</p>
+              <div className="pills">
+                <button className={`pill-btn all${topics.length === 0 ? ' on' : ''}`} type="button" aria-pressed={topics.length === 0} onClick={() => setTopics([])}>Everything</button>
+                {TRIVIA_TOPICS.map((item) => (
+                  <button key={item.id} className={`pill-btn${topics.includes(item.id) ? ' on' : ''}`} type="button" aria-pressed={topics.includes(item.id)} onClick={() => setTopics((now) => {
+                    const next = now.includes(item.id) ? now.filter((id) => id !== item.id) : [...now, item.id]
+                    return next.length === TRIVIA_TOPICS.length ? [] : next
+                  })}>
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <HowToPlay rules={sheetGame.rules} />
           {error && (
             <div className="toast" role="alert">
@@ -1382,7 +1415,7 @@ export function App() {
           )}
           <div className="sheet-foot">
             <button className="btn primary deal-btn" type="button" disabled={dealing} aria-busy={dealing} onClick={deal}>
-              {dealing ? (CARD_GAMES.has(sheetGame.id) ? 'Shuffling…' : 'Setting up…') : keeping ? (company.length > 0 ? 'Bring everyone over' : 'Change the game') : sheetGame.max === 1 || bots || (ONE_PHONE.has(sheetGame.id) && phone) ? (CARD_GAMES.has(sheetGame.id) ? 'Deal' : 'Start') : 'Open the table'}
+              {dealing ? (CARD_GAMES.has(sheetGame.id) ? 'Shuffling' : 'Setting up') : keeping ? (company.length > 0 ? 'Bring everyone over' : 'Change the game') : sheetGame.max === 1 || bots || (ONE_PHONE.has(sheetGame.id) && phone) ? (CARD_GAMES.has(sheetGame.id) ? 'Deal' : 'Start') : 'Open the table'}
             </button>
             {!keeping && sheetGame.max > 1 && (
               // Hidden, not removed, on one phone, so the Deal button doesn't jump.
@@ -1440,7 +1473,7 @@ function inviteLine(table: TablePeek) {
   if (table.place === 'yours') return `${game}. Your old seat is still here.`
   if (table.place === 'bot') return `${game} is under way. You take over from a bot.`
   if (table.place === 'next') return `${game} is under way. You’re in from the next deal.`
-  return `${game} · ${table.seated} of ${table.wanted} seated.`
+  return `${game}, with ${table.seated} of ${table.wanted} seated.`
 }
 
 /** What a restart throws away, in the game's own terms. */
@@ -1452,6 +1485,7 @@ function restartCopy(view: RoomView) {
   if (view.game === 'blank') return `${who} again with a new word and a new Imposter.`
   if (view.game === 'signal') return `${who} again on a fresh board.`
   if (view.game === 'ultimate') return `${who} again on an empty board.`
+  if (view.game === 'trivia') return `${who} again from zero with ten new questions.`
   return `${who} again from a fresh deal.`
 }
 
@@ -1471,7 +1505,8 @@ const BLURB: Partial<Record<GameId, string>> = {
   poker: 'Texas hold’em with fake chips.',
   blank: 'Everyone gets the word except one.',
   ultimate: 'Tic-tac-toe, but nine boards.',
-  solitaire: 'Klondike.',
+  trivia: 'Ten tough questions. Fast answers score more.',
+  solitaire: 'Klondike, just you and the deck.',
 }
 
 function GameList({ onPick, group = false }: { onPick: (game: GameId) => void; group?: boolean }) {
@@ -1518,10 +1553,10 @@ function capitalize(text: string) {
 /** A little more about your turn, where the table says it: cards left, or your chip stack. */
 function detailFor(view: RoomView) {
   const table = view.table as { kind?: string; yourHand?: unknown[]; seats?: { id: string; chips?: number }[] } | null
-  if (table?.kind === 'president' && table.yourHand) return ` · ${table.yourHand.length} card${table.yourHand.length === 1 ? '' : 's'} left`
+  if (table?.kind === 'president' && table.yourHand) return `, ${table.yourHand.length} card${table.yourHand.length === 1 ? '' : 's'} left`
   if (table?.kind === 'poker') {
     const you = table.seats?.find((seat) => seat.id === view.youId)
-    if (you?.chips !== undefined) return ` · ${you.chips} chips`
+    if (you?.chips !== undefined) return `, ${you.chips} chips`
   }
   return ''
 }
@@ -1541,7 +1576,8 @@ function Sheet({ className, label, accent, onClose, children }: { className: str
   // tabbed to, and focus goes back to whatever opened it.
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
-    const first = panel.current?.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current?.querySelector<HTMLElement>('.sheet-head .icon-btn')
+    // Into the sheet itself, not onto its close button, which would open wearing a focus box.
+    const first = panel.current?.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current
     first?.focus({ preventScroll: true })
     const behind = document.querySelector('.home-scroll')
     behind?.setAttribute('inert', '')
@@ -1580,7 +1616,7 @@ function Sheet({ className, label, accent, onClose, children }: { className: str
 
   return (
     <div className="scrim sheet-scrim" onClick={dismiss}>
-      <div className={`game-sheet ${className}`} ref={panel} role="dialog" aria-modal="true" aria-labelledby={label} data-game={accent} onClick={(event) => event.stopPropagation()}>
+      <div className={`game-sheet ${className}`} ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={label} data-game={accent} onClick={(event) => event.stopPropagation()}>
         <button
           className="sheet-handle"
           type="button"
@@ -1955,13 +1991,17 @@ function moveLine(view: RoomView): { text: string; yours: boolean } {
     if (table.phase === 'over') return { text: 'Board over', yours: false }
     const yours = Boolean(table.canClue || table.canGuess || table.canEnd)
     const team = teamName(table.turn === 'a' ? 'a' : 'b')
-    return yours ? { text: table.canClue ? 'Your clue' : 'Your guess', yours: true } : { text: `${team}'s turn`, yours: false }
+    return yours ? { text: table.canClue ? 'Your clue' : 'Your guess', yours: true } : { text: `${team}’s turn`, yours: false }
   }
   if (table?.kind === 'blank') {
     if (table.phase === 'vote') return table.canVote ? { text: 'Your vote', yours: true } : { text: 'Waiting on votes', yours: false }
     if (table.phase === 'guess') return table.canGuess ? { text: 'Your guess', yours: true } : { text: 'The Imposter guesses', yours: false }
     if (table.phase === 'over') return { text: 'Round over', yours: false }
     if (table.canHint) return { text: 'Your word', yours: true }
+  }
+  if (table?.kind === 'trivia') {
+    if (table.canAnswer) return { text: 'Your answer', yours: true }
+    return { text: table.phase === 'ask' ? 'Locked in' : table.phase === 'over' ? 'Game over' : table.phase === 'ready' ? 'Get ready' : 'The answer', yours: false }
   }
   if (table?.kind === 'president' && table.between) return { text: 'Round over', yours: false }
   // A series: nobody holds the turn while the drops come in.
@@ -1974,7 +2014,7 @@ function moveLine(view: RoomView): { text: string; yours: boolean } {
     const actor = list.find((item) => item.turn === true || item.toAct === true)
     if (!actor || typeof actor.name !== 'string') continue
     const yours = actor.id === view.youId || actor.you === true || actor.self === true
-    return yours ? { text: 'Your move', yours: true } : { text: `${actor.name}'s move`, yours: false }
+    return yours ? { text: 'Your move', yours: true } : { text: `${actor.name}’s move`, yours: false }
   }
   return { text: '', yours: false }
 }
