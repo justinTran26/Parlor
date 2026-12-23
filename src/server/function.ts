@@ -6,6 +6,6 @@ const server = createServer((_request, response) => {
   response.end('Parlor is ready for a table.')
 })
 
-attachSockets(server)
+attachSockets(server, { onVercel: true })
 
 export default server

@@ -1,8 +1,10 @@
 import type { GameAction, GameId } from '../shared/actions'
 import { PARKED, gameById } from '../shared/games/catalog'
 import { startingStack } from '../shared/games/poker'
+import { clueError, type SignalState } from '../shared/games/signal'
 import { PACES, type ChatLine, type Pace, type RoomView, type TablePeek } from '../shared/protocol'
 import type { ClientMessage } from '../shared/protocol'
+import { clueReaches } from './bots'
 import { claimRoom, readRoom, readSeat, removeRoom, withLock, writeRoom } from './store'
 
 interface Seat {
@@ -20,6 +22,7 @@ interface Seat {
   away?: boolean
 }
 
+export const NO_TABLE = 'No table with that code.'
 /** How long a player may be gone mid-game before a bot plays their seat. */
 export const TAKEOVER_MS = 60_000
 
@@ -271,7 +274,7 @@ export function joinRoom(rawCode: string, rawName: string): { room: Room; seat: 
   const name = cleanName(rawName)
   if (!name) return { error: 'Enter a name.' }
   const room = getRoom(rawCode.trim())
-  if (!room) return { error: 'No table with that code.' }
+  if (!room) return { error: NO_TABLE }
   if (room.status !== 'lobby') return { error: 'That game’s already started.' }
   const game = gameById(room.gameId)
   if (room.seats.length >= room.wanted || room.seats.length >= game.max) return { error: 'That table’s full.' }
@@ -345,7 +348,7 @@ export async function shareTable(
 
 /** Why a table has no seat for a newcomer, or null when it has one. */
 function noSeat(room: Room | null): string | null {
-  if (!room) return 'No table with that code.'
+  if (!room) return NO_TABLE
   if (room.status !== 'lobby') return 'That game’s already started.'
   const game = gameById(room.gameId)
   if (room.seats.length >= room.wanted || room.seats.length >= game.max) return 'That table’s full.'
@@ -357,7 +360,7 @@ function noSeat(room: Room | null): string | null {
  * table they're at. With a seat free, also what the table is, so an invite can say so.
  */
 export async function peekShared(rawCode: string): Promise<{ error: string | null; table?: TablePeek }> {
-  if (typeof rawCode !== 'string') return { error: 'No table with that code.' }
+  if (typeof rawCode !== 'string') return { error: NO_TABLE }
   const room = await readRoom(rawCode.trim().toUpperCase())
   const error = noSeat(room)
   if (error || !room) return { error }
@@ -371,7 +374,7 @@ export async function joinShared(rawCode: string, rawName: string): Promise<{ ro
   return withLock(code, async () => {
     const room = await readRoom(code)
     const problem = noSeat(room)
-    if (problem || !room) return { error: problem ?? 'No table with that code.' }
+    if (problem || !room) return { error: problem ?? NO_TABLE }
     const seat = addSeat(room, name)
     room.version += 1
     await writeRoom(room, [])
@@ -401,7 +404,8 @@ export async function resume(token: string): Promise<{ room: Room; seat: Seat } 
   }).catch(busy)
 }
 
-export async function disconnect(token: string, epoch: number): Promise<Room | null> {
+/** Marks a seat's player as gone. `at` is when they were last heard from, if that was a while ago. */
+export async function disconnect(token: string, epoch: number, at = Date.now()): Promise<Room | null> {
   const found = await readSeat(token)
   if (!found) return null
   return withLock(found.code, async () => {
@@ -410,7 +414,7 @@ export async function disconnect(token: string, epoch: number): Promise<Room | n
     const seat = room.seats.find((item) => item.id === found.playerId && item.token === token)
     if (!seat || seat.epoch !== epoch) return null
     seat.connected = false
-    seat.leftAt = Date.now()
+    seat.leftAt = at
     room.version += 1
     await writeRoom(room, [])
     return room
@@ -487,6 +491,21 @@ export async function takeBotTurn(
 function busy(error: unknown): { error: string } {
   if (error instanceof Error && error.message === 'The table is busy.') return { error: error.message }
   throw error
+}
+
+/**
+ * A clue for a team where only bots guess has to be one they can follow, or they would just tap
+ * something. Better to ask for another word than to lose the turn, or the game, to a blind guess.
+ */
+function lostOnBots(room: Room, playerId: string, word: unknown): string | null {
+  if (room.gameId !== 'signal' || typeof word !== 'string') return null
+  const state = room.state as SignalState
+  const giver = room.seats.find((seat) => seat.id === playerId)
+  if (state.phase !== 'clue' || state.leads[state.turn] !== playerId || giver?.bot) return null
+  const guessers = room.seats.filter((seat) => seat.id !== playerId && state.teams[state.turn].includes(seat.id))
+  if (guessers.length === 0 || guessers.some((seat) => !seat.bot) || clueError(state.tiles, word)) return null
+  if (clueReaches(state.tiles, word)) return null
+  return `Your bot ${guessers.length > 1 ? 'teammates don’t' : 'teammate doesn’t'} link “${word.trim().toLowerCase()}” to any word here. Try another.`
 }
 
 export function applyMessage(room: Room, playerId: string, message: ClientMessage, plan: WritePlan = { closed: false, dropped: [] }): string | null {
@@ -604,6 +623,8 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
   if (message.type === 'action') {
     if (room.status !== 'playing') return 'Deal the game first.'
     if (!message.action || typeof message.action !== 'object' || typeof message.action.type !== 'string') return 'Bad message.'
+    const lost = message.action.type === 'clue' ? lostOnBots(room, playerId, message.action.word) : null
+    if (lost) return lost
     const before = room.gameId === 'blank' ? (room.state as ImposterSnap) : null
     const result = game.apply(room.state, playerId, message.action, Math.random)
     if (!result.ok) return result.error

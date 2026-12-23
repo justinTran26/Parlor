@@ -12,6 +12,7 @@ import type { Mark, UltimateView } from '../shared/games/ultimate'
 import { cluesFor } from '../shared/games/imposter-clues'
 import { IMPOSTER_CATEGORIES } from '../shared/games/imposter-words'
 import { bestOf } from '../shared/games/pokerScore'
+import { SPOKEN, wordsFor } from './associations'
 import { THEMES } from './themes'
 
 function pickOne<T>(items: readonly T[]): T | undefined {
@@ -27,11 +28,16 @@ function shuffled<T>(items: readonly T[]): T[] {
   return copy
 }
 
-/** Board tiles a clue points at: the clue's theme, or tiles that share its stem. */
+/** Whether a clue points at a board word: the clue's theme, or a word it brings to mind. */
 function matches(clue: string, text: string) {
   const word = text.toLowerCase()
-  if (THEMES[clue]?.includes(word)) return true
-  return clue.length >= 4 && (word.includes(clue.slice(0, 4)) || clue.includes(word))
+  return THEMES[clue]?.includes(word) ?? wordsFor(clue).has(word)
+}
+
+/** Whether a bot guesser would think of any covered word on hearing this clue. */
+export function clueReaches(tiles: { text: string; revealed: boolean }[], clue: string) {
+  const word = clue.trim().toLowerCase()
+  return tiles.some((tile) => !tile.revealed && matches(word, tile.text))
 }
 
 function rankValue(rank: number) {
@@ -149,27 +155,53 @@ function handStrength(hole: Card[], board: Card[]) {
     return (high + low) / 30 + (hole[0].suit === hole[1].suit ? 0.06 : 0) + (high - low <= 2 ? 0.04 : 0)
   }
   const made = bestOf([...hole, ...board])[0]
-  return [0.18, 0.45, 0.66, 0.78, 0.84, 0.88, 0.93, 0.97, 0.99][made] ?? 0.2
+  // What the board makes by itself, everyone has.
+  const shared = board.length >= 5 ? bestOf(board)[0] : 0
+  const strength = [0.18, 0.45, 0.66, 0.78, 0.84, 0.88, 0.93, 0.97, 0.99][made] ?? 0.2
+  return shared > 0 && made === shared ? Math.min(strength, 0.4) : strength
+}
+
+/**
+ * How sure a bot wants to be before putting a hand's chips in, by the share of its stack it
+ * would have risked. Small bets are about curiosity; a whole stack wants a hand to match.
+ * Before the flop only big pairs and ace-king get there.
+ */
+function nerve(share: number, preflop: boolean) {
+  if (share <= 0.1) return 0
+  return preflop ? 0.55 + 0.43 * Math.min(1, share * 1.4) : 0.4 + 0.36 * Math.min(1, share * 1.3)
 }
 
 function poker(view: PokerView): GameAction | null {
   if (view.phase === 'complete' || view.phase === 'match-over') return { type: 'continue' }
   const { fold, check, call, raise } = view.legal
-  // Each decision gets a little mood, and now and then a bluff.
-  const strength = Math.random() < 0.06 ? 0.85 : handStrength(view.yourHole, view.board) + (Math.random() - 0.5) * 0.18
+  const you = view.seats.find((seat) => seat.toAct)
+  const stack = you?.chips ?? 0
+  const spent = you?.committed ?? 0
+  const preflop = view.board.length === 0
+  // Each decision gets a little mood, and now and then a bluff. A bluff is a small bet, never a stack.
+  const honest = handStrength(view.yourHole, view.board) + (Math.random() - 0.5) * 0.12
+  const strength = Math.random() < 0.06 ? 0.85 : honest
+  // The share of the hand's starting stack that is in once `more` goes in.
+  const share = (more: number) => (more + spent) / Math.max(1, stack + spent)
+  const brave = (more: number) => honest >= nerve(share(more), preflop)
+  const street = raise ? raise.maxTo - stack : 0
   const size = () => {
-    if (!raise) return 0
-    const aim = raise.minTo + Math.round((view.pot * (0.4 + Math.random() * 0.7)) / 10) * 10
-    return Math.max(raise.minTo, Math.min(raise.maxTo, aim))
+    if (!raise) return null
+    const aim = raise.minTo + Math.round((view.pot * (0.3 + Math.random() * 0.5)) / 10) * 10
+    const to = Math.max(raise.minTo, Math.min(raise.maxTo, aim))
+    if (brave(to - street)) return to
+    return brave(raise.minTo - street) || share(raise.minTo - street) <= 0.12 ? raise.minTo : null
   }
   if (check) {
-    if (raise && strength > 0.62) return { type: 'raise', to: size() }
+    const to = strength > 0.62 ? size() : null
+    if (to !== null) return { type: 'raise', to }
     return { type: 'check' }
   }
   if (call !== null) {
-    if (raise && strength > 0.8) return { type: 'raise', to: size() }
+    const to = strength > 0.84 && Math.random() < 0.7 ? size() : null
+    if (to !== null) return { type: 'raise', to }
     const odds = call / Math.max(1, view.pot + call)
-    if (strength > odds + 0.08 || call <= view.bb / 2) return { type: 'call' }
+    if (call <= view.bb / 2 || (strength > odds + 0.12 && brave(call)) || (strength > odds + 0.12 && share(call) <= 0.1)) return { type: 'call' }
     if (fold) return { type: 'fold' }
     return { type: 'call' }
   }
@@ -226,6 +258,13 @@ function signal(view: SignalView): GameAction | null {
       if (own > 0 && score > best.score) best = { word, count: Math.min(3, own), score }
     }
     if (best.word) return { type: 'clue', word: best.word, count: best.count }
+    // No theme fits: a word that brings one of ours to mind, and nobody else's.
+    const linked = shuffled(SPOKEN)
+      .filter(([word]) => !THEMES[word] && open(word))
+      .map(([word, tiles]) => ({ word, hits: covered.filter((tile) => tiles.has(tile.text.toLowerCase())) }))
+      .filter(({ hits }) => hits.length > 0 && hits.every((tile) => tile.owner === view.yourTeam))
+      .sort((a, b) => b.hits.length - a.hits.length)[0]
+    if (linked) return { type: 'clue', word: linked.word, count: Math.min(3, linked.hits.length) }
     // Nothing fits well: take the theme that touches the most of our words, even at a risk.
     let loose = { word: '', own: 0 }
     for (const [word, list] of Object.entries(THEMES)) {
@@ -249,6 +288,15 @@ function signal(view: SignalView): GameAction | null {
   return null
 }
 
+/** Things to say about anything in a category, for when the good words are gone. */
+const VAGUE: Record<string, string[]> = {
+  animals: ['creature', 'wildlife', 'nature', 'species', 'alive', 'documentary', 'outdoors', 'habitat', 'instinct', 'living'],
+  food: ['tasty', 'yummy', 'delicious', 'hungry', 'meal', 'bite', 'flavor', 'menu', 'edible', 'plate'],
+  jobs: ['career', 'paycheck', 'shift', 'skills', 'training', 'busy', 'hired', 'experience', 'professional', 'workday'],
+  places: ['visit', 'travel', 'photos', 'postcard', 'somewhere', 'location', 'trip', 'explore', 'arrive', 'destination'],
+  sports: ['compete', 'score', 'athlete', 'practice', 'winner', 'rules', 'sweat', 'talent', 'season', 'champion'],
+}
+
 function blank(view: BlankView): GameAction | null {
   if (view.phase === 'over') return null
   const category = IMPOSTER_CATEGORIES.find((item) => item.name === view.category)
@@ -258,43 +306,49 @@ function blank(view: BlankView): GameAction | null {
   const heard = new Set(view.players.flatMap((player) => [...(player.past ?? []), ...(player.clue ? [player.clue] : [])]))
   const now = new Set(view.players.map((player) => player.clue).filter(Boolean))
   const mine = new Set(view.players.find((player) => player.you)?.past ?? [])
-  // The Imposter's best guess at the word: the one whose usual clues match what's been said.
-  const likely = () => {
-    const scored = category.words.map((word) => ({ word, score: cluesFor(category.id, word).filter((clue) => heard.has(clue)).length + Math.random() * 0.5 }))
-    return scored.sort((a, b) => b.score - a.score)[0]?.word ?? category.words[0]
+  // Category words, best match first for what has been said.
+  const ranked = () =>
+    category.words
+      .map((word) => ({ word, score: cluesFor(category.id, word).filter((clue) => heard.has(clue)).length + Math.random() * 0.5 }))
+      .sort((a, b) => b.score - a.score)
+      .map((item) => item.word)
+  // The Imposter reads the table the way a person does: sometimes right, often close. The bots
+  // share one list of clues, so always taking the best match would name the word every time.
+  const reads = (chance: number) => {
+    const words = ranked()
+    return (Math.random() < chance ? words[0] : pickOne(words.slice(1, 5))) ?? category.words[0]
   }
   const secret = view.word?.toLowerCase() ?? null
   if (view.canHint) {
     // Players say something that fits the word. The Imposter says something that fits its guess.
     // First a word nobody has said; at a big table the list runs short, so then one somebody
-    // else said in an earlier round, which still fits; last, a word for something else.
-    const target = secret ?? likely()
-    const fits = cluesFor(category.id, target)
+    // else said in an earlier round, which still fits; last, something true of the whole
+    // category. The Imposter opens with one of those when there is nothing to go on yet.
+    const vague = shuffled(VAGUE[category.id] ?? []).filter((clue) => !now.has(clue) && !mine.has(clue) && clue !== secret)
+    const fits = secret || heard.size > 0 ? cluesFor(category.id, secret ?? reads(0.55)) : []
     const fresh = fits.filter((clue) => !heard.has(clue))
     const echo = fits.filter((clue) => !now.has(clue) && !mine.has(clue))
-    const stray = () => {
-      for (const other of shuffled(category.words)) {
-        const options = cluesFor(category.id, other).filter((clue) => !heard.has(clue) && clue !== secret)
-        if (options.length > 0) return pickOne(options)
-      }
-      return undefined
-    }
-    const word = pickOne(fresh) ?? pickOne(echo) ?? stray()
+    const word = pickOne(fresh) ?? pickOne(echo) ?? vague[0]
     if (word) return { type: 'hint', word }
   }
   if (view.canVote) {
     const others = view.players.filter((player) => !player.you)
     if (secret) {
-      // A clue that doesn't fit the word is the giveaway, most of the time.
-      const fits = new Set(cluesFor(category.id, secret))
-      const odd = others.filter((player) => player.clue && !fits.has(player.clue))
-      const pick = Math.random() < 0.75 ? pickOne(odd) ?? pickOne(others) : pickOne(others)
-      if (pick) return { type: 'pick', target: pick.id }
+      // A clue that belongs to some other word is the giveaway. One the bot doesn't know is only
+      // a little odd: people say plenty of fair things that are not on its list.
+      const right = new Set(cluesFor(category.id, secret))
+      const wrong = new Set(category.words.flatMap((word) => cluesFor(category.id, word)))
+      const suspicion = (player: BlankView['players'][number]) => {
+        const said = [...player.past, ...(player.clue ? [player.clue] : [])]
+        return said.reduce((sum, clue) => sum + (right.has(clue) ? 0 : wrong.has(clue) ? 1 : 0.25), 0) + Math.random() * 0.9
+      }
+      const scored = others.map((player) => ({ player, score: suspicion(player) })).sort((a, b) => b.score - a.score)
+      if (scored[0]) return { type: 'pick', target: scored[0].player.id }
     }
     const other = pickOne(others)
     if (other) return { type: 'pick', target: other.id }
   }
-  if (view.canGuess) return { type: 'guess', word: likely() }
+  if (view.canGuess) return { type: 'guess', word: reads(0.4) }
   return null
 }
 

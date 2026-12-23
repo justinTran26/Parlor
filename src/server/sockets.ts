@@ -2,13 +2,28 @@ import type { Server } from 'node:http'
 import { WebSocketServer, type WebSocket } from 'ws'
 import type { GameAction, GameId } from '../shared/actions'
 import { gameById, GAMES } from '../shared/games/catalog'
+import type { SignalState } from '../shared/games/signal'
 import type { ClientMessage, Pace, ServerMessage } from '../shared/protocol'
 import { chooseAction } from './bots'
-import { commit, disconnect, joinShared, peekShared, present, resume, shareTable, takeBotTurn, takeOverSeats, type Room } from './room'
+import { addressOf, MAX_MESSAGE, MAX_MISSES, MAX_SOCKETS, MAX_TABLES, messageLimit, perMinute } from './guard'
+import { commit, disconnect, joinShared, NO_TABLE, peekShared, present, resume, shareTable, takeBotTurn, takeOverSeats, type Room } from './room'
 import { readRoom } from './store'
 import { facets, settle, think, type Facets } from './tempo'
 
 const sockets = new Map<WebSocket, { token: string; code: string; epoch: number; playerId: string }>()
+/**
+ * When each player's page last said it was there. A connection can die without either side being
+ * told (a lost signal, a phone that went to sleep), so a page that goes quiet is let go, and the
+ * usual minute until a bot takes the seat counts from the last time it was heard.
+ */
+const heard = new Map<WebSocket, { at: number; hidden: boolean }>()
+/** The page checks in every 10 seconds. Browsers slow hidden pages to about once a minute. */
+export const QUIET_MS = 25_000
+export const HIDDEN_QUIET_MS = 75_000
+const addresses = new Map<WebSocket, string | null>()
+const misses = perMinute(MAX_MISSES)
+const opened = perMinute(MAX_TABLES)
+const TOO_MANY = 'Too many tries. Wait a minute, then try again.'
 const botTimers = new Map<string, ReturnType<typeof setTimeout>>()
 const seen = new Map<string, number>()
 const botFailures = new Map<string, { version: number; count: number }>()
@@ -36,11 +51,19 @@ export function botTurn(room: Room) {
   const game = gameById(room.gameId)
   const dealOn = onlyWatching(room)
   for (const seat of room.seats) {
-    if (!seat.bot) continue
+    if (!seat.bot || personGuesses(room)) continue
     const action = chooseAction(game.view(room.state, seat.id))
     if (action && (action.type !== 'continue' || dealOn)) return { id: seat.id, action }
   }
   return null
+}
+
+/** True while a Codeword team with a person guessing is guessing: the bots on it leave the board to them. */
+function personGuesses(room: Room) {
+  if (room.gameId !== 'signal') return false
+  const state = room.state as Pick<SignalState, 'phase' | 'turn' | 'teams' | 'leads'>
+  if (state.phase !== 'guess') return false
+  return room.seats.some((seat) => !seat.bot && state.teams[state.turn].includes(seat.id) && state.leads[state.turn] !== seat.id)
 }
 
 /** True between poker hands when every person at the table is out of chips. Never at the end of a match. */
@@ -147,6 +170,33 @@ function bind(socket: WebSocket, room: Room, token: string, playerId: string, ep
   sockets.set(socket, { token, code: room.code, epoch, playerId })
   send(socket, { type: 'hello', playerId, token })
   publish(room, true)
+  // They left while the table was still finding their seat: the close came too early to count.
+  if (socket.readyState !== socket.OPEN) gone(socket)
+}
+
+/** A socket has closed. If it was the player's last one, their seat is marked as left. */
+function gone(socket: WebSocket) {
+  const meta = sockets.get(socket)
+  const last = heard.get(socket)
+  sockets.delete(socket)
+  heard.delete(socket)
+  addresses.delete(socket)
+  if (!meta) return
+  const still = [...sockets.values()].some((item) => item.token === meta.token)
+  if (still) return
+  const quiet = last && Date.now() - last.at >= QUIET_MS ? last.at : undefined
+  void disconnect(meta.token, meta.epoch, quiet)
+    .then((room) => {
+      if (room) publish(room)
+    })
+    .catch((error) => console.error(error))
+}
+
+/** Lets go of pages that have stopped checking in. Closing one marks its seat as left. */
+export function dropQuiet(now = Date.now()) {
+  for (const [socket, last] of heard) {
+    if (now - last.at >= (last.hidden ? HIDDEN_QUIET_MS : QUIET_MS)) socket.terminate()
+  }
 }
 
 function closeTable(code: string, message: string) {
@@ -163,9 +213,16 @@ function closeTable(code: string, message: string) {
 }
 
 async function route(socket: WebSocket, message: ClientMessage) {
+  const address = addresses.get(socket) ?? null
   if (message.type === 'peek') {
     const code = typeof message.code === 'string' ? message.code : ''
-    send(socket, { type: 'peeked', code, ...(await peekShared(code)) })
+    if (misses.full(address)) {
+      send(socket, { type: 'peeked', code, error: TOO_MANY })
+      return
+    }
+    const found = await peekShared(code)
+    if (found.error === NO_TABLE) misses.add(address)
+    send(socket, { type: 'peeked', code, ...found })
     return
   }
   if (message.type === 'create' || message.type === 'join' || message.type === 'resume') {
@@ -174,6 +231,11 @@ async function route(socket: WebSocket, message: ClientMessage) {
         send(socket, { type: 'error', message: 'Pick a game.' })
         return
       }
+      if (opened.full(address)) {
+        send(socket, { type: 'error', message: TOO_MANY })
+        return
+      }
+      opened.add(address)
       const created = await shareTable(message.game as GameId, message.name, message.seats, message.bots, message.category, message.role, message.pace, message.chips)
       if ('error' in created) {
         send(socket, { type: 'error', message: created.error })
@@ -184,8 +246,13 @@ async function route(socket: WebSocket, message: ClientMessage) {
       return
     }
     if (message.type === 'join') {
+      if (misses.full(address)) {
+        send(socket, { type: 'error', message: TOO_MANY })
+        return
+      }
       const joined = await joinShared(message.code, message.name)
       if ('error' in joined) {
+        if (joined.error === NO_TABLE) misses.add(address)
         send(socket, { type: 'error', message: joined.error })
         return
       }
@@ -245,16 +312,36 @@ async function sync() {
   }
 }
 
-export function attachSockets(http: Server) {
+export function attachSockets(http: Server, { onVercel = false } = {}) {
   if (!watching) {
     watching = true
     setInterval(() => {
       void sync().catch((error) => console.error(error))
     }, 700)
+    setInterval(() => dropQuiet(), 5000)
   }
-  const wss = new WebSocketServer({ server: http })
-  wss.on('connection', (socket) => {
+  const wss = new WebSocketServer({ server: http, maxPayload: MAX_MESSAGE })
+  wss.on('connection', (socket, request) => {
+    // Without a listener, one broken message would stop the server for every table.
+    socket.on('error', (error) => console.error(`Socket closed: ${error.message}`))
+    const address = addressOf(request, onVercel)
+    if (address !== null && [...addresses.values()].filter((item) => item === address).length >= MAX_SOCKETS) {
+      socket.close(1013, 'Too many connections')
+      return
+    }
+    addresses.set(socket, address)
+    const allowed = messageLimit()
+    let refused = 0
+
     socket.on('message', (raw) => {
+      if (!allowed()) {
+        refused += 1
+        if (refused === 1) send(socket, { type: 'error', message: 'Slow down a moment.' })
+        // Nobody taps this fast.
+        if (refused > 200) socket.close(1008, 'Too many messages')
+        return
+      }
+      refused = 0
       let message: ClientMessage
       try {
         message = JSON.parse(String(raw)) as ClientMessage
@@ -262,6 +349,17 @@ export function attachSockets(http: Server) {
         send(socket, { type: 'error', message: 'Bad message.' })
         return
       }
+      if (!message || typeof message !== 'object') {
+        send(socket, { type: 'error', message: 'Bad message.' })
+        return
+      }
+      if (message.type === 'ping') {
+        heard.set(socket, { at: Date.now(), hidden: message.hidden === true })
+        send(socket, { type: 'pong' })
+        return
+      }
+      const last = heard.get(socket)
+      if (last) last.at = Date.now()
       void route(socket, message).catch((error) => {
         console.error(error)
         const text = error instanceof Error && error.message === 'The table is busy.' ? error.message : 'Something went wrong at the table.'
@@ -269,17 +367,6 @@ export function attachSockets(http: Server) {
       })
     })
 
-    socket.on('close', () => {
-      const meta = sockets.get(socket)
-      sockets.delete(socket)
-      if (!meta) return
-      const still = [...sockets.values()].some((item) => item.token === meta.token)
-      if (still) return
-      void disconnect(meta.token, meta.epoch)
-        .then((room) => {
-          if (room) publish(room)
-        })
-        .catch((error) => console.error(error))
-    })
+    socket.on('close', () => gone(socket))
   })
 }

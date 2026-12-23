@@ -4506,6 +4506,434 @@ function cluesFor(category, word2) {
   return (BY_CATEGORY[category]?.[word2] ?? "").split(" ").filter(Boolean);
 }
 
+// src/server/associations.ts
+var LINES2 = `
+africa: continent safari sahara desert egypt kenya nigeria savanna lion elephant jungle heat
+agent: spy bond secret undercover fbi cia estate actor representative broker smith espionage
+air: breath oxygen sky wind atmosphere breathe balloon conditioner lungs jordan flight oxygen
+alien: ufo extraterrestrial martian space foreigner invader green mars planet et saucer abduction galaxy
+alps: mountain switzerland swiss ski skiing snow austria range peak europe hiking altitude climbing
+amazon: river rainforest jungle brazil online shopping delivery bezos package warrior tribe prime
+ambulance: emergency siren paramedic hospital medical rescue vehicle injury accident doctor
+america: country continent usa states eagle freedom columbus captain nation patriotic washington yankee
+angel: heaven wings halo christmas religion holy cherub guardian harp demon bible divine saint
+antarctica: continent cold penguin south ice pole frozen snow freezing glacier arctic desert
+apple: fruit iphone mac computer newton pie orchard red technology teacher cider eden macintosh jobs
+arm: limb body elbow weapon hand shoulder sleeve muscle wrist bicep flex robot
+atlantis: underwater myth lost city island sunken legend ocean mythology plato mermaid sunk
+australia: country continent kangaroo sydney koala outback island down aussie melbourne vegemite marsupial
+aztec: mexico ancient civilization pyramid empire sacrifice tribe maya indigenous montezuma history
+back: spine front rear behind return ache reverse body massage backpack shoulder pain
+ball: sphere round soccer basketball football sport throw bounce kick toy cinderella dance tennis bowling catch
+band: music rock group concert ring rubber musician beatles drummer wedding guitar metal elastic album
+bank: money river finance loan vault cash robbery account savings deposit teller piggy atm investment
+bar: drink pub alcohol beer chocolate tavern bartender gold prison cocktail lawyer soap gym saloon
+bark: dog tree woof puppy wood trunk loud growl canine sound oak
+bat: vampire baseball cave animal nocturnal wings batman cricket flying mammal halloween night swing dracula gotham
+battery: power energy charge electricity assault electric phone acid voltage duracell alkaline
+beach: sand sea ocean ocean summer vacation sunbathing coast shore waves holiday swimming sunscreen seaside
+bear: grizzly polar animal teddy honey hibernate mammal forest brown claw panda cub market carry
+beat: rhythm drum defeat music win heart hit rapper tempo victory pulse whisk
+bed: sleep mattress bedroom pillow furniture nap blanket dream rest tired flower river
+beijing: city china capital asia olympics chinese forbidden asian
+bell: ring church phone liberty school chime sound jingle taco door noise tower
+belt: pants waist buckle clothing leather karate asteroid seat accessory black clothes conveyor
+berlin: city germany capital wall europe german cold european
+bermuda: triangle shorts island atlantic mystery disappearance caribbean ocean
+berry: fruit straw blue black jam bush chuck sweet halle juice smoothie
+bill: money gates invoice clinton payment duck restaurant law pay dollar beak murray price
+block: lego brick stop neighborhood wood defense cube city writer tackle building obstacle minecraft
+board: chess game wood surf directors plank meeting chalk skate surfing monopoly ship company
+bolt: lightning usain screw nut thunder lock fast runner hardware electricity sprinter metal
+bomb: explosion explosive weapon nuclear war atomic explode detonate grenade blast hiroshima dynamite
+bond: james spy glue agent investment finance chemistry friendship chemical film paper family tie
+boom: explosion noise loud bang sonic blast sound crash explode thunder microphone
+boot: shoe footwear foot cowboy computer leather kick hiking rain winter italy car start clothing
+bottle: drink water wine glass beer baby container genie plastic cork message soda
+bow: arrow archery violin ribbon archer weapon present hood hunger cupid tie weapon hair ship gift
+box: cardboard container package fight cube present fighting square carton cereal pandora crate storage gift
+bridge: river crossing london golden gate brooklyn cards troll span nose architecture dental arch
+brush: hair teeth paint painting comb art tooth painter bristles cleaning artist dentist
+buck: deer dollar money male antler animal rodeo rabbit cash hunting stag
+buffalo: wings bison animal york bill city herd plains mammal horns stampede
+bug: insect computer software error glitch beetle spy annoy volkswagen pest ladybug virus creepy
+bugle: trumpet army military brass instrument horn music morning reveille snack
+button: shirt press push coat elevator clothing belly click fastener cute sew
+calf: cow leg baby muscle animal veal farm golden body bull bovine
+canada: country maple hockey north toronto moose syrup ottawa polite vancouver mountie beaver
+cap: hat baseball head headwear limit bottle clothing wear beret graduation
+capital: city letter money punishment london paris finance uppercase investment washington main
+car: vehicle drive automobile road driving wheel engine ford toyota garage traffic motor transportation race ferrari
+card: poker credit birthday ace deck game greeting magic hallmark playing joker valentine
+carrot: vegetable rabbit orange bunny food stick snowman healthy eyesight cake root salad
+casino: gambling vegas gamble poker roulette betting chips slots money monaco bet dealer
+cast: actor broken plaster movie fishing spell film bone actors throw theatre arm crew
+cat: feline pet animal kitten meow whiskers purr dog garfield lion litter mammal
+cell: prison phone jail biology mobile body mitochondria membrane prisoner blood science organism
+centaur: horse mythology greek mythical half myth creature fantasy chiron legend archer
+center: middle core shopping central basketball community centre heart bullseye mall
+chair: seat furniture sit wood office desk rocking throne musical electric sitting stool
+change: coins money transform coin different obama alter clothes climate evolve pennies adjust
+charge: electricity battery credit phone attack price fee bull cavalry electric cost lawsuit crime
+check: chess bank money mark payment inspect restaurant verify hockey tick paycheck pattern
+chest: treasure body pirate torso breast drawers heart box rib lungs muscle furniture
+chick: bird baby girl egg hen easter farm yellow hatch chicken peep animal
+china: country asia porcelain beijing wall dishes panda asian chinese dragon plates shanghai rice
+chocolate: candy sweet cocoa cake dessert hershey brown valentine dark milk wonka easter bar truffle
+church: religion pray priest christian religious steeple god wedding jesus prayer sunday worship cathedral
+circle: round shape geometry ring radius loop wheel pi sphere diameter crop circumference
+cliff: edge mountain fall steep drop jump rock precipice climbing hanger dover ledge
+cloak: cape invisibility vampire potter wizard dagger clothing harry garment disguise robe
+club: golf nightclub dance sandwich caveman weapon baby party seal cards nightlife suit disco
+code: computer programming secret software morse password hacker cipher programmer vinci python spy encryption
+cold: winter ice flu freezing sick temperature war chilly sneeze illness frozen virus weather shiver
+comic: superhero marvel funny strip book batman comedian cartoon humor stand garfield laugh
+compound: chemistry chemical interest word mixture molecule element fracture fortress bow
+concert: music band live singer performance stage musician orchestra ticket show stadium tour
+conductor: train orchestra electricity music metal baton copper musician electric maestro
+contract: legal lawyer agreement sign signature deal business document job law binding killer
+cook: chef food kitchen recipe captain meal bake oven dinner fry restaurant
+copper: metal penny wire element police brown coin cop orange statue brass
+cotton: fabric candy clothing plant white shirt fluffy soft fiber field cloth wool textile
+court: judge tennis basketball law legal justice supreme lawyer trial king jury royal
+cover: book blanket hide album magazine hidden protection song insurance lid shelter undercover
+crane: bird construction origami frasier lift heavy machine building machinery neck
+crash: accident car stock computer cymbal bandicoot collision plane loud wreck boom market
+cricket: insect sport bat england chirp jiminy bug wicket india noise bowler game
+cross: church jesus religion christian angry red crucifix christ mad crucifixion plus vampire
+crown: king queen royal royalty jewels monarchy tooth prince head royalty gold tiara monarch dentist
+cycle: bike bicycle wheel washing motor moon repeat menstrual loop pedal ride laundry
+czech: republic prague european europe country slovakia bohemia beer
+dance: ballet tango music disco party salsa waltz prom move ballroom dj ballerina
+date: calendar fruit romance romantic day dinner time valentine dating couple appointment love
+day: night sun time light week morning calendar sunny monday hours
+death: grave funeral die reaper dead cemetery murder kill end skull tombstone fatal grim
+deck: cards ship poker boat patio hall porch wood shuffle cards punch
+degree: university temperature college angle diploma graduation celsius bachelor education graduate geometry thermometer
+diamond: jewel ring gem wedding engagement jewelry baseball expensive carat gemstone suit shape hardest
+dice: gambling gamble game monopoly roll cube craps casino luck yahtzee chance chop random
+dinosaur: extinct jurassic prehistoric fossil rex barney reptile ancient raptor extinction meteor
+disease: illness sick virus sickness infection cancer plague epidemic medical ill flu contagious
+doctor: medicine hospital medical physician who house surgeon health nurse sick stethoscope patient
+dog: pet puppy animal canine bark hot labrador poodle bulldog leash woof wolf snoop
+draft: beer military wind rough basketball sketch army nba breeze essay conscription
+dragon: fire mythical fantasy fly medieval monster knight smaug mythology thrones breath scales komodo
+dress: clothing wedding clothes gown skirt bride women wear prom fashion woman formal
+drill: dentist tool army oil hole military practice sergeant power construction hammer exercise
+drop: fall rain bass water tear liquid gravity gum droplet spill eye
+duck: donald bird quack rubber animal pond daffy goose water feathers mallard waterfowl
+dwarf: snow short gnome small little gimli planet fantasy beard mining tiny pluto
+eagle: bird bald american golf america national philadelphia talon predator feather patriotic soar
+egypt: country pyramid pharaoh cairo nile africa sphinx desert mummy cleopatra sand ancient
+embassy: ambassador foreign diplomat diplomatic government country consulate visa politics asylum
+engine: car motor train steam machine power search vehicle google locomotive mechanic fuel
+england: country london british queen britain tea europe english football soccer royal uk
+europe: continent france eu germany spain italy european union euro countries
+eye: see vision sight look blue pupil face optical body storm glasses iris cyclops needle
+face: head mask nose makeup clock smile facebook expression emoji body beard mirror portrait
+fair: carnival just ferris equal rides justice festival market light amusement lady
+fall: autumn season trip leaves drop waterfall gravity october november stumble leaf tumble
+fan: cool cooling supporter air blow hot sports football cheer wind admirer spectator ceiling
+fence: sword picket garden barrier white gate stolen neighbor wood wall yard border tom
+field: football farm grass baseball meadow crops magnetic corn soccer farmer wheat sport
+fighter: boxer jet boxing plane ali warrior street mma pilot rocky karate combat
+figure: number shape action ice skating body statistics skater drawing model shape
+file: folder cabinet computer nail document paper office manicure data organize pdf tool
+film: movie cinema camera hollywood director theater photograph photography actor kodak spielberg
+fire: hot flame burn heat red smoke camp element flames boss ash match ashes
+fish: ocean sea swim salmon tuna water nemo animal gills chips aquarium bait sushi goldfish
+flute: instrument music wind magic woodwind champagne musical orchestra tune
+fly: insect bird wings airplane bug superman soar pest zipper buzz spider
+foot: toe body shoe leg inch measurement ankle sock length heel measure hobbit
+force: star wars gravity power jedi push physics police newton yoda strength air
+forest: trees woods nature jungle gump green rain black wood wilderness deforestation robin
+fork: spoon knife eating utensil cutlery food road silverware eat kitchen pitch
+france: country paris french europe wine baguette eiffel cheese croissant napoleon
+game: play monopoly thrones chess video fun board nintendo football controller sport hunting
+gas: fuel petrol helium oxygen car state station methane stove solid natural
+genius: einstein smart intelligent brain brilliant clever iq intelligence prodigy gifted
+germany: country berlin beer europe munich german sausage bratwurst oktoberfest
+ghost: spirit halloween haunted scary spooky casper boo haunt busters pacman dead phantom sheet
+giant: big large huge tall beanstalk enormous jack gigantic york panda andre
+glass: window mirror transparent drink wine clear cup fragile slipper broken stained shatter sand
+glove: hand baseball boxing winter mitten michael fingers latex warm surgeon love fingers
+gold: metal silver olympics medal treasure rich jewelry yellow leprechaun midas element rush expensive
+grace: amazing kelly prayer elegance elegant dinner period hopper hymn graceful will
+grass: green lawn field yard mow cow plant blade garden golf hay mower
+greece: country athens ancient europe zeus mythology olympics plato feta democracy sparta
+green: color grass environment envy colour lantern leaf go golf kermit vegetable hulk
+ground: earth floor dirt coffee soil hog land beef electricity grounded underground
+ham: pig pork sandwich meat hamlet swiss bacon easter food cheese
+hand: finger palm body wrist fingers glove shake five wave writing holding clap
+hawk: bird tony predator prey bird skateboard feathers falcon talon raptor stephen
+head: brain skull hair boss neck body hat leader ache face potato lettuce
+heart: love valentine organ blood romance beat attack broken cards pump emotion suit
+helicopter: chopper blades propeller vehicle flight apache flying rotor aircraft pilot hover
+himalayas: mountain everest nepal mountains tibet asia yeti climbing range peak sherpa
+hole: golf dig donut doughnut black pit empty shovel button digging bullet
+hollywood: movie movies film california celebrity actor cinema famous angeles celebrities sign
+honey: bee sweet bees bear pooh hive nectar sugar sticky darling pooh mustard
+hood: robin neighborhood car hoodie ghetto riding red jacket little engine clothing
+hook: captain pirate fish fishing peter pan boxing line hang coat crochet punch
+horn: unicorn rhino car instrument trumpet french devil bull music brass honk rhinoceros viking
+horse: animal ride saddle cowboy farm pony race stallion jockey gallop mammal trojan equestrian mare
+horseshoe: luck lucky iron blacksmith crab game magnet throw metal
+hospital: doctor nurse sick surgery medical patient medicine emergency building health birth
+hotel: building room motel monopoly vacation travel california stay hilton inn lobby suite marriott
+ice: cold frozen water skate hockey winter cube freeze age glacier slippery vanilla
+ice cream: dessert cone sundae vanilla scoop sweet summer jerry dairy gelato frozen cold
+india: country curry asia taj gandhi delhi elephant hindu bollywood cow mumbai asian
+iron: metal man clothes element steel wrinkles golf shirt laundry wrinkle age mineral
+ivory: elephant tusk white piano coast africa tooth soap bone keys poach
+jack: car beanstalk cards jill jumping sparrow face tire card frost black ripper
+jam: traffic jelly toast bread basketball strawberry fruit spread peanut preserve breakfast pearl
+jet: plane fast airplane lag flight ski private fighter engine airline sky york
+jupiter: planet god roman gas storm largest zeus biggest solar astronomy
+kangaroo: animal hop jump pouch marsupial joey boxing bounce outback mammal roo hopping
+ketchup: tomato condiment sauce mustard fries red heinz burger hamburger
+key: piano door unlock music house open map florida keyboard car answer janitor
+kid: child goat young children baby joke son billy toddler joking youth
+king: ruler royal arthur chess monarch throne burger prince monarchy royalty elvis kong castle
+kiwi: fruit bird zealand green fuzzy new flightless
+knife: sharp stab cut blade weapon utensil murder cutlery kitchen butcher butter silverware dagger
+knight: armor sword medieval chess horse arthur dark lancelot shining armour round castle joust
+lab: science experiment dog chemistry scientist research retriever dexter beaker test
+lap: race sit santa track running swim computer dance run swimming circuit
+laser: beam pointer red surgery light tag cat printer light hair weapon
+lawyer: law legal attorney suit judge legal prosecutor courtroom trial defense sue
+lead: pencil metal heavy leader dog guide poisoning element front leash follow
+lemon: sour citrus yellow fruit lime juice lemonade tart acidic zest
+leprechaun: irish ireland rainbow lucky shamrock patrick clover charms elf
+life: death living biology birth board alive cereal existence born live
+light: lamp bulb sun bright feather dark saber lightbulb edison weight heavy photon
+limousine: prom vehicle rich fancy long wedding luxury celebrity stretch chauffeur transportation
+line: queue wait straight fishing geometry conga draw wait point ruler
+link: chain zelda sausage url nintendo connection connect internet cuff hyperlink missing
+lion: king animal cat simba roar mane pride africa narnia jungle zoo predator savanna
+litter: trash garbage cat puppies kittens rubbish box recycle kitty pollution waste
+loch ness: monster scotland lake nessie scottish myth legend
+lock: key door safe security padlock hair wrestling canal bike secure safe combination
+log: wood tree fire lumber cabin captain timber lumberjack math diary journal
+london: city england british capital thames bridge britain underground olympics sherlock
+luck: fortune clover irish gambling chance shamrock fortunate rabbit coincidence superstition fate
+mail: letter postman stamp email envelope armor package delivery letters chain spam
+mammoth: extinct woolly ice elephant prehistoric tusk huge big large
+maple: syrup leaf canadian pancakes tree sugar pancake wood toronto
+marble: stone statue game round sculpture countertop greek cake rock table glass
+march: month spring april band madness protest walk soldiers parade army ides
+mass: church weight catholic physics priest sunday heavy density science gravity volume
+match: tennis fire tinder light burn pair flame soccer dating same sport
+mercury: planet freddie thermometer hot element liquid metal queen poison temperature messenger
+mexico: country taco spanish tequila cancun burrito border sombrero nachos hispanic latin
+microscope: science small tiny scientist magnify biology bacteria lens magnification cells zoom
+millionaire: rich money wealthy lottery wealth billionaire slumdog gates lucky
+mine: gold coal yours diamond explosive dwarves explosion possession shaft craft canary
+mint: fresh gum breath green coin money toothpaste leaf julep peppermint coins candy
+missile: rocket nuclear weapon war bomb launch explosion cuban explosive korea warhead
+model: fashion runway beautiful car airplane catwalk tyra train supermodel thin photo miniature
+mole: animal chemistry skin blind spy burrow underground avogadro digging rodent whack freckle
+moon: sun lunar armstrong astronaut night tide apollo werewolf cheese eclipse full crater
+moscow: city russia capital russian kremlin red cold soviet putin
+mount: everest climb horse rushmore mountain fuji ride climbing vesuvius saddle
+mouse: computer cheese mickey rodent animal cat rat trap click minnie jerry small pointer
+mouth: teeth lips tongue kiss eat talk speak river face speech chew smile body
+mug: coffee cup tea beer face drink steal shot rob robbery cocoa
+nail: hammer finger manicure polish wood toe jesus metal pound carpenter coffin
+needle: haystack sew thread sewing sharp injection knitting compass syringe vaccine tattoo pine
+net: fishing tennis basketball fish catch butterfly hockey goal soccer volleyball profit
+new york: city statue yankees manhattan broadway state apple brooklyn liberty skyline
+night: dark day moon stars sleep evening bedtime darkness owl midnight nocturnal
+ninja: japanese warrior stealth turtle sneaky black assassin karate turtles stealthy samurai
+note: music piano paper write post reminder sticky musical message letter pad
+novel: book read author writer fiction reading writing literature romance new literary
+nurse: doctor medical shark medicine florence patient health baby sick care
+nut: squirrel almond peanut cashew walnut crazy allergy snack pecan macadamia acorn
+octopus: tentacles eight ocean animal legs arms ink squid tentacle garden
+oil: petroleum texas gas black slick olive vegetable greasy fuel painting saudi grease
+olive: green martini popeye greek garden pizza branch italian mediterranean peace
+olympus: zeus god gods greek mythology mountain camera greece hercules hera
+opera: singer singing soap phantom sing fat music viking italian theatre italian soprano oprah
+orange: fruit color juice citrus carrot florida black colour tangerine vitamin
+organ: heart kidney liver music church instrument body donor lung transplant piano
+palm: tree hand tropical coconut beach pilot springs island reading psychic sunday
+pan: peter frying kitchen flute cooking neverland cook frying wok skillet
+pants: trousers jeans clothing legs clothes wear leg denim shorts trouser khaki
+paper: write scissors origami news newspaper writing tree printer page pencil document sheet
+parachute: skydive skydiving jump plane jumping fall landing drop airplane coldplay
+park: bench playground car picnic jurassic nature trees swing jurassic parking garage central
+part: piece hair actor role component section half some fraction portion
+pass: football exam test fail throw mountain hall skip gandalf quarterback permission succeed
+paste: glue copy tooth cut sticky tomato stick computer adhesive duplicate
+penguin: bird tuxedo antarctic linux south flightless arctic waddle animal batman publisher
+phoenix: arizona fire bird ashes rebirth joaquin city dumbledore flames mythical
+piano: music instrument keys keyboard mozart beethoven grand musical chopin billy
+pie: apple dessert pumpkin crust pastry cherry math chart pizza bakery thanksgiving bake
+pilot: airplane plane fly captain airline flight television cockpit show episode aviator
+pin: bowling needle sharp sewing wrestling password bank grenade tack number brooch
+pipe: smoke plumber plumbing smoking water mario tobacco sherlock popeye lead
+pirate: ship treasure parrot sparrow captain blackbeard arrr sea plunder patch booty sail
+pistol: gun weapon shoot firearm bullet duel revolver cowboy western holster
+pit: bull peach deep armpit cherry stop orchestra bottomless snake seed avocado
+pitch: baseball throw black sales tent soccer football tone music dark cricket
+plane: airport pilot flight airplane fly wings boeing travel geometry sky jumbo aircraft
+plastic: bag bottle recycle surgery barbie recycling synthetic fake credit lego material
+plate: dinner dish food tectonic home license baseball eat dishes kitchen dining
+platypus: duck australian animal bill weird egg mammal perry eggs beaver odd
+play: theater toy fun game actor broadway hamlet children theatre drama performance romeo
+plot: story garden conspiracy scheme graph land book narrative twist grave plan
+point: sharp finger tip score geometry power pencil dot needle direction
+poison: ivy toxic snake arsenic venom deadly cyanide juliet dangerous toxin skull murder
+pole: north flag vault polish santa south fireman telephone magnet fishing
+police: cop officer sting handcuffs cops siren arrest donut law badge crime enforcement
+pool: swim swimming billiards water chlorine cue lifeguard car swimmer summer dive
+port: wine ship harbor boat usb portugal dock left computer harbour sea
+post: office letter fence stamp blog malone facebook delivery goal message pole
+pound: money weight british dog hit currency hammer england sterling hashtag heavy
+press: news journalist button push newspaper media journalism iron reporter bench conference
+princess: leia disney diana royal castle peach frog tiara cinderella royalty ariel zelda
+pumpkin: halloween orange october spice carriage thanksgiving cinderella jack carve latte autumn
+pupil: student school eye learn learner class vision classroom iris education
+pyramid: egyptian giza pharaoh triangle ancient tomb scheme maya louvre mummy
+queen: elizabeth king royal chess monarch bee freddie royalty bohemian victoria monarchy drag
+rabbit: bunny carrot easter hop animal hat bugs ears alice fluffy burrow hare
+racket: tennis noise badminton sport squash loud racquet mafia
+ray: sun light manning sting beam sunshine stingray charles gun
+revolution: french american war rebellion guillotine history independence industrial change dance uprising
+ring: wedding finger marriage engagement boxing lord frodo gold phone hobbit jewelry sauron gollum
+robin: batman bird sidekick red williams hood breast scherbatsky hood
+robot: android machine metal wall artificial technology mechanical terminator cyborg machine transformers droid
+rock: stone paper music scissors roll hard boulder geology guitar dwayne mineral
+rome: city italy colosseum empire italian caesar pope capital ancient gladiator vatican
+root: plant beer square tree vegetable math origin ground dental canal underground
+rose: flower red thorn titanic love valentine bachelor romance petal garden pink
+roulette: russian gambling wheel gamble spin casino red betting bet
+round: circular circle ball golf bullet boxing sphere table shape globe
+row: boat line column paddle oar argue gently seats fight theater
+ruler: king measure inch length measurement school straight dictator inches monarch queen
+satellite: orbit space moon dish tv sputnik communication gps signal television
+saturn: planet ring rings space car god solar cassini astronomy
+scale: weight weigh fish music map measure balance reptile climb dragon justice libra
+school: education student learn class university fish bus teacher study lunch homework
+scientist: einstein experiment newton lab mad chemistry curie coat darwin physicist research
+scorpion: sting zodiac insect desert venom poison arachnid stinger scorpio king tail
+screen: computer television movie monitor tv window phone sun door display
+scuba diver: underwater ocean oxygen tank swim snorkel reef sea coral swimming
+seal: animal navy envelope stamp close wax circus sea mammal kiss lion
+server: waiter restaurant computer internet tennis waitress tray food network
+shadow: dark peter sun light black silhouette groundhog hedgehog follow shade
+shakespeare: hamlet romeo play playwright macbeth william bard poet theatre sonnet writer globe
+shark: jaws ocean fish teeth predator attack hammerhead sea animal fin loan tornado
+ship: boat titanic sail captain sea cruise anchor ocean pirate navy sailor battle
+shoe: foot nike sneaker lace cinderella heel footwear sneakers cobbler laces sole feet
+shop: store buy mall market retail grocery buying barber customer
+shot: gun vodka tequila basketball bullet vaccine drink doctor alcohol needle flu
+sink: kitchen bathroom water titanic drown faucet basin bath swim
+skyscraper: tall building empire dubai high city chicago burj manhattan
+slip: slide fall banana ice underwear pink trip wet paper
+slug: snail slow slimy bullet slime punch salt garden mollusk
+smuggler: han solo illegal criminal contraband border crime
+snow: white winter cold ski blizzard flake christmas jon weather skiing december sled
+snowman: frosty winter olaf carrot christmas cold frozen build december
+sock: foot shoe puppet feet clothing laundry clothes ankle wool stocking dobby
+soldier: army war military tin fight battle troops combat veteran marine private
+soul: spirit music mate food religion shoe heaven ghost afterlife devil body jazz
+sound: noise hear music loud audio ear volume silence listen barrier speaker
+space: nasa astronaut stars rocket galaxy universe trek planet orbit empty keyboard jam
+spell: magic wizard witch bee harry potter words magic magician hermione letters curse
+spider: web arachnid peter charlotte legs man eight insect creepy tarantula crawl parker
+spike: volleyball punch lee buffy sharp football drink hair cactus
+spine: book back backbone bone skeleton body vertebrae cactus nerves chiropractor
+spot: dog dalmatian leopard stain see dot location hot run stain
+spring: season flowers coil water april bouncy mattress easter blossom slinky bounce
+spy: james secret bond undercover cia detective espionage kids russian bourne disguise
+square: shape four geometry times dance equal pants cube box sides bob
+stadium: sports football baseball arena crowd soccer sport colosseum fans game wembley
+staff: wizard employees music gandalf stick workers employee magic cane moses
+star: sun wars sky hollywood space celebrity famous night twinkle trek astronomy patrick celebrity
+state: texas california florida ohio country government solid nation alaska utah liquid
+stick: wood hockey glue branch tree twig dog drum lacrosse fetch figure
+stock: market wall exchange broth soup share investment investor finance invest trading
+straw: drink hay camel scarecrow farm berry suck hat plastic milkshake
+stream: river water brook twitch creek netflix flow video internet
+strike: bowling baseball union lightning hit protest three labor out match
+string: guitar violin cheese yoyo theory instrument quartet kite puppet thread bikini
+sub: sandwich marine teacher underwater substitute submarine yellow replacement navy
+suit: tie tuxedo business cards armani formal spades law clothing barney james
+superhero: batman superman marvel cape comics avengers hero powers wonder hulk
+swing: playground set baseball golf dance jazz bat park tarzan children
+switch: light nintendo change flip swap trade electricity toggle button
+table: chair dinner furniture dining wood pool tennis eat periodic desk kitchen
+tablet: ipad pill computer medicine stone electronic aspirin touchscreen
+tag: price you clothes laser playground label graffiti it game catch
+tail: dog wag animal end mermaid monkey donkey rear behind
+tap: dance water beer faucet finger sink touch keg knock
+teacher: school student classroom professor education chalk learn educator instructor homework
+telescope: stars astronomy hubble galileo space astronomer planets observatory see
+temple: doom church religion ancient worship buddhist forehead jones religious pray shrine jewish
+theater: movie popcorn drama actor stage cinema broadway performance play musical
+thief: steal robber burglar stealing crime criminal robbery stolen lightning aladdin crook
+thumb: finger hitchhike green opposable war hand digit hitchhiker nail tom
+tick: clock insect tock bug lyme check blood time sound parasite
+tie: suit neck bow knot shoelace draw bind clothing rope formal even
+time: clock watch magazine hour minute travel machine tardis hourglass second
+tokyo: city japan capital japanese godzilla asia sushi drift olympics
+tooth: fairy dentist mouth brush bite cavity molar enamel bite dental
+torch: olympics fire statue liberty flame flashlight welding light human
+tower: eiffel tall babel pisa london building castle rapunzel leaning sauron
+track: running train race run railroad running sprint hurdles field song album
+train: railroad railway station thomas tracks steam choo locomotive caboose subway wedding
+triangle: shape three geometry isosceles pythagoras instrument yield angle love sides
+trip: fall vacation travel stumble journey lsd acid road tour holiday
+trunk: elephant tree car swimming luggage nose storage junk swim suitcase
+tube: subway inner test toothpaste cylinder underground you london tv
+turkey: thanksgiving bird istanbul country gobble stuffing food bowling feast poultry
+undertaker: funeral wrestling wrestler grave dead coffin cemetery burial mortician
+unicorn: horn mythical horse magical fantasy myth rainbow startup magic mythology
+vacuum: clean cleaner cleaning dust space hoover carpet suck empty dyson
+van: vehicle moving halen delivery gogh family minivan transportation helsing
+vet: animal animals doctor soldier pets pet war veteran dog vietnam
+wake: funeral alarm sleep up boat morning awake coffee island
+wall: brick china berlin floyd street wood barrier paint climbing game
+war: peace battle vietnam fight world army soldier military conflict cold civil
+washer: dryer laundry clean dishes clothes dish nut soap machine
+washington: george president capital seattle dc state denzel monument politics
+watch: time wrist rolex clock see look apple accessory tv baywatch
+water: ocean drink liquid wet lake thirsty rain hydrate river swimming h swim
+wave: ocean surf hello goodbye hand surfing sea tsunami microwave bye hair
+web: spider internet site charlotte site online world website browser
+well: water wishing good wish healthy fine bucket deep lassie
+whale: ocean mammal moby dick blue blubber ahab jonah killer orca huge
+whip: indiana crack nae lash cream horse jones lion cool leather
+wind: tornado blow windy hurricane breeze gone turbine chime weather willows kite
+witch: broom magic wizard hazel halloween salem cauldron oz sabrina hermione wicked
+worm: dirt apple bird early bait dune fishing earth wiggly parasite
+yard: grass garden lawn football front sale backyard feet inches junk length
+`;
+function stem(word2) {
+  if (word2.length < 5) return word2.length > 3 ? word2.replace(/s$/, "") : word2;
+  const short = word2.replace(/(ies|y)$/, "i").replace(/(ings?|ers?|ed|es|s|e)$/, "");
+  return short.length >= 3 ? short.replace(/([^aeiou])\1$/, "$1") : word2;
+}
+var CLUES6 = /* @__PURE__ */ new Map();
+var SPOKEN = [];
+function learn(clue, tile) {
+  const key = stem(clue);
+  const known = CLUES6.get(key);
+  if (known) known.add(tile);
+  else {
+    const tiles = /* @__PURE__ */ new Set([tile]);
+    CLUES6.set(key, tiles);
+    SPOKEN.push([clue, tiles]);
+  }
+}
+for (const line of LINES2.trim().split("\n")) {
+  const [tile, clues] = line.split(": ");
+  for (const clue of clues.split(" ")) learn(clue, tile);
+}
+function wordsFor(clue) {
+  return CLUES6.get(stem(clue.trim().toLowerCase())) ?? /* @__PURE__ */ new Set();
+}
+
 // src/server/themes.ts
 var THEMES = {
   animal: "bat bear buck buffalo bug calf cat chick crane cricket dinosaur dog duck eagle fish fly hawk horse kangaroo kiwi lion mammoth mole mouse octopus penguin platypus rabbit robin scorpion seal shark slug spider whale worm".split(" "),
@@ -4595,8 +5023,11 @@ function shuffled(items) {
 }
 function matches(clue, text) {
   const word2 = text.toLowerCase();
-  if (THEMES[clue]?.includes(word2)) return true;
-  return clue.length >= 4 && (word2.includes(clue.slice(0, 4)) || clue.includes(word2));
+  return THEMES[clue]?.includes(word2) ?? wordsFor(clue).has(word2);
+}
+function clueReaches(tiles, clue) {
+  const word2 = clue.trim().toLowerCase();
+  return tiles.some((tile) => !tile.revealed && matches(word2, tile.text));
 }
 function rankValue2(rank) {
   if (rank === 16) return 16;
@@ -4702,25 +5133,43 @@ function handStrength(hole, board) {
     return (high + low2) / 30 + (hole[0].suit === hole[1].suit ? 0.06 : 0) + (high - low2 <= 2 ? 0.04 : 0);
   }
   const made = bestOf([...hole, ...board])[0];
-  return [0.18, 0.45, 0.66, 0.78, 0.84, 0.88, 0.93, 0.97, 0.99][made] ?? 0.2;
+  const shared = board.length >= 5 ? bestOf(board)[0] : 0;
+  const strength = [0.18, 0.45, 0.66, 0.78, 0.84, 0.88, 0.93, 0.97, 0.99][made] ?? 0.2;
+  return shared > 0 && made === shared ? Math.min(strength, 0.4) : strength;
+}
+function nerve(share, preflop) {
+  if (share <= 0.1) return 0;
+  return preflop ? 0.55 + 0.43 * Math.min(1, share * 1.4) : 0.4 + 0.36 * Math.min(1, share * 1.3);
 }
 function poker(view) {
   if (view.phase === "complete" || view.phase === "match-over") return { type: "continue" };
   const { fold, check, call, raise } = view.legal;
-  const strength = Math.random() < 0.06 ? 0.85 : handStrength(view.yourHole, view.board) + (Math.random() - 0.5) * 0.18;
+  const you = view.seats.find((seat) => seat.toAct);
+  const stack = you?.chips ?? 0;
+  const spent = you?.committed ?? 0;
+  const preflop = view.board.length === 0;
+  const honest = handStrength(view.yourHole, view.board) + (Math.random() - 0.5) * 0.12;
+  const strength = Math.random() < 0.06 ? 0.85 : honest;
+  const share = (more) => (more + spent) / Math.max(1, stack + spent);
+  const brave = (more) => honest >= nerve(share(more), preflop);
+  const street = raise ? raise.maxTo - stack : 0;
   const size = () => {
-    if (!raise) return 0;
-    const aim = raise.minTo + Math.round(view.pot * (0.4 + Math.random() * 0.7) / 10) * 10;
-    return Math.max(raise.minTo, Math.min(raise.maxTo, aim));
+    if (!raise) return null;
+    const aim = raise.minTo + Math.round(view.pot * (0.3 + Math.random() * 0.5) / 10) * 10;
+    const to = Math.max(raise.minTo, Math.min(raise.maxTo, aim));
+    if (brave(to - street)) return to;
+    return brave(raise.minTo - street) || share(raise.minTo - street) <= 0.12 ? raise.minTo : null;
   };
   if (check) {
-    if (raise && strength > 0.62) return { type: "raise", to: size() };
+    const to = strength > 0.62 ? size() : null;
+    if (to !== null) return { type: "raise", to };
     return { type: "check" };
   }
   if (call !== null) {
-    if (raise && strength > 0.8) return { type: "raise", to: size() };
+    const to = strength > 0.84 && Math.random() < 0.7 ? size() : null;
+    if (to !== null) return { type: "raise", to };
     const odds = call / Math.max(1, view.pot + call);
-    if (strength > odds + 0.08 || call <= view.bb / 2) return { type: "call" };
+    if (call <= view.bb / 2 || strength > odds + 0.12 && brave(call) || strength > odds + 0.12 && share(call) <= 0.1) return { type: "call" };
     if (fold) return { type: "fold" };
     return { type: "call" };
   }
@@ -4770,6 +5219,8 @@ function signal(view) {
       if (own > 0 && score > best.score) best = { word: word2, count: Math.min(3, own), score };
     }
     if (best.word) return { type: "clue", word: best.word, count: best.count };
+    const linked = shuffled(SPOKEN).filter(([word2]) => !THEMES[word2] && open2(word2)).map(([word2, tiles]) => ({ word: word2, hits: covered.filter((tile) => tiles.has(tile.text.toLowerCase())) })).filter(({ hits }) => hits.length > 0 && hits.every((tile) => tile.owner === view.yourTeam)).sort((a, b) => b.hits.length - a.hits.length)[0];
+    if (linked) return { type: "clue", word: linked.word, count: Math.min(3, linked.hits.length) };
     let loose = { word: "", own: 0 };
     for (const [word2, list] of Object.entries(THEMES)) {
       if (!open2(word2)) continue;
@@ -4791,48 +5242,53 @@ function signal(view) {
   if (view.canEnd) return { type: "end-turn" };
   return null;
 }
+var VAGUE = {
+  animals: ["creature", "wildlife", "nature", "species", "alive", "documentary", "outdoors", "habitat", "instinct", "living"],
+  food: ["tasty", "yummy", "delicious", "hungry", "meal", "bite", "flavor", "menu", "edible", "plate"],
+  jobs: ["career", "paycheck", "shift", "skills", "training", "busy", "hired", "experience", "professional", "workday"],
+  places: ["visit", "travel", "photos", "postcard", "somewhere", "location", "trip", "explore", "arrive", "destination"],
+  sports: ["compete", "score", "athlete", "practice", "winner", "rules", "sweat", "talent", "season", "champion"]
+};
 function blank(view) {
   if (view.phase === "over") return null;
   const category = IMPOSTER_CATEGORIES.find((item) => item.name === view.category);
   if (!category) return null;
-  const heard = new Set(view.players.flatMap((player) => [...player.past ?? [], ...player.clue ? [player.clue] : []]));
+  const heard2 = new Set(view.players.flatMap((player) => [...player.past ?? [], ...player.clue ? [player.clue] : []]));
   const now = new Set(view.players.map((player) => player.clue).filter(Boolean));
   const mine = new Set(view.players.find((player) => player.you)?.past ?? []);
-  const likely = () => {
-    const scored = category.words.map((word2) => ({ word: word2, score: cluesFor(category.id, word2).filter((clue) => heard.has(clue)).length + Math.random() * 0.5 }));
-    return scored.sort((a, b) => b.score - a.score)[0]?.word ?? category.words[0];
+  const ranked = () => category.words.map((word2) => ({ word: word2, score: cluesFor(category.id, word2).filter((clue) => heard2.has(clue)).length + Math.random() * 0.5 })).sort((a, b) => b.score - a.score).map((item) => item.word);
+  const reads = (chance) => {
+    const words2 = ranked();
+    return (Math.random() < chance ? words2[0] : pickOne(words2.slice(1, 5))) ?? category.words[0];
   };
   const secret = view.word?.toLowerCase() ?? null;
   if (view.canHint) {
-    const target = secret ?? likely();
-    const fits = cluesFor(category.id, target);
-    const fresh = fits.filter((clue) => !heard.has(clue));
+    const vague = shuffled(VAGUE[category.id] ?? []).filter((clue) => !now.has(clue) && !mine.has(clue) && clue !== secret);
+    const fits = secret || heard2.size > 0 ? cluesFor(category.id, secret ?? reads(0.55)) : [];
+    const fresh = fits.filter((clue) => !heard2.has(clue));
     const echo = fits.filter((clue) => !now.has(clue) && !mine.has(clue));
-    const stray = () => {
-      for (const other of shuffled(category.words)) {
-        const options = cluesFor(category.id, other).filter((clue) => !heard.has(clue) && clue !== secret);
-        if (options.length > 0) return pickOne(options);
-      }
-      return void 0;
-    };
-    const word2 = pickOne(fresh) ?? pickOne(echo) ?? stray();
+    const word2 = pickOne(fresh) ?? pickOne(echo) ?? vague[0];
     if (word2) return { type: "hint", word: word2 };
   }
   if (view.canVote) {
     const others = view.players.filter((player) => !player.you);
     if (secret) {
-      const fits = new Set(cluesFor(category.id, secret));
-      const odd = others.filter((player) => player.clue && !fits.has(player.clue));
-      const pick = Math.random() < 0.75 ? pickOne(odd) ?? pickOne(others) : pickOne(others);
-      if (pick) return { type: "pick", target: pick.id };
+      const right = new Set(cluesFor(category.id, secret));
+      const wrong = new Set(category.words.flatMap((word2) => cluesFor(category.id, word2)));
+      const suspicion = (player) => {
+        const said = [...player.past, ...player.clue ? [player.clue] : []];
+        return said.reduce((sum, clue) => sum + (right.has(clue) ? 0 : wrong.has(clue) ? 1 : 0.25), 0) + Math.random() * 0.9;
+      };
+      const scored = others.map((player) => ({ player, score: suspicion(player) })).sort((a, b) => b.score - a.score);
+      if (scored[0]) return { type: "pick", target: scored[0].player.id };
     }
     const other = pickOne(others);
     if (other) return { type: "pick", target: other.id };
   }
-  if (view.canGuess) return { type: "guess", word: likely() };
+  if (view.canGuess) return { type: "guess", word: reads(0.4) };
   return null;
 }
-var LINES2 = [
+var LINES3 = [
   [0, 1, 2],
   [3, 4, 5],
   [6, 7, 8],
@@ -4843,7 +5299,7 @@ var LINES2 = [
   [2, 4, 6]
 ];
 function lineOwner(cells) {
-  for (const [a, b, c] of LINES2) {
+  for (const [a, b, c] of LINES3) {
     const mark = cells[a];
     if (mark && mark === cells[b] && mark === cells[c]) return mark;
   }
@@ -4924,6 +5380,58 @@ function chooseAction(view) {
   if (view.kind === "blank") return blank(view);
   if (view.kind === "ultimate") return ultimate(view);
   return null;
+}
+
+// src/server/guard.ts
+var MAX_MESSAGE = 16 * 1024;
+var MAX_SOCKETS = 100;
+var MAX_MISSES = 30;
+var MAX_TABLES = 30;
+var BURST = 40;
+var PER_SECOND = 10;
+function messageLimit(now = Date.now()) {
+  let left = BURST;
+  let last = now;
+  return (at = Date.now()) => {
+    left = Math.min(BURST, left + Math.max(0, at - last) / 1e3 * PER_SECOND);
+    last = at;
+    if (left < 1) return false;
+    left -= 1;
+    return true;
+  };
+}
+function perMinute(max) {
+  const counts = /* @__PURE__ */ new Map();
+  const read = (address, now) => {
+    const entry = counts.get(address);
+    return entry && entry.until > now ? entry : null;
+  };
+  return {
+    full(address, now = Date.now()) {
+      return address !== null && (read(address, now)?.count ?? 0) >= max;
+    },
+    add(address, now = Date.now()) {
+      if (address === null) return;
+      const entry = read(address, now);
+      if (entry) {
+        entry.count += 1;
+        return;
+      }
+      if (counts.size > 5e3) {
+        for (const [key, old] of counts) if (old.until <= now) counts.delete(key);
+      }
+      counts.set(address, { count: 1, until: now + 6e4 });
+    }
+  };
+}
+function addressOf(request, onVercel) {
+  if (!onVercel) {
+    const address = request.socket.remoteAddress ?? "";
+    return address === "" || address === "::1" || /^(::ffff:)?127\./.test(address) ? null : address;
+  }
+  const header = request.headers["x-real-ip"] ?? request.headers["x-forwarded-for"];
+  const value = (Array.isArray(header) ? header[0] : header)?.split(",")[0].trim();
+  return value || null;
 }
 
 // src/shared/protocol.ts
@@ -5056,6 +5564,7 @@ async function memoryLock(key, work) {
 }
 
 // src/server/room.ts
+var NO_TABLE = "No table with that code.";
 var TAKEOVER_MS = 6e4;
 var BOT_NAMES = ["Nell", "Hugh", "Ida", "Otto", "Tess", "Remy", "Cora", "Wes", "June", "Paul", "Mo", "Bea", "Sal", "Dev", "Kit", "Lou", "Ari", "Pip", "Ravi", "Mina", "Theo", "Gus", "Lena", "Abe", "Rosie", "Frank", "Yuki", "Omar"];
 var rooms = /* @__PURE__ */ new Map();
@@ -5247,14 +5756,14 @@ async function shareTable(gameId, rawName, seats, bots, category, role, pace, ch
   return { room, seat };
 }
 function noSeat(room) {
-  if (!room) return "No table with that code.";
+  if (!room) return NO_TABLE;
   if (room.status !== "lobby") return "That game\u2019s already started.";
   const game = gameById(room.gameId);
   if (room.seats.length >= room.wanted || room.seats.length >= game.max) return "That table\u2019s full.";
   return null;
 }
 async function peekShared(rawCode) {
-  if (typeof rawCode !== "string") return { error: "No table with that code." };
+  if (typeof rawCode !== "string") return { error: NO_TABLE };
   const room = await readRoom(rawCode.trim().toUpperCase());
   const error = noSeat(room);
   if (error || !room) return { error };
@@ -5267,7 +5776,7 @@ async function joinShared(rawCode, rawName) {
   return withLock(code2, async () => {
     const room = await readRoom(code2);
     const problem = noSeat(room);
-    if (problem || !room) return { error: problem ?? "No table with that code." };
+    if (problem || !room) return { error: problem ?? NO_TABLE };
     const seat = addSeat(room, name);
     room.version += 1;
     await writeRoom(room, []);
@@ -5295,7 +5804,7 @@ async function resume(token) {
     return { room, seat };
   }).catch(busy);
 }
-async function disconnect(token, epoch) {
+async function disconnect(token, epoch, at = Date.now()) {
   const found2 = await readSeat(token);
   if (!found2) return null;
   return withLock(found2.code, async () => {
@@ -5304,7 +5813,7 @@ async function disconnect(token, epoch) {
     const seat = room.seats.find((item) => item.id === found2.playerId && item.token === token);
     if (!seat || seat.epoch !== epoch) return null;
     seat.connected = false;
-    seat.leftAt = Date.now();
+    seat.leftAt = at;
     room.version += 1;
     await writeRoom(room, []);
     return room;
@@ -5365,6 +5874,16 @@ async function takeBotTurn(code2, expected, choose2) {
 function busy(error) {
   if (error instanceof Error && error.message === "The table is busy.") return { error: error.message };
   throw error;
+}
+function lostOnBots(room, playerId, word2) {
+  if (room.gameId !== "signal" || typeof word2 !== "string") return null;
+  const state = room.state;
+  const giver = room.seats.find((seat) => seat.id === playerId);
+  if (state.phase !== "clue" || state.leads[state.turn] !== playerId || giver?.bot) return null;
+  const guessers = room.seats.filter((seat) => seat.id !== playerId && state.teams[state.turn].includes(seat.id));
+  if (guessers.length === 0 || guessers.some((seat) => !seat.bot) || clueError(state.tiles, word2)) return null;
+  if (clueReaches(state.tiles, word2)) return null;
+  return `Your bot ${guessers.length > 1 ? "teammates don\u2019t" : "teammate doesn\u2019t"} link \u201C${word2.trim().toLowerCase()}\u201D to any word here. Try another.`;
 }
 function applyMessage(room, playerId, message, plan = { closed: false, dropped: [] }) {
   const game = gameById(room.gameId);
@@ -5467,6 +5986,8 @@ function applyMessage(room, playerId, message, plan = { closed: false, dropped: 
   if (message.type === "action") {
     if (room.status !== "playing") return "Deal the game first.";
     if (!message.action || typeof message.action !== "object" || typeof message.action.type !== "string") return "Bad message.";
+    const lost = message.action.type === "clue" ? lostOnBots(room, playerId, message.action.word) : null;
+    if (lost) return lost;
     const before = room.gameId === "blank" ? room.state : null;
     const result = game.apply(room.state, playerId, message.action, Math.random);
     if (!result.ok) return result.error;
@@ -5564,6 +6085,13 @@ function settle2(game, before, after) {
 
 // src/server/sockets.ts
 var sockets = /* @__PURE__ */ new Map();
+var heard = /* @__PURE__ */ new Map();
+var QUIET_MS = 25e3;
+var HIDDEN_QUIET_MS = 75e3;
+var addresses = /* @__PURE__ */ new Map();
+var misses = perMinute(MAX_MISSES);
+var opened = perMinute(MAX_TABLES);
+var TOO_MANY = "Too many tries. Wait a minute, then try again.";
 var botTimers = /* @__PURE__ */ new Map();
 var seen = /* @__PURE__ */ new Map();
 var botFailures = /* @__PURE__ */ new Map();
@@ -5580,11 +6108,17 @@ function botTurn(room) {
   const game = gameById(room.gameId);
   const dealOn = onlyWatching(room);
   for (const seat of room.seats) {
-    if (!seat.bot) continue;
+    if (!seat.bot || personGuesses(room)) continue;
     const action = chooseAction(game.view(room.state, seat.id));
     if (action && (action.type !== "continue" || dealOn)) return { id: seat.id, action };
   }
   return null;
+}
+function personGuesses(room) {
+  if (room.gameId !== "signal") return false;
+  const state = room.state;
+  if (state.phase !== "guess") return false;
+  return room.seats.some((seat) => !seat.bot && state.teams[state.turn].includes(seat.id) && state.leads[state.turn] !== seat.id);
 }
 function onlyWatching(room) {
   if (room.gameId !== "poker") return false;
@@ -5672,6 +6206,26 @@ function bind(socket, room, token, playerId, epoch) {
   sockets.set(socket, { token, code: room.code, epoch, playerId });
   send(socket, { type: "hello", playerId, token });
   publish(room, true);
+  if (socket.readyState !== socket.OPEN) gone(socket);
+}
+function gone(socket) {
+  const meta = sockets.get(socket);
+  const last = heard.get(socket);
+  sockets.delete(socket);
+  heard.delete(socket);
+  addresses.delete(socket);
+  if (!meta) return;
+  const still = [...sockets.values()].some((item) => item.token === meta.token);
+  if (still) return;
+  const quiet = last && Date.now() - last.at >= QUIET_MS ? last.at : void 0;
+  void disconnect(meta.token, meta.epoch, quiet).then((room) => {
+    if (room) publish(room);
+  }).catch((error) => console.error(error));
+}
+function dropQuiet(now = Date.now()) {
+  for (const [socket, last] of heard) {
+    if (now - last.at >= (last.hidden ? HIDDEN_QUIET_MS : QUIET_MS)) socket.terminate();
+  }
 }
 function closeTable(code2, message) {
   clearBots(code2);
@@ -5686,9 +6240,16 @@ function closeTable(code2, message) {
   }
 }
 async function route(socket, message) {
+  const address = addresses.get(socket) ?? null;
   if (message.type === "peek") {
     const code2 = typeof message.code === "string" ? message.code : "";
-    send(socket, { type: "peeked", code: code2, ...await peekShared(code2) });
+    if (misses.full(address)) {
+      send(socket, { type: "peeked", code: code2, error: TOO_MANY });
+      return;
+    }
+    const found2 = await peekShared(code2);
+    if (found2.error === NO_TABLE) misses.add(address);
+    send(socket, { type: "peeked", code: code2, ...found2 });
     return;
   }
   if (message.type === "create" || message.type === "join" || message.type === "resume") {
@@ -5697,6 +6258,11 @@ async function route(socket, message) {
         send(socket, { type: "error", message: "Pick a game." });
         return;
       }
+      if (opened.full(address)) {
+        send(socket, { type: "error", message: TOO_MANY });
+        return;
+      }
+      opened.add(address);
       const created = await shareTable(message.game, message.name, message.seats, message.bots, message.category, message.role, message.pace, message.chips);
       if ("error" in created) {
         send(socket, { type: "error", message: created.error });
@@ -5707,8 +6273,13 @@ async function route(socket, message) {
       return;
     }
     if (message.type === "join") {
+      if (misses.full(address)) {
+        send(socket, { type: "error", message: TOO_MANY });
+        return;
+      }
       const joined = await joinShared(message.code, message.name);
       if ("error" in joined) {
+        if (joined.error === NO_TABLE) misses.add(address);
         send(socket, { type: "error", message: joined.error });
         return;
       }
@@ -5763,16 +6334,33 @@ async function sync() {
     wakeBots(latest);
   }
 }
-function attachSockets(http) {
+function attachSockets(http, { onVercel = false } = {}) {
   if (!watching) {
     watching = true;
     setInterval(() => {
       void sync().catch((error) => console.error(error));
     }, 700);
+    setInterval(() => dropQuiet(), 5e3);
   }
-  const wss = new WebSocketServer({ server: http });
-  wss.on("connection", (socket) => {
+  const wss = new WebSocketServer({ server: http, maxPayload: MAX_MESSAGE });
+  wss.on("connection", (socket, request) => {
+    socket.on("error", (error) => console.error(`Socket closed: ${error.message}`));
+    const address = addressOf(request, onVercel);
+    if (address !== null && [...addresses.values()].filter((item) => item === address).length >= MAX_SOCKETS) {
+      socket.close(1013, "Too many connections");
+      return;
+    }
+    addresses.set(socket, address);
+    const allowed = messageLimit();
+    let refused = 0;
     socket.on("message", (raw) => {
+      if (!allowed()) {
+        refused += 1;
+        if (refused === 1) send(socket, { type: "error", message: "Slow down a moment." });
+        if (refused > 200) socket.close(1008, "Too many messages");
+        return;
+      }
+      refused = 0;
       let message;
       try {
         message = JSON.parse(String(raw));
@@ -5780,22 +6368,24 @@ function attachSockets(http) {
         send(socket, { type: "error", message: "Bad message." });
         return;
       }
+      if (!message || typeof message !== "object") {
+        send(socket, { type: "error", message: "Bad message." });
+        return;
+      }
+      if (message.type === "ping") {
+        heard.set(socket, { at: Date.now(), hidden: message.hidden === true });
+        send(socket, { type: "pong" });
+        return;
+      }
+      const last = heard.get(socket);
+      if (last) last.at = Date.now();
       void route(socket, message).catch((error) => {
         console.error(error);
         const text = error instanceof Error && error.message === "The table is busy." ? error.message : "Something went wrong at the table.";
         send(socket, { type: "error", message: text });
       });
     });
-    socket.on("close", () => {
-      const meta = sockets.get(socket);
-      sockets.delete(socket);
-      if (!meta) return;
-      const still = [...sockets.values()].some((item) => item.token === meta.token);
-      if (still) return;
-      void disconnect(meta.token, meta.epoch).then((room) => {
-        if (room) publish(room);
-      }).catch((error) => console.error(error));
-    });
+    socket.on("close", () => gone(socket));
   });
 }
 
@@ -5804,7 +6394,7 @@ var server = createServer((_request, response) => {
   response.writeHead(426, { "content-type": "text/plain; charset=utf-8" });
   response.end("Parlor is ready for a table.");
 });
-attachSockets(server);
+attachSockets(server, { onVercel: true });
 var function_default = server;
 export {
   function_default as default

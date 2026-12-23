@@ -29,7 +29,7 @@ Rummy, Council, and Cascade are also in the code, but they are off the menu for 
 - **Just me.** Bots take the other seats and the game starts right away.
 - **One phone.** Imposter and Ultimate can be passed around on a single phone.
 
-If you refresh or lose your connection, your seat is held. After a minute away mid-game a bot plays it for you until you are back. If you leave for good, a bot takes over so everyone else can finish.
+If you refresh or lose your connection, your seat is held. The page notices a dead connection by itself and reconnects, and a move you made in the meantime is sent again. After a minute away mid-game a bot plays your seat until you are back. If you leave for good, a bot takes over so everyone else can finish.
 
 ## Make it yours
 
@@ -86,6 +86,8 @@ Parlor is written in TypeScript, with React and Vite in the browser and Node.js 
 | `scripts` | The script that generates it |
 
 At an online table, the server holds every deck and checks every move. It sends each player only what they are allowed to see. With Redis connected, a table is kept for six hours after its last move.
+
+The server also limits message size, message speed, and wrong table codes per visitor, so one person can't spoil the games for everyone else.
 
 ## Not built yet
 

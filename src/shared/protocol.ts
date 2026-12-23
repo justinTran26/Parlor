@@ -73,10 +73,13 @@ export type ClientMessage =
   | { type: 'unbot'; target: string }
   | { type: 'fill' }
   | { type: 'leave' }
+  /** A sign of life, answered with a pong. `hidden` when the page is in the background and slows down. */
+  | { type: 'ping'; hidden?: boolean }
 
 export type ServerMessage =
   | { type: 'hello'; playerId: string; token: string }
   | { type: 'view'; view: RoomView }
   | { type: 'left' }
+  | { type: 'pong' }
   | { type: 'peeked'; code: string; error: string | null; table?: TablePeek }
   | { type: 'error'; message: string }

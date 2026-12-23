@@ -20,6 +20,10 @@ const TOKEN = 'parlor-token'
 const NAME = 'parlor-name'
 /** Deal and Join give up after this long without an answer, so the button never hangs. */
 const ANSWER_MS = 8000
+/** The page checks the table is still there this often, and after every move. */
+const CHECK_MS = 10_000
+/** No answer to a check for this long means the connection is dead, whatever the browser says. */
+const SILENCE_MS = 5000
 /** Reconnect attempts at a table before showing Rejoin. The seat is kept either way. */
 const RECONNECTS = 6
 /** Games played with a deck say "Deal"; the rest say "Start". */
@@ -115,7 +119,12 @@ export function App() {
   const socket = useRef<WebSocket | null>(null)
   const atTable = useRef(false)
   const pending = useRef<ClientMessage[]>([])
-  const flushOnView = useRef(false)
+  /** The table has answered on this socket. Until it does, moves wait their turn. */
+  const ready = useRef(false)
+  /** The table as last shown, and the last move sent from it, until the table answers that move. */
+  const shownTable = useRef('')
+  const unsure = useRef<{ message: ClientMessage; table: string } | null>(null)
+  const silence = useRef<number | undefined>(undefined)
   const retry = useRef(0)
   const dealingLock = useRef(false)
   const answerTimer = useRef<number | undefined>(undefined)
@@ -203,7 +212,7 @@ export function App() {
   function dropTable(message: string) {
     atTable.current = false
     pending.current = []
-    flushOnView.current = false
+    unsure.current = null
     retry.current = 0
     localStorage.removeItem(TOKEN)
     setView(null)
@@ -213,7 +222,10 @@ export function App() {
     setResuming(false)
     settle()
     setError(message)
-    if (routeRef.current.screen === 'table') go({ screen: 'lobby' }, 'replace')
+    if (routeRef.current.screen === 'table') {
+      keepError.current = true
+      go({ screen: 'lobby' }, 'replace')
+    }
   }
 
   /** Ends a Deal or Join wait, whether it worked or not. */
@@ -244,19 +256,44 @@ export function App() {
     }
     retry.current = 0
     setOffline(false)
-    setNotice('Reconnecting…')
-    connect({ type: 'resume', token }, true)
+    if (atTable.current) setNotice('Reconnecting…')
+    connect({ type: 'resume', token }, atTable.current)
+  }
+
+  /**
+   * Asks the table for a sign of life. A connection can die without the browser noticing, and
+   * then the table looks fine but nothing you tap gets there. No answer means start a new one.
+   */
+  function check() {
+    const ws = socket.current
+    if (!ws || ws.readyState !== WebSocket.OPEN || !ready.current) return
+    ws.send(JSON.stringify({ type: 'ping', hidden: document.visibilityState === 'hidden' } satisfies ClientMessage))
+    if (silence.current !== undefined) return
+    silence.current = window.setTimeout(() => {
+      silence.current = undefined
+      if (socket.current === ws) giveUp(ws)
+    }, SILENCE_MS)
+  }
+
+  /** Treats a socket as closed now, without waiting for the browser to agree. */
+  function giveUp(ws: WebSocket) {
+    ws.onclose?.(new CloseEvent('close'))
+    ws.close()
   }
 
   function send(message: ClientMessage) {
     const ws = socket.current
-    if (ws && ws.readyState === WebSocket.OPEN) {
+    if (ws && ws.readyState === WebSocket.OPEN && ready.current) {
+      if (message.type === 'action') unsure.current = { message, table: shownTable.current }
       ws.send(JSON.stringify(message))
+      check()
       return
     }
-    pending.current.push(message)
+    // Tapping again while the connection comes back is one move, not two.
+    const text = JSON.stringify(message)
+    if (!pending.current.some((item) => JSON.stringify(item) === text)) pending.current.push(message)
     const token = localStorage.getItem(TOKEN)
-    if (ws && ws.readyState === WebSocket.CONNECTING) return
+    if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return
     if (!token) {
       dropTable('Lost the connection. Start a new game.')
       return
@@ -284,17 +321,27 @@ export function App() {
     previous?.close()
     const ws = new WebSocket(socketUrl())
     socket.current = ws
+    ready.current = false
+    window.clearTimeout(silence.current)
+    silence.current = undefined
     let opened = false
     // A resume at page load is quiet: if the old seat is gone, the player just sees the lobby.
     // Once the table answers, errors on this socket are shown like any other.
     let background = first.type === 'resume' && !keepPending
     ws.onopen = () => {
       opened = true
-      flushOnView.current = keepPending && pending.current.length > 0
       ws.send(JSON.stringify(first))
+    }
+    // Coming back to a seat is tried again if nothing answers. Deal and Join have their own wait.
+    if (first.type === 'resume') {
+      window.setTimeout(() => {
+        if (socket.current === ws && !ready.current) giveUp(ws)
+      }, ANSWER_MS)
     }
     ws.onmessage = (event) => {
       if (socket.current !== ws) return
+      window.clearTimeout(silence.current)
+      silence.current = undefined
       const message = JSON.parse(String(event.data)) as ServerMessage
       if (message.type === 'hello') localStorage.setItem(TOKEN, message.token)
       if (message.type === 'view') {
@@ -317,15 +364,30 @@ export function App() {
           if (there) there.then(() => settle())
           else settle()
         } else settle()
-        if (flushOnView.current) {
-          flushOnView.current = false
-          const queued = pending.current.splice(0)
-          for (const next of queued) ws.send(JSON.stringify(next))
-        }
+        const back = !ready.current
+        ready.current = true
+        // Poker's countdown to the next blinds ticks by itself; it isn't a change to the table.
+        shownTable.current = JSON.stringify(message.view.table, (key, value) => (key === 'blindsLeft' ? undefined : value))
+        // A move the old connection may have lost. If the table hasn't changed since, it never
+        // arrived, so it goes again; if it has, the player can see where things stand.
+        const again = unsure.current
+        const same = again?.table === shownTable.current
+        if (back || !same) unsure.current = null
+        const queued = pending.current.splice(0)
+        if (again && back && same && queued.length === 0) queued.push(again.message)
+        for (const next of queued) send(next)
       }
       if (message.type === 'error') {
+        unsure.current = null
+        const lost = message.message.includes('gone')
+        // The table is there but couldn't seat us just now (it was busy, say). The seat is still
+        // ours, so keep it and try again.
+        const unseated = first.type === 'resume' && !ready.current
+        if (!lost && (unseated || message.message.includes('at a table first'))) {
+          giveUp(ws)
+          return
+        }
         pending.current = []
-        const lost = message.message.includes('gone') || message.message.includes('at a table first')
         if (lost && (atTable.current || !background)) dropTable(message.message)
         else if (lost) {
           localStorage.removeItem(TOKEN)
@@ -342,7 +404,7 @@ export function App() {
       if (message.type === 'left') {
         atTable.current = false
         pending.current = []
-        flushOnView.current = false
+        unsure.current = null
         localStorage.removeItem(TOKEN)
         setView(null)
         setTalking(false)
@@ -355,12 +417,10 @@ export function App() {
     ws.onclose = () => {
       if (socket.current !== ws) return
       socket.current = null
-      if (!atTable.current) {
-        if (background) {
-          localStorage.removeItem(TOKEN)
-          setResuming(false)
-          return
-        }
+      ready.current = false
+      window.clearTimeout(silence.current)
+      silence.current = undefined
+      if (!atTable.current && !background) {
         if (!opened && retry.current < 1) {
           retry.current += 1
           window.setTimeout(() => {
@@ -375,9 +435,12 @@ export function App() {
       }
       const token = localStorage.getItem(TOKEN)
       if (!token) {
-        dropTable('The connection dropped.')
+        if (background) setResuming(false)
+        else dropTable('The connection dropped.')
         return
       }
+      // Whether at the table or on the way back to it after a reload, only the table saying the
+      // seat is gone gives it up. A connection that won't open just gets another try.
       retry.current += 1
       if (retry.current > RECONNECTS) {
         // Keep the token: the seat waits on the server, and a bot covers it after a minute.
@@ -385,10 +448,10 @@ export function App() {
         setOffline(true)
         return
       }
-      setNotice('Reconnecting…')
+      if (atTable.current) setNotice('Reconnecting…')
       window.setTimeout(() => {
-        if (socket.current || !atTable.current) return
-        connect({ type: 'resume', token }, true)
+        if (socket.current || localStorage.getItem(TOKEN) !== token) return
+        connect({ type: 'resume', token }, atTable.current)
       }, Math.min(3000, 400 * retry.current))
     }
   }
@@ -408,11 +471,18 @@ export function App() {
     }
   }, [])
 
+  useEffect(() => {
+    const beat = window.setInterval(check, CHECK_MS)
+    return () => window.clearInterval(beat)
+  }, [])
+
   // Back online, or back to this tab: try the seat again instead of waiting for a tap.
   useEffect(() => {
     function wake() {
+      // Leaving for another app or tab tells the table this page is about to slow down.
+      if (socket.current) return check()
       if (document.visibilityState !== 'visible') return
-      if (atTable.current && !socket.current) rejoin()
+      if (atTable.current || (resuming && localStorage.getItem(TOKEN))) rejoin()
     }
     window.addEventListener('online', wake)
     document.addEventListener('visibilitychange', wake)
@@ -600,7 +670,7 @@ export function App() {
   function leaveTable() {
     atTable.current = false
     pending.current = []
-    flushOnView.current = false
+    unsure.current = null
     retry.current = 0
     const ws = socket.current
     socket.current = null
@@ -952,7 +1022,15 @@ export function App() {
   if (route.screen === 'table') {
     return (
       <main className="shell home waiting">
-        <p className="lede" role="status">Finding your table…</p>
+        {offline ? (
+          <>
+            <p className="lede" role="status">Can’t reach your table. Your seat is held.</p>
+            <button className="btn primary" type="button" onClick={rejoin}>Try again</button>
+            <button className="link" type="button" onClick={() => go({ screen: 'lobby' }, 'replace')}>Back to the lobby</button>
+          </>
+        ) : (
+          <p className="lede" role="status">Finding your table…</p>
+        )}
       </main>
     )
   }

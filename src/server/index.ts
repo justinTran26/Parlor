@@ -11,10 +11,29 @@ const types: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+}
+
+/** The same headers the hosted site sends: see vercel.json. */
+const headers = {
+  'content-security-policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'x-content-type-options': 'nosniff',
 }
 
 const http = createServer(async (request, response) => {
-  const url = new URL(request.url ?? '/', 'http://localhost')
+  for (const [name, value] of Object.entries(headers)) response.setHeader(name, value)
+  let url: URL
+  try {
+    url = new URL(request.url ?? '/', 'http://localhost')
+  } catch {
+    response.writeHead(400)
+    response.end()
+    return
+  }
   if (url.pathname === '/ws' || url.pathname === '/api/ws') {
     response.writeHead(426)
     response.end()
@@ -22,7 +41,7 @@ const http = createServer(async (request, response) => {
   }
   const requested = url.pathname === '/' ? '/index.html' : url.pathname
   const file = path.normalize(path.join(root, requested))
-  if (!file.startsWith(root)) {
+  if (!file.startsWith(root + path.sep)) {
     response.writeHead(403)
     response.end()
     return
