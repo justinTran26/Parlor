@@ -2,7 +2,7 @@
 
 Card and party games for a group of friends, played in the browser. Send a link, take a seat, and bots fill the empty chairs. No accounts and nothing to install.
 
-**Play it at [parlor-whww.vercel.app](https://parlor-whww.vercel.app).**
+**Play it at [parlor-jade.vercel.app](https://parlor-jade.vercel.app).**
 
 ![Parlor. Pull up a chair.](public/og.png)
 
