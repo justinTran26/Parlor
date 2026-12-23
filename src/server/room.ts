@@ -5,7 +5,7 @@ import { clueError, type SignalState } from '../shared/games/signal'
 import { PACES, type ChatLine, type Pace, type RoomView, type TablePeek } from '../shared/protocol'
 import type { ClientMessage } from '../shared/protocol'
 import { clueReaches } from './bots'
-import { claimRoom, readRoom, readSeat, removeRoom, withLock, writeRoom } from './store'
+import { claimRoom, randomCode, readRoom, readSeat, removeRoom, withLock, writeRoom } from './store'
 
 interface Seat {
   id: string
@@ -60,11 +60,9 @@ export interface WritePlan {
 
 const rooms = new Map<string, Room>()
 const byToken = new Map<string, { code: string; playerId: string }>()
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 function nextCode(): string {
-  let next = ''
-  for (let i = 0; i < 4; i++) next += ALPHABET[Math.floor(Math.random() * ALPHABET.length)]
+  const next = randomCode()
   return rooms.has(next) ? nextCode() : next
 }
 

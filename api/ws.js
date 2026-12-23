@@ -5650,10 +5650,14 @@ async function withLock(code2, work) {
     throw new Error("The table is busy.");
   });
 }
+var LETTERS = "BCDFGHJKLMNPQRSTVWXYZ";
+var DIGITS = "23456789";
 function randomCode() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let next = "";
-  for (let i = 0; i < 4; i++) next += alphabet[Math.floor(Math.random() * alphabet.length)];
+  for (let i = 0; i < 4; i++) {
+    const from = /[A-Z]{2}$/.test(next) ? DIGITS : LETTERS + DIGITS;
+    next += from[Math.floor(Math.random() * from.length)];
+  }
   return next;
 }
 var held = /* @__PURE__ */ new Map();

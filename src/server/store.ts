@@ -218,10 +218,16 @@ export async function withLock<T>(code: string, work: () => Promise<T>): Promise
   })
 }
 
-function randomCode() {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const LETTERS = 'BCDFGHJKLMNPQRSTVWXYZ'
+const DIGITS = '23456789'
+
+/** A table code that can't spell a word: no vowels, and never three letters in a row. */
+export function randomCode() {
   let next = ''
-  for (let i = 0; i < 4; i++) next += alphabet[Math.floor(Math.random() * alphabet.length)]
+  for (let i = 0; i < 4; i++) {
+    const from = /[A-Z]{2}$/.test(next) ? DIGITS : LETTERS + DIGITS
+    next += from[Math.floor(Math.random() * from.length)]
+  }
   return next
 }
 

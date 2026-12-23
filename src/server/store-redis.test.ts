@@ -6,6 +6,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readEvery } from './sockets'
+import { randomCode } from './store'
 
 const data = new Map<string, string>()
 let commands: string[] = []
@@ -129,5 +130,17 @@ describe('how often a table is read', () => {
     expect(readEvery(table(5, true, false), false, now)).toBe(2000)
     expect(readEvery(table(5, true, false), true, now)).toBe(15_000)
     expect(readEvery(table(3600, true, true), false, now)).toBe(5000)
+  })
+})
+
+describe('table codes', () => {
+  it('cannot spell a word', () => {
+    const codes = Array.from({ length: 20_000 }, randomCode)
+    for (const code of codes) {
+      expect(code).toMatch(/^[B-DF-HJ-NP-TV-Z2-9]{4}$/)
+      expect(code).not.toMatch(/[A-Z]{3}/)
+    }
+    // Still plenty to go round: hardly any repeats.
+    expect(new Set(codes).size).toBeGreaterThan(19_000)
   })
 })
