@@ -6,6 +6,8 @@ Card and party games for a group of friends, played in the browser. Send a link,
 
 ![Parlor. Pull up a chair.](public/og.png)
 
+![Four phone screens: a table waiting for one more player, a President hand, a poker flop, and a Codeword board.](docs/screens.jpg)
+
 ## Games
 
 | Game | Players | What it is |
