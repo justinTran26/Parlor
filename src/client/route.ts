@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { GameId } from '../shared/actions'
-import { listedGames } from '../shared/games/catalog'
+import { menuGames } from '../shared/games/menu'
 
 /**
  * Every screen has its own address, so Back, refresh, and bookmarks work:
@@ -18,11 +18,11 @@ export type Route =
   | { screen: 'missing' }
 
 export function slugFor(game: GameId) {
-  return listedGames().find((item) => item.id === game)?.name.toLowerCase() ?? game
+  return menuGames().find((item) => item.id === game)?.name.toLowerCase() ?? game
 }
 
 function gameForSlug(slug: string): GameId | null {
-  return listedGames().find((item) => item.name.toLowerCase() === slug.toLowerCase())?.id ?? null
+  return menuGames().find((item) => item.name.toLowerCase() === slug.toLowerCase())?.id ?? null
 }
 
 const CODE = /^[A-Za-z0-9]{4}$/

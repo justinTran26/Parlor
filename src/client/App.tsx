@@ -1,19 +1,21 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import type { GameAction, GameId } from '../shared/actions'
-import { gameById, listedGames } from '../shared/games/catalog'
+import { menuGames, menuItem } from '../shared/games/menu'
 import { IMPOSTER_CATEGORIES } from '../shared/games/imposter-words'
 import { TRIVIA_LEVELS, TRIVIA_TOPICS, type Level, type TopicId } from '../shared/games/trivia-topics'
 import { STACKS, STARTING_CHIPS, startingStack } from '../shared/games/poker'
 import { teamName } from '../shared/games/signal'
 import type { ClientMessage, Pace, RoomView, ServerMessage, TablePeek } from '../shared/protocol'
-import { Board, ChangeGame, SOLITAIRE_UNDO, useHeldMove } from './boards'
-import { cue, resumeOnGesture, setMusic, setSong, setSound, useFeel } from './feel'
+import { Board, ChangeGame, SOLITAIRE_UNDO, TableScore, useHeldMove } from './boards'
+import { cue, resumeOnGesture, setMood, setMusic, setSong, setSound, setVolume, useFeel } from './feel'
 import { GameMark } from './marks'
 import { describeEnd, forgetLast, lastGame, noteFor, remember } from './records'
 import { backToLobby, go, slugFor, useRoute, type Route } from './route'
 import { PALETTES, setMotion, setPalette, setTheme, useMotion, usePalette, useTheme, type Motion, type ThemeChoice } from './theme'
 import { hideInstallCard, openInstall, useInstall } from './install'
+import { moodOf } from './mood'
 import { PassPlay, UltimateHere } from './passplay'
+import { ReactButton, ReactLayer } from './reacts'
 import { BackButton, CodeInput, Dialog, DialogClose, Reveal, SoundToggle } from './ui'
 import { foldAway, reduced } from './fx'
 
@@ -30,6 +32,8 @@ const REPEAT_MS = 1500
 const CHECK_MS = 10_000
 /** No answer to a check for this long means the connection is dead, whatever the browser says. */
 const SILENCE_MS = 5000
+/** How long your friends wait on you before you hear about it again. */
+const NUDGE_MS = 20_000
 /** Reconnect attempts at a table before showing Rejoin. The seat is kept either way. */
 const RECONNECTS = 6
 /** Games played with a deck say "Deal"; the rest say "Start". */
@@ -110,9 +114,10 @@ function farewell(token: string) {
   }
 }
 
-function titleFor(route: Route, view: RoomView | null) {
-  if (route.screen === 'setup') return `${gameById(route.game).name} at Parlor`
-  if (route.screen === 'table' && view) return `${view.gameName}, table ${view.code}`
+function titleFor(route: Route, view: RoomView | null, move: { text: string; yours: boolean }) {
+  if (route.screen === 'setup') return `${menuItem(route.game).name} at Parlor`
+  // In another tab, the title is the only thing that can tell you it's your turn.
+  if (route.screen === 'table' && view) return move.yours ? `${move.text}, ${view.gameName}` : `${view.gameName}, table ${view.code}`
   if (route.screen === 'join') return `Join table ${route.code}`
   if (route.screen === 'missing') return 'Page not found'
   return 'Parlor'
@@ -529,10 +534,6 @@ export function App() {
     return () => window.clearTimeout(timer)
   }, [error, route.screen])
 
-  useEffect(() => {
-    document.title = titleFor(route, view)
-  }, [route, view?.code])
-
   // A note about the last deal ("Too close to Strike") doesn't follow you into a new one.
   useEffect(() => {
     if (view) setError('')
@@ -557,7 +558,7 @@ export function App() {
     setCode(route.screen === 'join' ? route.code : '')
     if (route.screen === 'setup') {
       setKeepTable(true)
-      setSeats(Math.max(gameById(route.game).min, Math.min(gameById(route.game).max, company.length + 1)))
+      setSeats(Math.max(menuItem(route.game).min, Math.min(menuItem(route.game).max, company.length + 1)))
       setBots(true)
       setPhone(false)
       setRole('lead')
@@ -607,6 +608,9 @@ export function App() {
   // While a card is in the air the board still shows the turn it came from; the header agrees.
   const held = useHeldMove()
   const move = view ? (view.status === 'playing' && held) || moveLine(view) : { text: '', yours: false }
+  useEffect(() => {
+    document.title = titleFor(route, view, move)
+  }, [route, view?.code, view?.game, move.text, move.yours])
   // The table you had when the sheet opened: once Deal sits you at a new one, the sheet closes
   // without warning that dealing leaves it.
   const tableAtSheet = useRef<string | null>(null)
@@ -617,6 +621,10 @@ export function App() {
     if (move.yours && !wasYours.current && route.screen === 'table' && view?.game !== 'president') cue('turn')
     wasYours.current = move.yours
   }, [move.yours, route.screen])
+
+  // The music follows how close the game is.
+  const mood = route.screen === 'table' && view && view.code === route.code ? moodOf(view) : 0
+  useEffect(() => setMood(mood), [mood])
 
   function commitName(event: FormEvent) {
     event.preventDefault()
@@ -635,7 +643,7 @@ export function App() {
 
   // The other people at your table, and whether the game being set up can go on that table.
   const company = view ? view.players.filter((player) => !player.bot && player.id !== view.youId).map((player) => player.name) : []
-  const setupGame = route.screen === 'setup' ? gameById(route.game) : null
+  const setupGame = route.screen === 'setup' ? menuItem(route.game) : null
   const canKeep = Boolean(view && setupGame && setupGame.max > 1 && view.isHost && (company.length > 0 || view.status === 'lobby'))
   const tooMany = setupGame !== null && company.length + 1 > setupGame.max
   const keeping = canKeep && !tooMany && keepTable
@@ -665,7 +673,7 @@ export function App() {
     setError('')
     awaitAnswer('deal')
     cue('shuffle')
-    const game = gameById(setup)
+    const game = menuItem(setup)
     connect({
       type: 'create',
       name: name.trim(),
@@ -826,6 +834,20 @@ export function App() {
   }, [inviteCode])
   const invitedTo = invitation && invitation.code === inviteCode ? invitation : null
 
+  // Friends are waiting and nothing has happened for a while: one more word that it's you.
+  const [nudged, setNudged] = useState(false)
+  const waitedOn = move.yours && atIt && company.length > 0 && view?.game !== 'trivia'
+  useEffect(() => {
+    setNudged(false)
+    if (!waitedOn) return
+    const timer = window.setTimeout(() => {
+      setNudged(true)
+      cue('nudge')
+    }, NUDGE_MS)
+    return () => window.clearTimeout(timer)
+  }, [waitedOn, view?.table])
+
+  const [reacting, setReacting] = useState(false)
   const [heads, setHeads] = useState<{ id: number; text: string } | null>(null)
   const headsSeen = useRef<{ code: string; id: number }>({ code: '', id: 0 })
   useEffect(() => {
@@ -847,7 +869,7 @@ export function App() {
   }, [view?.chat.at(-1)?.id, view?.code])
 
   const unread = view ? view.chat.filter((line) => line.id > (seen.code === view.code ? seen.id : 0) && !line.system && line.name !== yourName).length : 0
-  const solo = view ? gameById(view.game).max === 1 : false
+  const solo = view ? menuItem(view.game).max === 1 : false
 
   function markRead() {
     if (view) setSeen(saveSeen({ code: view.code, id: view.chat.at(-1)?.id ?? 0 }))
@@ -976,7 +998,7 @@ export function App() {
             <BackButton label="Back to the lobby" onClick={toLobby} />
             <div className="bar-title">
               <strong>{view.gameName}</strong>
-              <span className={move.yours && !offline ? 'yours' : ''} aria-live="polite">{offline ? 'Reconnecting' : move.text}</span>
+              <span className={move.yours && !offline ? (nudged ? 'yours nudged' : 'yours') : ''} aria-live="polite">{offline ? 'Reconnecting' : move.text}</span>
             </div>
             <div className="bar-end">
               {view.game === 'solitaire' && (view.table as { phase?: string } | null)?.phase === 'play' && (
@@ -991,6 +1013,7 @@ export function App() {
                 </button>
               )}
               <SoundToggle />
+              {!solo && <ReactButton open={reacting} onOpen={setReacting} canReact={!offline && view.canReact !== false} onReact={(mark) => send({ type: 'react', mark })} />}
               {!solo && (
                 <button className="icon-btn chat-toggle" type="button" onClick={openChat} aria-label={unread > 0 ? `Table, ${unread} new` : 'Table'}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /></svg>
@@ -1025,9 +1048,10 @@ export function App() {
               </div>
               <div className="people">
                 {view.players.map((player) => (
-                  <div key={player.id} className={`person${player.connected ? '' : ' off'}${player.id === view.youId ? ' you' : ''}${arrivals.has(player.id) ? ' arrived' : ''}`}>
+                  <div key={player.id} data-seat={player.id} className={`person${player.connected ? '' : ' off'}${player.id === view.youId ? ' you' : ''}${arrivals.has(player.id) ? ' arrived' : ''}`}>
                     <b>{player.name}</b>
                     <span className="person-tags">
+                      {player.wins > 0 && <small className="tag wins">{player.wins === 1 ? '1 win' : `${player.wins} wins`}</small>}
                       {player.id === view.youId && <small className="tag">You</small>}
                       {player.bot && (
                         <button className="link quiet" type="button" aria-label={`Remove ${player.name}`} onClick={() => { cue('tap'); send({ type: 'unbot', target: player.id }) }}>
@@ -1074,6 +1098,7 @@ export function App() {
                 </div>
               )}
               {view.table && (
+                <TableScore.Provider value={view}>
                 <ChangeGame.Provider value={view.isHost && company.length > 0 ? () => { cue('open'); setChanging(true) } : null}>
                 <Board
                   key={view.deal}
@@ -1084,6 +1109,7 @@ export function App() {
                   onLobby={toLobby}
                 />
                 </ChangeGame.Provider>
+                </TableScore.Provider>
               )}
             </section>
           )}
@@ -1098,6 +1124,7 @@ export function App() {
             <ChatPanel view={view} draft={draft} setDraft={setDraft} send={send} onClose={closeChat} startOn={chatTab} />
           </div>
         )}
+        {!solo && <ReactLayer view={view} />}
         {restartDialog}
         {changeSheet}
         {installSheet}
@@ -1125,7 +1152,7 @@ export function App() {
   const invite = route.screen === 'join' ? route.code : null
   // Sitting down anywhere else gives up the seat you have, invited or not.
   const elsewhere = view && view.code !== invite ? view : null
-  const sheetGame = route.screen === 'setup' ? gameById(route.game) : null
+  const sheetGame = route.screen === 'setup' ? menuItem(route.game) : null
   const others = view ? view.players.filter((player) => player.id !== view.youId).map((player) => player.name) : []
   return (
     <main key="lobby" className="shell home lobby-shell">
@@ -1463,13 +1490,13 @@ function listOf(names: string[]) {
 
 /** Whether the people here could play now, without the seats still empty. */
 function enough(view: RoomView) {
-  if (view.players.length >= view.wanted || view.players.length < gameById(view.game).min) return false
+  if (view.players.length >= view.wanted || view.players.length < menuItem(view.game).min) return false
   return !view.teams || (['a', 'b'] as const).every((team) => view.players.filter((player) => player.team === team).length > 1)
 }
 
 /** What an invite says about the table, and where you would sit. */
 function inviteLine(table: TablePeek) {
-  const game = gameById(table.game).name
+  const game = menuItem(table.game).name
   if (table.place === 'yours') return `${game}. Your old seat is still here.`
   if (table.place === 'bot') return `${game} is under way. You take over from a bot.`
   if (table.place === 'next') return `${game} is under way. You’re in from the next deal.`
@@ -1512,7 +1539,7 @@ const BLURB: Partial<Record<GameId, string>> = {
 function GameList({ onPick, group = false }: { onPick: (game: GameId) => void; group?: boolean }) {
   return (
     <nav className="games" aria-label="Games">
-      {listedGames().filter((game) => !group || game.max > 1).map((game) => {
+      {menuGames().filter((game) => !group || game.max > 1).map((game) => {
         const note = noteFor(game.id)
         return (
           <a
@@ -1666,7 +1693,7 @@ function SheetHead({ id, mark, title, line, onClose }: { id: string; mark: React
 }
 
 /** A game's options, slid up over the lobby instead of a separate screen. */
-function GameSheet({ game, onClose, children }: { game: ReturnType<typeof gameById>; onClose: () => void; children: ReactNode }) {
+function GameSheet({ game, onClose, children }: { game: ReturnType<typeof menuItem>; onClose: () => void; children: ReactNode }) {
   return (
     <Sheet className="game-options" label="sheet-title" accent={game.id} onClose={onClose}>
       <SheetHead id="sheet-title" mark={<GameMark id={game.id} />} title={game.name} line={BLURB[game.id] ?? game.blurb} onClose={onClose} />
@@ -1764,6 +1791,21 @@ function SettingsSheet({ name, onName, pace, onPace, onClose }: { name: string; 
         <div className="toggles">
           <Toggle label="Sound effects" line="Cards, chips, and your turn" on={feel.sound} onChange={setSound} />
           <Toggle label="Music" line={feel.sound ? 'A song for each game' : 'Turns sound effects on too'} on={feel.sound && feel.music} onChange={(on) => { if (on && !feel.sound) setSound(true); setMusic(on) }} />
+          <label className="toggle-row volume">
+            <strong>Volume</strong>
+            <input
+              type="range"
+              min={10}
+              max={100}
+              step={5}
+              value={Math.round(feel.volume * 100)}
+              disabled={!feel.sound}
+              style={{ '--at': `${((feel.volume * 100 - 10) / 90) * 100}%` } as CSSProperties}
+              onChange={(event) => setVolume(Number(event.target.value) / 100)}
+              onPointerUp={() => cue('pop')}
+              onKeyUp={() => cue('pop')}
+            />
+          </label>
         </div>
       </div>
       {canAddHome && (

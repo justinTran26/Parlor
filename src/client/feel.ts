@@ -1,19 +1,30 @@
 import { useSyncExternalStore } from 'react'
+import { startBand, type Band, type Tension } from './band'
+import { SONGS, type SongId } from './songs'
+import { cymbal, hz, kick, noise, envelope, room, snap, tone, whoosh } from './synth'
+
+export type { SongId, Tension }
 
 /**
  * Sound, music, and haptics. On by default, starting with the first tap; one master switch
  * covers all three and stays visible in the header. The choice is remembered on this device.
- * Sounds are synthesized with Web Audio, so there are no audio files to license or load. The
- * music is written the same way: a song for the lobby and one for each game.
+ * Sounds are synthesized with Web Audio (synth.ts), so there are no audio files to license or
+ * load. The music is written the same way: a song for the lobby and one for each game (songs.ts),
+ * played by a small band that follows how tense the table is (band.ts).
  */
-export type Cue = 'tap' | 'open' | 'shuffle' | 'deal' | 'snap' | 'chip' | 'flip' | 'pop' | 'turn' | 'win' | 'lose' | 'right' | 'streak' | 'wrong' | 'tick' | 'error'
+export type Cue =
+  | 'tap' | 'pick' | 'open' | 'shuffle' | 'deal' | 'snap' | 'chip' | 'flip' | 'pop' | 'react' | 'turn' | 'nudge'
+  | 'win' | 'lose' | 'right' | 'streak' | 'wrong' | 'lead' | 'roll' | 'crown' | 'tick' | 'error'
 
 interface Settings {
   sound: boolean
   music: boolean
+  /** Everything at once, from 0 to 1. */
+  volume: number
 }
 
 const KEY = 'parlor-feel'
+const VOLUME = 0.8
 const listeners = new Set<() => void>()
 let settings: Settings = read()
 
@@ -21,9 +32,10 @@ function read(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>
     // On unless the player turned it off. Browsers still wait for a first tap to play anything.
-    return { sound: saved.sound !== false, music: saved.music !== false }
+    const volume = typeof saved.volume === 'number' && saved.volume >= 0.1 && saved.volume <= 1 ? saved.volume : VOLUME
+    return { sound: saved.sound !== false, music: saved.music !== false, volume }
   } catch {
-    return { sound: true, music: true }
+    return { sound: true, music: true, volume: VOLUME }
   }
 }
 
@@ -66,8 +78,18 @@ export function setMusic(on: boolean) {
   else stopMusic()
 }
 
+export function setVolume(volume: number) {
+  save({ ...settings, volume: Math.min(1, Math.max(0.1, volume)) })
+  if (context && master) master.gain.setTargetAtTime(loudness(), context.currentTime, 0.03)
+}
+
+/** The slider feels even when the gain climbs faster than it does. */
+const loudness = () => settings.volume ** 1.6 * 1.3
+
 let context: AudioContext | null = null
 let master: GainNode | null = null
+/** Where the big moments go, to ring out a little. */
+let hall: GainNode | null = null
 
 function wake() {
   // iPhones mute web audio with the ring/silent switch unless the page asks for playback.
@@ -77,57 +99,39 @@ function wake() {
     const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctor) return
     context = new Ctor()
-    master = context.createGain()
-    master.gain.value = 0.9
-    master.connect(context.destination)
+    const nodes = desk(context, context.destination)
+    master = nodes.master
+    hall = nodes.hall
+    master.gain.value = loudness()
   }
   if (context.state === 'suspended') void context.resume()
 }
 
-function noise(ctx: AudioContext, seconds: number) {
-  const buffer = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * seconds)), ctx.sampleRate)
-  const data = buffer.getChannelData(0)
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-  const source = ctx.createBufferSource()
-  source.buffer = buffer
-  return source
+/** The mixing desk: everything meets at one level, and a limiter keeps a busy moment from crackling. */
+export function desk(ctx: BaseAudioContext, out: AudioNode) {
+  const master = ctx.createGain()
+  const limit = ctx.createDynamicsCompressor()
+  limit.threshold.value = -10
+  limit.knee.value = 8
+  limit.ratio.value = 8
+  limit.attack.value = 0.003
+  limit.release.value = 0.18
+  master.connect(limit).connect(out)
+  const hall = ctx.createGain()
+  hall.connect(master)
+  const send = ctx.createGain()
+  send.gain.value = 0.5
+  hall.connect(send).connect(room(ctx)).connect(master)
+  return { master, hall }
 }
 
-function envelope(ctx: AudioContext, at: number, peak: number, attack: number, decay: number) {
-  const gain = ctx.createGain()
-  gain.gain.setValueAtTime(0.0001, at)
-  gain.gain.exponentialRampToValueAtTime(peak, at + attack)
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay)
-  return gain
-}
+const HAPTIC: Partial<Record<Cue, number | number[]>> = { tap: 4, pick: 5, deal: 8, snap: 8, chip: 6, pop: 8, react: 8, turn: [10, 40, 10], nudge: [12, 60, 12], right: [12, 50, 22], streak: [12, 40, 12, 40, 30], lead: [10, 30, 10, 30, 24], wrong: 45, crown: [20, 40, 50], win: [15, 60, 15, 60, 40], error: [30, 30, 30] }
 
-function snap(ctx: AudioContext, out: AudioNode, at: number, level = 0.35) {
-  const source = noise(ctx, 0.08)
-  const filter = ctx.createBiquadFilter()
-  filter.type = 'bandpass'
-  filter.frequency.value = 2400 + Math.random() * 900
-  filter.Q.value = 1.4
-  const gain = envelope(ctx, at, level, 0.003, 0.06)
-  source.connect(filter).connect(gain).connect(out)
-  source.start(at)
-  source.stop(at + 0.1)
-}
-
-function tone(ctx: AudioContext, out: AudioNode, at: number, freq: number, level: number, decay: number, type: OscillatorType = 'sine', glideTo?: number) {
-  const osc = ctx.createOscillator()
-  osc.type = type
-  osc.frequency.setValueAtTime(freq, at)
-  if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, at + decay)
-  const gain = envelope(ctx, at, level, 0.005, decay)
-  osc.connect(gain).connect(out)
-  osc.start(at)
-  osc.stop(at + decay + 0.05)
-}
-
-const HAPTIC: Partial<Record<Cue, number | number[]>> = { tap: 4, deal: 8, snap: 8, chip: 6, pop: 8, turn: [10, 40, 10], right: [12, 50, 22], streak: [12, 40, 12, 40, 30], wrong: 45, win: [15, 60, 15, 60, 40], error: [30, 30, 30] }
-
-/** Plays a short, quiet sound and a light vibration. Silent unless the player turned sound on. */
-export function cue(name: Cue) {
+/**
+ * Plays a short, quiet sound and a light vibration. Silent unless the player turned sound on.
+ * `lift` raises it step by step, so a run of the same thing climbs instead of repeating.
+ */
+export function cue(name: Cue, lift = 0) {
   // Nothing plays from a tab you've left.
   if (!settings.sound || (typeof document !== 'undefined' && document.hidden)) return
   const pattern = HAPTIC[name]
@@ -137,308 +141,125 @@ export function cue(name: Cue) {
   wake()
   const ctx = context
   const out = master
-  if (!ctx || !out) return
+  const echo = hall
+  if (!ctx || !out || !echo) return
   // The context can still be waking up; play as soon as it is.
   if (ctx.state !== 'running') {
-    void ctx.resume().then(() => play(ctx, out, name))
+    void ctx.resume().then(() => play(ctx, out, echo, name, lift))
     return
   }
-  play(ctx, out, name)
+  play(ctx, out, echo, name, lift)
+  if (LOUD.has(name)) band?.duck()
 }
 
-function play(ctx: AudioContext, out: AudioNode, name: Cue) {
-  const now = ctx.currentTime + 0.01
+/** The music steps back for these. */
+const LOUD = new Set<Cue>(['win', 'lose', 'right', 'streak', 'wrong', 'flip', 'crown', 'lead'])
+/** Steps of a major scale with nothing sour in it, for anything that climbs. */
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
+const climb = (lift: number) => SCALE[Math.max(0, Math.min(SCALE.length - 1, Math.round(lift)))]
+
+/** `echo` is the same desk with some of the hall on it. */
+export function play(ctx: BaseAudioContext, out: AudioNode, echo: AudioNode, name: Cue, lift = 0, now = ctx.currentTime + 0.01) {
   // A soft knock for ordinary taps, and a paper slide for a sheet opening.
   if (name === 'tap') snap(ctx, out, now, 0.12)
-  if (name === 'open') {
-    const source = noise(ctx, 0.22)
-    const filter = ctx.createBiquadFilter()
-    filter.type = 'bandpass'
-    filter.frequency.setValueAtTime(900, now)
-    filter.frequency.exponentialRampToValueAtTime(2600, now + 0.2)
-    source.connect(filter).connect(envelope(ctx, now, 0.14, 0.04, 0.17)).connect(out)
-    source.start(now)
-    source.stop(now + 0.23)
+  // Picking cards: each one more is a step higher.
+  if (name === 'pick') {
+    snap(ctx, out, now, 0.1, lift)
+    tone(ctx, out, now, hz(72 + climb(lift)), 0.055, 0.11, 'triangle')
   }
-  if (name === 'snap' || name === 'deal') snap(ctx, out, now)
-  if (name === 'shuffle') for (let i = 0; i < 7; i++) snap(ctx, out, now + i * 0.045, 0.18)
+  if (name === 'open') whoosh(ctx, out, now, 900, 2600, 0.21, 0.14)
+  if (name === 'snap' || name === 'deal') snap(ctx, out, now, 0.35, lift)
+  if (name === 'shuffle') for (let i = 0; i < 9; i++) snap(ctx, out, now + i * 0.038 + Math.random() * 0.008, 0.1 + i * 0.013, i * 0.4)
   if (name === 'chip') {
-    tone(ctx, out, now, 2350, 0.12, 0.09, 'triangle')
-    tone(ctx, out, now + 0.035, 3100, 0.08, 0.07, 'triangle')
+    // A bigger bet is a taller stack: more chips, each a touch different.
+    for (let i = 0; i <= Math.min(5, lift); i++) {
+      const at = now + i * 0.052 + Math.random() * 0.01
+      tone(ctx, out, at, 2250 + Math.random() * 260, 0.11, 0.09, 'triangle')
+      tone(ctx, out, at + 0.032, 3000 + Math.random() * 300, 0.07, 0.07, 'triangle')
+    }
   }
-  if (name === 'flip') {
-    const source = noise(ctx, 0.14)
-    const filter = ctx.createBiquadFilter()
-    filter.type = 'highpass'
-    filter.frequency.setValueAtTime(600, now)
-    filter.frequency.exponentialRampToValueAtTime(5000, now + 0.12)
-    source.connect(filter).connect(envelope(ctx, now, 0.2, 0.01, 0.11)).connect(out)
-    source.start(now)
-    source.stop(now + 0.15)
-  }
+  if (name === 'flip') whoosh(ctx, out, now, 600, 5000, 0.12, 0.2, 'highpass')
   if (name === 'pop') tone(ctx, out, now, 880, 0.18, 0.08, 'sine', 420)
-  if (name === 'turn') {
-    tone(ctx, out, now, 659, 0.1, 0.25)
-    tone(ctx, out, now + 0.09, 988, 0.08, 0.3)
+  if (name === 'react') {
+    tone(ctx, echo, now, hz(74 + climb(lift)), 0.1, 0.1, 'sine', hz(81 + climb(lift)))
+    tone(ctx, echo, now + 0.07, hz(81 + climb(lift)), 0.05, 0.14)
   }
-  if (name === 'win') [523, 659, 784, 1047].forEach((freq, index) => tone(ctx, out, now + index * 0.09, freq, 0.1, 0.4, 'triangle'))
+  if (name === 'turn') {
+    tone(ctx, echo, now, 659, 0.1, 0.25)
+    tone(ctx, echo, now + 0.09, 988, 0.08, 0.34)
+  }
+  // Still your turn: the same two notes, asked as a question.
+  if (name === 'nudge') {
+    tone(ctx, echo, now, 988, 0.06, 0.2)
+    tone(ctx, echo, now + 0.12, 1175, 0.06, 0.3)
+  }
+  if (name === 'win') {
+    // Up the chord, then all of it at once with the lights on.
+    ;[523, 659, 784, 1047].forEach((freq, index) => tone(ctx, echo, now + index * 0.085, freq, 0.085, 0.34, 'triangle'))
+    ;[262, 523, 659, 784, 1047, 1319].forEach((freq) => tone(ctx, echo, now + 0.36, freq, 0.034, 1.3, 'triangle'))
+    ;[1568, 2093, 2637, 2093, 3136].forEach((freq, index) => tone(ctx, echo, now + 0.44 + index * 0.075, freq, 0.018, 0.5))
+    kick(ctx, out, now + 0.36, 0.16)
+    cymbal(ctx, out, now + 0.36, 0.028)
+  }
   // Right: two bright notes up. A run of them climbs higher. Wrong: a soft slide down. Never a buzzer.
-  if (name === 'right') [784, 1175].forEach((freq, index) => tone(ctx, out, now + index * 0.08, freq, 0.13, 0.3, 'triangle'))
-  if (name === 'streak') [784, 988, 1175, 1568].forEach((freq, index) => tone(ctx, out, now + index * 0.07, freq, 0.12, 0.34, 'triangle'))
+  if (name === 'right') {
+    ;[784, 1175].forEach((freq, index) => tone(ctx, echo, now + index * 0.08, freq, 0.13, 0.32, 'triangle'))
+    tone(ctx, echo, now + 0.12, 2350, 0.025, 0.4)
+  }
+  if (name === 'streak') {
+    const up = 2 ** (Math.min(7, Math.max(0, lift)) / 12)
+    ;[784, 988, 1175, 1568].forEach((freq, index) => tone(ctx, echo, now + index * 0.07, freq * up, 0.12, 0.34, 'triangle'))
+    tone(ctx, echo, now + 0.26, 3136 * up, 0.025, 0.5)
+  }
   if (name === 'wrong') {
     tone(ctx, out, now, 294, 0.13, 0.22, 'triangle', 247)
     tone(ctx, out, now + 0.16, 233, 0.13, 0.4, 'triangle', 175)
   }
-  if (name === 'lose') [392, 370, 349, 294].forEach((freq, index) => tone(ctx, out, now + index * 0.15, freq, 0.08, index === 3 ? 0.6 : 0.2, 'triangle'))
-  if (name === 'tick') tone(ctx, out, now, 1320, 0.05, 0.04, 'square')
-  if (name === 'error') tone(ctx, out, now, 196, 0.12, 0.16, 'square', 150)
-  if (name === 'win' || name === 'lose' || name === 'right' || name === 'streak' || name === 'wrong' || name === 'flip') duck()
-}
-
-// Music: a song for the lobby and one for each game, written as chord charts and played bar by
-// bar, so no two passes through a song sound quite the same.
-
-type Voice = 'keys' | 'pluck' | 'pad' | 'mallet'
-type Bass = 'walk' | 'root' | 'pulse' | 'drone'
-type Drums = 'brush' | 'shaker' | 'tick' | 'none'
-
-interface Song {
-  bpm: number
-  /** Beats in a bar: 4, or 3 for a waltz. */
-  meter: number
-  /** One chord per bar, as MIDI notes. */
-  chords: number[][]
-  bass: number[]
-  voice: Voice
-  /** Where the chords land in a bar: [beat, level, length in beats]. */
-  comp: [number, number, number][]
-  bassStyle: Bass
-  drums: Drums
-  /** Odds of a stray melody note in a bar, which keeps a loop from sounding like one. */
-  lilt: number
-}
-
-export type SongId = 'lobby' | 'president' | 'signal' | 'poker' | 'blank' | 'ultimate' | 'solitaire' | 'trivia'
-
-const SONGS: Record<SongId, Song> = {
-  // The lobby: a soft lounge ii-V-I on electric piano with brushes.
-  lobby: {
-    bpm: 76, meter: 4, voice: 'keys', bassStyle: 'walk', drums: 'brush', lilt: 0.3,
-    chords: [[50, 57, 60, 64, 65], [43, 53, 57, 59, 64], [48, 55, 59, 62, 64], [45, 55, 58, 61, 64], [50, 57, 60, 64, 65], [43, 53, 57, 59, 64], [52, 55, 59, 62, 67], [45, 55, 57, 61, 64]],
-    bass: [38, 31, 36, 33, 38, 31, 40, 33],
-    comp: [[0, 0.05, 1.6], [1.62, 0.035, 1.6]],
-  },
-  // President: a little minuet in D minor, plucked like a harpsichord, in three.
-  president: {
-    bpm: 112, meter: 3, voice: 'pluck', bassStyle: 'root', drums: 'none', lilt: 0.45,
-    chords: [[62, 65, 69], [60, 64, 67], [58, 62, 65], [57, 61, 64], [62, 65, 69], [55, 58, 62], [57, 61, 64, 67], [62, 65, 69]],
-    bass: [38, 36, 34, 33, 38, 31, 33, 38],
-    comp: [[1, 0.04, 0.8], [2, 0.035, 0.8]],
-  },
-  // Codeword: a thinking-music ostinato in A minor, ticking along.
-  signal: {
-    bpm: 96, meter: 4, voice: 'pluck', bassStyle: 'pulse', drums: 'tick', lilt: 0.2,
-    chords: [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59], [57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59, 62]],
-    bass: [33, 29, 26, 28, 33, 29, 31, 28],
-    comp: [[0, 0.03, 0.4], [1.5, 0.025, 0.4], [3, 0.028, 0.4]],
-  },
-  // Poker: a slow smoky blues in E, swung, with a walking bass.
-  poker: {
-    bpm: 66, meter: 4, voice: 'keys', bassStyle: 'walk', drums: 'brush', lilt: 0.35,
-    chords: [[52, 56, 59, 62], [57, 61, 64, 67], [52, 56, 59, 62], [52, 56, 59, 62], [57, 61, 64, 67], [57, 61, 64, 67], [52, 56, 59, 62], [59, 63, 66, 69]],
-    bass: [40, 45, 40, 40, 45, 45, 40, 35],
-    comp: [[0, 0.045, 1.2], [2.62, 0.035, 1.2]],
-  },
-  // Imposter: something isn't right. Slow pads in E minor over a held low note.
-  blank: {
-    bpm: 72, meter: 4, voice: 'pad', bassStyle: 'drone', drums: 'none', lilt: 0.5,
-    chords: [[52, 59, 62, 66], [48, 55, 59, 64], [45, 52, 55, 60], [47, 54, 57, 63], [52, 59, 62, 66], [48, 55, 59, 64], [50, 57, 60, 64], [47, 51, 54, 57]],
-    bass: [28, 24, 21, 23, 28, 24, 26, 23],
-    comp: [[0, 0.03, 3.8]],
-  },
-  // Ultimate: bright and bouncy on a mallet, in C.
-  ultimate: {
-    bpm: 116, meter: 4, voice: 'mallet', bassStyle: 'root', drums: 'shaker', lilt: 0.4,
-    chords: [[60, 64, 67], [59, 62, 67], [57, 60, 64], [53, 57, 60, 65], [60, 64, 67], [55, 59, 62], [57, 60, 64], [55, 59, 62, 65]],
-    bass: [36, 35, 33, 29, 36, 31, 33, 31],
-    comp: [[0, 0.035, 0.5], [1.5, 0.03, 0.5], [2.5, 0.03, 0.5]],
-  },
-  // Trivia: a quiz-show clock in G minor, ticking under a plucked figure.
-  trivia: {
-    bpm: 104, meter: 4, voice: 'pluck', bassStyle: 'pulse', drums: 'tick', lilt: 0.3,
-    chords: [[55, 58, 62], [51, 55, 58], [48, 51, 55], [50, 54, 57], [55, 58, 62], [53, 57, 60], [51, 55, 58], [50, 54, 57, 60]],
-    bass: [31, 27, 36, 26, 31, 29, 27, 26],
-    comp: [[0, 0.03, 0.4], [1.5, 0.025, 0.4], [2.5, 0.025, 0.4]],
-  },
-  // Solitaire: quiet company for one. Long chords, nothing in a hurry.
-  solitaire: {
-    bpm: 60, meter: 4, voice: 'keys', bassStyle: 'root', drums: 'none', lilt: 0.25,
-    chords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59], [53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [55, 59, 62, 65]],
-    bass: [41, 40, 38, 36, 41, 40, 38, 31],
-    comp: [[0, 0.04, 3.6]],
-  },
-}
-
-let musicGain: GainNode | null = null
-let musicTimer: number | undefined
-let nextBar = 0
-let bar = 0
-let song: SongId = 'lobby'
-
-const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12)
-
-function keys(ctx: AudioContext, out: AudioNode, at: number, midi: number, level: number, length: number) {
-  const body = ctx.createOscillator()
-  body.frequency.value = hz(midi)
-  const bell = ctx.createOscillator()
-  bell.frequency.value = hz(midi) * 3
-  const bellGain = ctx.createGain()
-  bellGain.gain.setValueAtTime(level * 0.25, at)
-  bellGain.gain.exponentialRampToValueAtTime(0.0001, at + 0.6)
-  const gain = ctx.createGain()
-  gain.gain.setValueAtTime(0.0001, at)
-  gain.gain.exponentialRampToValueAtTime(level, at + 0.02)
-  gain.gain.exponentialRampToValueAtTime(level * 0.35, at + 0.8)
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + length)
-  body.connect(gain)
-  bell.connect(bellGain).connect(gain)
-  gain.connect(out)
-  body.start(at)
-  bell.start(at)
-  body.stop(at + length + 0.1)
-  bell.stop(at + length + 0.1)
-}
-
-function pluck(ctx: AudioContext, out: AudioNode, at: number, midi: number, level: number) {
-  const osc = ctx.createOscillator()
-  osc.type = 'sawtooth'
-  osc.frequency.value = hz(midi)
-  const filter = ctx.createBiquadFilter()
-  filter.type = 'lowpass'
-  filter.frequency.setValueAtTime(2600, at)
-  filter.frequency.exponentialRampToValueAtTime(500, at + 0.35)
-  osc.connect(filter).connect(envelope(ctx, at, level * 0.7, 0.004, 0.45)).connect(out)
-  osc.start(at)
-  osc.stop(at + 0.5)
-}
-
-function pad(ctx: AudioContext, out: AudioNode, at: number, midi: number, level: number, length: number) {
-  const gain = ctx.createGain()
-  gain.gain.setValueAtTime(0.0001, at)
-  gain.gain.exponentialRampToValueAtTime(level, at + length * 0.35)
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + length)
-  gain.connect(out)
-  for (const cents of [-6, 6]) {
-    const osc = ctx.createOscillator()
-    osc.frequency.value = hz(midi)
-    osc.detune.value = cents
-    osc.connect(gain)
-    osc.start(at)
-    osc.stop(at + length + 0.1)
-  }
-}
-
-function mallet(ctx: AudioContext, out: AudioNode, at: number, midi: number, level: number) {
-  tone(ctx, out, at, hz(midi), level, 0.5)
-  tone(ctx, out, at, hz(midi) * 4, level * 0.18, 0.08)
-}
-
-function voiceNote(ctx: AudioContext, out: AudioNode, voice: Voice, at: number, midi: number, level: number, length: number) {
-  if (voice === 'keys') keys(ctx, out, at, midi, level, length)
-  else if (voice === 'pluck') pluck(ctx, out, at, midi, level)
-  else if (voice === 'pad') pad(ctx, out, at, midi, level, length)
-  else mallet(ctx, out, at, midi, level)
-}
-
-function brush(ctx: AudioContext, out: AudioNode, at: number, level: number, pitch = 5200) {
-  const source = noise(ctx, 0.25)
-  const filter = ctx.createBiquadFilter()
-  filter.type = 'bandpass'
-  filter.frequency.value = pitch
-  filter.Q.value = 0.7
-  source.connect(filter).connect(envelope(ctx, at, level, 0.02, 0.18)).connect(out)
-  source.start(at)
-  source.stop(at + 0.26)
-}
-
-function scheduleBar(ctx: AudioContext, out: AudioNode, at: number) {
-  const tune = SONGS[song]
-  const beat = 60 / tune.bpm
-  const chord = [...tune.chords[bar % tune.chords.length]]
-  // Now and then the bottom note moves up an octave, like a hand shifting on the keys.
-  if (Math.random() < 0.3) chord.push(chord.shift()! + 12)
-  // Once in a while a bar is left to the bass, so the comping breathes.
-  const rest = bar > 0 && Math.random() < 0.08
-  for (const [when, level, length] of rest ? [] : tune.comp) {
-    const start = at + when * beat + Math.random() * 0.015
-    chord.forEach((note, index) => voiceNote(ctx, out, tune.voice, start + index * 0.008, note, level * (0.8 + Math.random() * 0.3), length * beat))
-  }
-  if (Math.random() < tune.lilt) {
-    const note = chord[Math.floor(Math.random() * chord.length)] + 12
-    const when = Math.floor(Math.random() * tune.meter * 2) / 2
-    voiceNote(ctx, out, tune.voice === 'pad' ? 'mallet' : tune.voice, at + when * beat, note, 0.025, beat * 1.5)
-  }
-  const root = tune.bass[bar % tune.bass.length]
-  const nextRoot = tune.bass[(bar + 1) % tune.bass.length]
-  if (tune.bassStyle === 'walk') {
-    const walk = [root, root + 7, root + (Math.random() < 0.5 ? 4 : 3), nextRoot + (nextRoot > root ? -1 : 1)]
-    walk.forEach((note, step) => tone(ctx, out, at + step * beat, hz(note), 0.07, beat * 0.9, 'triangle'))
-  } else if (tune.bassStyle === 'root') {
-    tone(ctx, out, at, hz(root), 0.07, beat * (tune.meter === 3 ? 0.9 : 1.8), 'triangle')
-    if (tune.meter === 4) tone(ctx, out, at + 2 * beat, hz(Math.random() < 0.5 ? root + 7 : root), 0.055, beat * 1.8, 'triangle')
-  } else if (tune.bassStyle === 'pulse') {
-    for (let step = 0; step < tune.meter * 2; step++) tone(ctx, out, at + (step * beat) / 2, hz(root), step % 2 ? 0.035 : 0.05, beat * 0.4, 'triangle')
-  } else {
-    tone(ctx, out, at, hz(root), 0.06, beat * tune.meter, 'triangle')
-  }
-  for (let step = 0; step < tune.meter; step++) {
-    const on = at + step * beat
-    if (tune.drums === 'brush') {
-      brush(ctx, out, on, step % 2 ? 0.02 : 0.012)
-      brush(ctx, out, on + beat * 0.62, 0.008)
-    } else if (tune.drums === 'shaker') {
-      brush(ctx, out, on, 0.01, 8000)
-      brush(ctx, out, on + beat / 2, 0.014, 8000)
-    } else if (tune.drums === 'tick') {
-      brush(ctx, out, on + beat / 2, 0.012, 9000)
+  // Into the lead: a quick step up onto a held note.
+  if (name === 'lead') [587, 740, 880].forEach((freq, index) => tone(ctx, echo, now + index * 0.1, freq, 0.09, index === 2 ? 0.6 : 0.16, 'triangle'))
+  // A drum roll that swells until the winner is named. `lift` is how many tenths of a second it lasts.
+  if (name === 'roll') {
+    const seconds = Math.max(0.4, lift / 10)
+    for (let at = 0, side = 0; at < seconds; at += 0.043, side++) {
+      noise(ctx, now + at, 0.05).connect(envelope(ctx, now + at, (0.012 + 0.04 * (at / seconds) ** 2) * (side % 2 ? 0.8 : 1), 0.002, 0.04)).connect(out)
+      tone(ctx, out, now + at, 172, 0.007 + 0.014 * (at / seconds) ** 2, 0.05, 'triangle', 130)
     }
   }
-  bar += 1
+  if (name === 'crown') {
+    kick(ctx, out, now, 0.18)
+    cymbal(ctx, echo, now, 0.03, 1.6)
+    ;[392, 523, 659, 784].forEach((freq) => tone(ctx, echo, now, freq, 0.04, 0.9, 'triangle'))
+  }
+  if (name === 'lose') [392, 370, 349, 294].forEach((freq, index) => tone(ctx, echo, now + index * 0.15, freq, 0.08, index === 3 ? 0.6 : 0.2, 'triangle'))
+  if (name === 'tick') tone(ctx, out, now, 1320 * 2 ** (climb(lift) / 12), 0.05, 0.04, 'square')
+  if (name === 'error') tone(ctx, out, now, 196, 0.12, 0.16, 'square', 150)
 }
+
+let band: Band | null = null
+let bandTimer: number | undefined
+let song: SongId = 'lobby'
+/** What the game says about how close it is, and what a running clock adds on top. */
+let mood: Tension = 0
+let pressure: Tension = 0
+
+const tense = () => Math.max(mood, pressure) as Tension
 
 function startMusic() {
   wake()
+  if (!context || !master || band) return
   const ctx = context
-  if (!ctx || !master || musicTimer !== undefined) return
-  musicGain = ctx.createGain()
-  musicGain.gain.setValueAtTime(0.0001, ctx.currentTime)
-  musicGain.gain.exponentialRampToValueAtTime(0.6, ctx.currentTime + 2)
-  musicGain.connect(master)
-  nextBar = ctx.currentTime + 0.1
-  bar = 0
-  const tick = () => {
-    if (!context || !musicGain) return
-    while (nextBar < context.currentTime + 1.5) {
-      scheduleBar(context, musicGain, nextBar)
-      const tune = SONGS[song]
-      nextBar += (60 / tune.bpm) * tune.meter
-    }
-  }
-  tick()
-  musicTimer = window.setInterval(tick, 500)
+  const playing = startBand(ctx, master, song)
+  band = playing
+  playing.tension(tense())
+  const write = () => playing.playUntil(ctx.currentTime + 1.5)
+  write()
+  bandTimer = window.setInterval(write, 200)
 }
 
 function stopMusic() {
-  window.clearInterval(musicTimer)
-  musicTimer = undefined
-  const gain = musicGain
-  musicGain = null
-  if (gain && context) {
-    gain.gain.cancelScheduledValues(context.currentTime)
-    gain.gain.setValueAtTime(gain.gain.value, context.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.6)
-    window.setTimeout(() => gain.disconnect(), 800)
-  }
+  window.clearInterval(bandTimer)
+  band?.stop()
+  band = null
 }
 
 /** Changes the song: the lobby's, or a game's. If music is playing, the old song fades out first. */
@@ -446,21 +267,23 @@ export function setSong(wanted: string) {
   const next: SongId = wanted in SONGS ? (wanted as SongId) : 'lobby'
   if (next === song) return
   song = next
-  if (musicTimer === undefined) return
+  if (!band) return
   stopMusic()
   window.setTimeout(() => {
-    if (settings.sound && settings.music && musicTimer === undefined && !document.hidden) startMusic()
+    if (settings.sound && settings.music && !band && !document.hidden) startMusic()
   }, 700)
 }
 
-/** Lowers the music for a moment so a reveal can be heard. */
-export function duck() {
-  if (!context || !musicGain) return
-  const now = context.currentTime
-  musicGain.gain.cancelScheduledValues(now)
-  musicGain.gain.setValueAtTime(Math.max(0.0001, musicGain.gain.value), now)
-  musicGain.gain.exponentialRampToValueAtTime(0.2, now + 0.15)
-  musicGain.gain.exponentialRampToValueAtTime(0.6, now + 1.8)
+/** How tense the game is right now: the music picks it up without missing a beat. */
+export function setMood(level: Tension) {
+  mood = level
+  band?.tension(tense())
+}
+
+/** The same for a clock running out, which comes and goes on top of the game's own mood. */
+export function setPressure(level: Tension) {
+  pressure = level
+  band?.tension(tense())
 }
 
 // Browsers only start audio inside a tap. After a reload the saved setting says "on", so the
@@ -477,11 +300,11 @@ if (typeof window !== 'undefined') {
 // coming back starts it again, or on the next tap if the browser wants one first.
 if (typeof document !== 'undefined') {
   const away = () => {
-    if (musicTimer !== undefined) stopMusic()
+    if (band) stopMusic()
     void context?.suspend()
   }
   const back = () => {
-    if (document.visibilityState !== 'visible' || !settings.sound || !settings.music || musicTimer !== undefined) return
+    if (document.visibilityState !== 'visible' || !settings.sound || !settings.music || band) return
     if (!context) return
     void context.resume().then(
       () => {

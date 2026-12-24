@@ -8,7 +8,13 @@ import type { RummyView } from '../shared/games/rummy'
 import { CardBack, CascadeFace, PlayingCard } from './cards'
 
 /** Council, Cascade, and Rummy are off the menu. Their tables stay as they were. */
-export function Council({ table, onAction }: { table: CouncilView; onAction: (action: GameAction) => void }) {
+export default function Parked({ table, onAction }: { table: { kind: string }; onAction: (action: GameAction) => void }) {
+  if (table.kind === 'council') return <Council table={table as unknown as CouncilView} onAction={onAction} />
+  if (table.kind === 'cascade') return <Cascade table={table as unknown as CascadeView} onAction={onAction} />
+  return <Rummy table={table as unknown as RummyView} onAction={onAction} />
+}
+
+function Council({ table, onAction }: { table: CouncilView; onAction: (action: GameAction) => void }) {
   const powerName: Record<string, string> = { none: '–', read: 'Read', peek: 'Peek', session: 'Call', dismiss: 'Dismiss' }
   const role = table.you.role === 'patron' ? 'the Patron' : table.you.role === 'insider' ? 'an Insider' : 'a Citizen'
   return (
@@ -93,7 +99,7 @@ export function Council({ table, onAction }: { table: CouncilView; onAction: (ac
 const COLORS: CascadeColor[] = ['crimson', 'amber', 'green', 'cobalt']
 const COLOR_LABEL: Record<CascadeColor, string> = { crimson: 'Red', amber: 'Gold', green: 'Green', cobalt: 'Blue' }
 
-export function Cascade({ table, onAction }: { table: CascadeView; onAction: (action: GameAction) => void }) {
+function Cascade({ table, onAction }: { table: CascadeView; onAction: (action: GameAction) => void }) {
   const [picked, setPicked] = useState<string | null>(null)
   const finished = table.phase === 'done' || table.phase === 'match-over'
   const legal = (card: CascadeCard) => {
@@ -153,7 +159,7 @@ export function Cascade({ table, onAction }: { table: CascadeView; onAction: (ac
   )
 }
 
-export function Rummy({ table, onAction }: { table: RummyView; onAction: (action: GameAction) => void }) {
+function Rummy({ table, onAction }: { table: RummyView; onAction: (action: GameAction) => void }) {
   const [picked, setPicked] = useState<string[]>([])
   const toggle = (card: Card) => {
     const key = cardKey(card)
