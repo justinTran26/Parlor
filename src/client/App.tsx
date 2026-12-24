@@ -1858,7 +1858,7 @@ function SettingsSheet({ name, onName, pace, onPace, onClose }: { name: string; 
         </div>
       </div>
       <div className="sheet-block">
-        <p className="field-label" id="palette-label">Colours</p>
+        <p className="field-label" id="palette-label">Colors</p>
         <div className="palettes" role="radiogroup" aria-labelledby="palette-label">
           {PALETTES.map((item) => (
             <button key={item.id} className={`palette${palette === item.id ? ' on' : ''}`} type="button" role="radio" aria-checked={palette === item.id} onClick={() => { cue('tap'); setPalette(item.id) }}>
