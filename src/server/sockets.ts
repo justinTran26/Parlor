@@ -81,6 +81,9 @@ function clearBots(code: string) {
   botTimers.delete(code)
 }
 
+/** When each table's next bot move is due, and what the table looked like when that was set. */
+const due = new Map<string, { table: string; at: number }>()
+
 /**
  * Bots never start the next hand or game: a person reads the result and presses the button. The
  * one exception is a poker table where every person has busted: they are only watching now, so
@@ -148,7 +151,13 @@ function wakeBots(room: Room, delay?: number) {
   shown.set(room.code, now)
   const next = botTurn(room)
   if (!next) return
+  // Chat, a reaction or someone sitting down changes the table but not the game: a bot already
+  // thinking carries on from where it was, or a chatty table would hold it up for good.
+  const table = JSON.stringify([next.id, room.pace, room.deals, room.state])
+  const set = due.get(room.code)
+  if (delay === undefined && set?.table === table) delay = Math.max(0, set.at - Date.now())
   delay ??= settle(room.gameId, before, now) + botPace(next.action, room.gameId, room.pace, onlyBotsIn(room))
+  due.set(room.code, { table, at: Date.now() + delay })
   const failed = botFailures.get(room.code)
   if (failed && failed.version === room.version && failed.count >= 3) return
   botTimers.set(
@@ -288,6 +297,7 @@ export function dropQuiet(now = Date.now()) {
 function closeTable(code: string, message: string) {
   clearBots(code)
   shown.delete(code)
+  due.delete(code)
   seen.delete(code)
   watch.delete(code)
   stopClock(code)
@@ -385,7 +395,11 @@ async function sync() {
   /** Every table with someone here, and whether all its pages are in the background. */
   const codes = new Map<string, boolean>()
   for (const [socket, meta] of sockets) codes.set(meta.code, (codes.get(meta.code) ?? true) && heard.get(socket)?.hidden === true)
-  for (const code of watch.keys()) if (!codes.has(code)) watch.delete(code)
+  for (const code of watch.keys()) {
+    if (codes.has(code)) continue
+    watch.delete(code)
+    due.delete(code)
+  }
   for (const [code, hidden] of codes) {
     const table = watch.get(code)
     if (table && now - table.read < readEvery(table, hidden, now)) continue

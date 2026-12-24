@@ -13,7 +13,13 @@ export interface PublicSeat {
   out: boolean
   /** Sat down mid-game with no bot to take over from: in from the next deal. */
   waiting: boolean
+  /** Games won at this table, whichever games they were. */
+  wins: number
 }
+
+/** What you can throw onto the table without typing. */
+export const REACTIONS = ['laugh', 'clap', 'wow', 'cry', 'fire', 'think', 'nice', 'close', 'hurry', 'gg'] as const
+export type Reaction = (typeof REACTIONS)[number]
 
 export interface ChatLine {
   id: number
@@ -53,6 +59,12 @@ export interface RoomView {
   chatOpen: boolean
   /** Why the chat is closed for this player, when it is. */
   chatNote: string
+  /** Whether this player can react now. Not while it could give something away. */
+  canReact: boolean
+  /** Reactions from the last few seconds, oldest first. */
+  reacts: { id: number; seat: string; mark: Reaction }[]
+  /** Games finished at this table. */
+  played: number
   wanted: number
   /** Whether you run the table: you opened it, or whoever did is gone for now. */
   isHost: boolean
@@ -78,6 +90,7 @@ export type ClientMessage =
   | { type: 'team'; team: 'a' | 'b' }
   | { type: 'lead' }
   | { type: 'chat'; text: string }
+  | { type: 'react'; mark: Reaction }
   | { type: 'action'; action: GameAction }
   | { type: 'bot' }
   | { type: 'unbot'; target: string }

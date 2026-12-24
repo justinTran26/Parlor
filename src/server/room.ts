@@ -3,9 +3,10 @@ import { GAMES, PARKED, gameById } from '../shared/games/catalog'
 import { startingStack } from '../shared/games/poker'
 import { allIn, applyTrivia, hurryTrivia, loadQuestions, type TriviaState } from '../shared/games/trivia'
 import { clueError, type SignalState } from '../shared/games/signal'
-import { PACES, type ChatLine, type Pace, type RoomView, type TablePeek } from '../shared/protocol'
+import { PACES, REACTIONS, type ChatLine, type Pace, type Reaction, type RoomView, type TablePeek } from '../shared/protocol'
 import type { ClientMessage } from '../shared/protocol'
 import { clueReaches, triviaBot } from './bots'
+import { winnersOf } from './tally'
 import { TRIVIA_QUESTIONS } from './trivia-questions'
 import { claimRoom, randomCode, readRoom, readSeat, removeRoom, withLock, writeRoom } from './store'
 
@@ -53,7 +54,18 @@ export interface Room {
   pace?: Pace
   /** Poker: the stack everyone starts with. */
   chips?: number
+  /** Games won here by each seat, across every game the table has played. */
+  wins?: Record<string, number>
+  /** How many games have been finished here. */
+  played?: number
+  /** The last few reactions. They live on the table so a friend on another server sees them too. */
+  reacts?: { id: number; seat: string; mark: Reaction; at: number }[]
 }
+
+/** A reaction is on screen for about this long; after that nobody is sent it. */
+const REACT_MS = 5000
+/** The least time between two reactions from one seat. */
+const REACT_GAP_MS = 600
 
 export interface WritePlan {
   closed: boolean
@@ -119,6 +131,12 @@ function hint(room: Room): { canStart: boolean; startHint: string } {
   return { canStart: true, startHint: 'Everyone is here.' }
 }
 
+/** Reactions stop where the chat does, except in Imposter: a raised eyebrow is half the game. */
+function mayReact(room: Room, seat: Seat | undefined) {
+  if (!seat) return false
+  return room.status === 'lobby' || Boolean(seat.waiting) || room.gameId === 'blank' || gameById(room.gameId).chat(room.state, seat.id).public
+}
+
 export function present(room: Room, playerId: string): RoomView {
   const game = gameById(room.gameId)
   const seat = room.seats.find((item) => item.id === playerId)
@@ -145,12 +163,16 @@ export function present(room: Room, playerId: string): RoomView {
       away: Boolean(item.away),
       out: Boolean(item.out),
       waiting: Boolean(item.waiting),
+      wins: room.wins?.[item.id] ?? 0,
     })),
     chat: room.chat,
     canStart: room.status === 'lobby' && canStart,
     startHint,
     chatOpen,
     chatNote: chatOpen ? '' : (chat.note ?? 'The table chat is closed for now.'),
+    canReact: mayReact(room, seat),
+    reacts: (room.reacts ?? []).filter((item) => Date.now() - item.at < REACT_MS).map(({ id, seat: from, mark }) => ({ id, seat: from, mark })),
+    played: room.played ?? 0,
     wanted: room.wanted,
     isHost: host(room)?.id === playerId,
     hostName: host(room)?.name ?? '',
@@ -426,6 +448,8 @@ function takeSeat(room: Room, name: string, dropped: string[] = []): Seat {
       renameIn(room.state, seat.id, before, seat.name)
       const state = room.state as { banner?: unknown } | null
       if (state && typeof state.banner === 'string') state.banner = state.banner.split(before).join(seat.name)
+      // The seat's wins were the bot's.
+      if (room.wins) delete room.wins[seat.id]
       say(room, 'Table', `${seat.name} sat down in ${before}’s place.`, true)
     } else {
       say(room, 'Table', `${seat.name} is back.`, true)
@@ -803,6 +827,16 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
     return null
   }
 
+  if (message.type === 'react') {
+    if (!REACTIONS.includes(message.mark)) return 'Bad message.'
+    const now = Date.now()
+    const last = room.reacts?.filter((item) => item.seat === playerId).at(-1)
+    // Too soon, or at a moment it could give something away: nothing to complain about.
+    if (!mayReact(room, seat) || (last && now - last.at < REACT_GAP_MS)) return null
+    room.reacts = [...(room.reacts ?? []).filter((item) => now - item.at < REACT_MS), { id: (room.reacts?.at(-1)?.id ?? 0) + 1, seat: playerId, mark: message.mark, at: now }].slice(-12)
+    return null
+  }
+
   if (message.type === 'action') {
     if (room.status !== 'playing') return 'Deal the game first.'
     if (seat.waiting) return 'You’re in from the next deal.'
@@ -811,6 +845,7 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
     if (lost) return lost
     const before = room.gameId === 'blank' ? (room.state as ImposterSnap) : null
     const over = (room.state as { phase?: string } | null)?.phase
+    const decided = winnersOf(room.gameId, room.state)
     const result = game.apply(room.state, playerId, message.action, Math.random)
     if (!result.ok) return result.error
     room.state = result.state
@@ -822,6 +857,12 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
     }
     if (before) announceImposter(room, before, room.state as ImposterSnap)
     if (room.gameId === 'trivia') hurryQuiz(room)
+    const winners = decided ? null : winnersOf(room.gameId, room.state)
+    if (winners) {
+      room.played = (room.played ?? 0) + 1
+      room.wins ??= {}
+      for (const id of winners) room.wins[id] = (room.wins[id] ?? 0) + 1
+    }
     return null
   }
 
