@@ -199,8 +199,8 @@ export function play(ctx: BaseAudioContext, out: AudioNode, echo: AudioNode, nam
   }
   if (name === 'win') {
     // Up the chord, then all of it at once with the lights on.
-    ;[523, 659, 784, 1047].forEach((freq, index) => tone(ctx, echo, now + index * 0.085, freq, 0.085, 0.34, 'triangle'))
-    ;[262, 523, 659, 784, 1047, 1319].forEach((freq) => tone(ctx, echo, now + 0.36, freq, 0.034, 1.3, 'triangle'))
+    ;[523, 659, 784, 1047].forEach((freq, index) => tone(ctx, echo, now + index * 0.085, freq, 0.065, 0.34, 'triangle'))
+    ;[262, 523, 659, 784, 1047, 1319].forEach((freq) => tone(ctx, echo, now + 0.36, freq, 0.024, 1.3, 'triangle'))
     ;[1568, 2093, 2637, 2093, 3136].forEach((freq, index) => tone(ctx, echo, now + 0.44 + index * 0.075, freq, 0.018, 0.5))
     kick(ctx, out, now + 0.36, 0.16)
     cymbal(ctx, out, now + 0.36, 0.028)
@@ -225,8 +225,8 @@ export function play(ctx: BaseAudioContext, out: AudioNode, echo: AudioNode, nam
   if (name === 'roll') {
     const seconds = Math.max(0.4, lift / 10)
     for (let at = 0, side = 0; at < seconds; at += 0.043, side++) {
-      noise(ctx, now + at, 0.05).connect(envelope(ctx, now + at, (0.012 + 0.04 * (at / seconds) ** 2) * (side % 2 ? 0.8 : 1), 0.002, 0.04)).connect(out)
-      tone(ctx, out, now + at, 172, 0.007 + 0.014 * (at / seconds) ** 2, 0.05, 'triangle', 130)
+      noise(ctx, now + at, 0.05).connect(envelope(ctx, now + at, (0.04 + 0.14 * (at / seconds) ** 2) * (side % 2 ? 0.8 : 1), 0.002, 0.04)).connect(out)
+      tone(ctx, out, now + at, 172, 0.02 + 0.04 * (at / seconds) ** 2, 0.05, 'triangle', 130)
     }
   }
   if (name === 'crown') {

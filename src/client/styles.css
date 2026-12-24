@@ -1152,6 +1152,10 @@ a { color: inherit; }
 /* Seats on the side columns stay whole on a narrow phone: a plate's centre keeps half a plate from the edge. */
 .ptable .plate-seat { left: clamp(42px, calc(var(--x) * 1%), calc(100% - 42px)); top: calc(var(--y) * 1%); }
 .plate-seat.out { opacity: 0.42; }
+/* Cards shown at the top hang down from the plate, which stays where it was. */
+.ptable:not(.crowded) .plate-seat.top:has(.plate-cards) { transform: translate(-50%, -32px); }
+.ptable:not(.crowded) .plate-seat.top:has(.plate-cards) .plate-bet { display: none; }
+.ptable:not(.crowded) .plate-seat.top .plate-cards { margin-top: 8px; }
 .plate { position: relative; min-width: 62px; max-width: 84px; padding: 5px 8px; border-radius: 6px; background: var(--plate); border: 1px solid rgba(245, 239, 228, 0.16); text-align: center; line-height: 1.25; transition: border-color var(--d-2) var(--ease), background var(--d-2) var(--ease); }
 .plate b { display: flex; align-items: center; justify-content: center; gap: 3px; font-size: var(--t-12); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .plate small { display: block; font-size: var(--t-12); color: var(--felt-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -2238,7 +2242,7 @@ a { color: inherit; }
 @keyframes react-still { 0%, 100% { opacity: 0; } 10%, 85% { opacity: 1; } }
 
 /* Games won at this table, on the end panel and in the waiting room. */
-.night { display: grid; gap: 6px; }
+.night { display: flex; align-items: baseline; gap: 10px; }
 .night p { color: var(--felt-muted); font-size: var(--t-14); }
 .night ol { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .night li { display: flex; align-items: baseline; gap: 8px; min-width: 0; padding: 4px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); font-size: 15px; }
@@ -2256,3 +2260,14 @@ a { color: inherit; }
 .volume input::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--brass) var(--at), var(--line) var(--at)); }
 .volume input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -9px; border: 2px solid var(--cream); border-radius: 50%; background: var(--brass-ink); box-shadow: var(--shadow-1); }
 .volume input::-moz-range-thumb { width: 22px; height: 22px; border: 2px solid var(--cream); border-radius: 50%; background: var(--brass-ink); }
+
+/* Four buttons and a whole title, on the narrowest phones. */
+@media (max-width: 360px) {
+  .bar:has(.bar-title) { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 4px; }
+  .bar-end .icon-btn, .bar:has(.bar-title) > .icon-btn { width: 38px; }
+  .bar-title strong { font-size: 18px; }
+}
+/* Where the end panel would cover the bottom boards, the words above them make room: the panel says it too. */
+@media (max-height: 820px) {
+  .felt.ultimate:has(.game-over) > :is(.banner, .notes) { display: none; }
+}

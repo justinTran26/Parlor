@@ -6,6 +6,182 @@ import { createServer } from "node:http";
 // src/server/sockets.ts
 import { WebSocketServer } from "ws";
 
+// src/shared/games/menu.ts
+var PARKED = /* @__PURE__ */ new Set(["council", "cascade", "rummy"]);
+var MENU = [
+  {
+    id: "council",
+    name: "Council",
+    players: "5\u201310",
+    blurb: "Hidden roles, a vote, and two kinds of policy.",
+    rules: [
+      "Most players are Citizens. A few are Insiders, and one is the Patron. Insiders know the Patron. The Patron does not know them.",
+      "The Speaker nominates a Clerk. Everyone votes Aye or Nay. A tie fails. Three failures enact the top policy and clear the last government. The previous government sits out until nobody else can serve.",
+      "Otherwise the Speaker sets one of three policies aside and the Clerk enacts one of the remaining two.",
+      "The deck has six charters and eleven warrants. Five charters win for the civic side. Six warrants win for the inner circle. Seating the Patron as Clerk after three warrants also wins for the inner circle.",
+      "The warrant track depends on the table size. A Speaker may peek at the deck, read a ledger, name the next Speaker, or dismiss a player. Dismissing the Patron wins for the civic side."
+    ],
+    min: 5,
+    max: 10,
+    teams: false
+  },
+  {
+    id: "president",
+    name: "President",
+    players: "3\u20136",
+    blurb: "Climbing ranks. Last place gives up the best cards.",
+    rules: [
+      "Jokers are highest, then twos, then aces, down to threes. Suits don\u2019t matter.",
+      "Lead one to four cards of one rank. Going around the table, each player gets one turn on the pile: match that count with a higher rank, or pass.",
+      "Twos beat bigger sets: one 2 beats a pair, two 2s beat three of a kind, three 2s beat four.",
+      "A joker, played on its own, wins the pile on the spot. It clears, and you lead the next one.",
+      "Once everyone has had their turn, the pile clears and whoever played last leads the next one. If they just went out, the next player who still has cards leads.",
+      "A series is three or more plays in a row on one pile, all the same size, each climbing by the same step: 3-4-5, 2-4-6, or 3-6-9, as singles, pairs, or bigger sets. Everyone who played in it then drops cards of their choice: one in a series of singles, two in pairs, and so on. Each play that carries it on (8 after 2-4-6) does the same for whoever made it.",
+      "If two players go out on the same series, whoever played into it first finishes ahead. The last player holding cards always keeps one.",
+      "The first hand has no roles. Whoever has the 3 of clubs starts, and can lead anything.",
+      "The next round writes the roles beside the names that earned them: President, Vice President, Vice Asshole, and Asshole. Everyone else stays unlabeled.",
+      "On that next hand, the Asshole\u2019s two best cards go to the President, who chooses two cards to give back. With four or more, Vice Asshole and Vice President do the same with one card. The President leads."
+    ],
+    min: 3,
+    max: 6,
+    teams: false
+  },
+  {
+    id: "signal",
+    name: "Codeword",
+    players: "4\u20138",
+    blurb: "One word for your team. Avoid the snare.",
+    rules: [
+      "Two teams, Red and Blue. Each team picks a lead. The lead can see which words belong to whom.",
+      "The board has 25 words. The opening team has 9, the other has 8, seven are neutral, and one is the snare.",
+      "The lead gives a single word and a number. The team may make that many guesses, plus one. Zero means they may keep going.",
+      "Your own word scores. The other team\u2019s word scores for them and ends your turn. A neutral word ends your turn. The snare loses the game. Make at least one guess before ending the turn.",
+      "A clue can\u2019t be a word on the board, another form of one, or a word built on one, such as snowfall for Snow.",
+      "Clue-givers don\u2019t guess, and can\u2019t chat during the game."
+    ],
+    min: 4,
+    max: 8,
+    teams: true
+  },
+  {
+    id: "cascade",
+    name: "Cascade",
+    players: "2\u20138",
+    blurb: "Match color or symbol and empty your hand.",
+    rules: [
+      "Play a card that matches the color or the symbol on the pile. Prism and +4 can be played on anything.",
+      "Halt skips the next player. Turn reverses the direction. +2 makes the next player draw two and miss a turn.",
+      "Prism names the next color. +4 names a color and the next player draws four, or challenges.",
+      "A challenge catches a +4 played while that player still held the current color. They draw four and you take a normal turn. A wrong challenge draws six.",
+      "Press Last when you have one card left. If the next player acts first, you draw two. Empty your hand to score. A last card that makes someone draw still counts those cards. First to 200 wins.",
+      "If the opening card reverses direction, the dealer leads. A skip or draw-two opening is played by the player it points to."
+    ],
+    min: 2,
+    max: 8,
+    teams: false
+  },
+  {
+    id: "rummy",
+    name: "Rummy",
+    players: "2\u20135",
+    blurb: "Draw, lay sets and runs, then discard.",
+    rules: [
+      "Draw from the stock or take the top discard. You cannot throw that same card straight back.",
+      "A meld is three or four of one rank, or three or more in a row in one suit. Aces are high or low and do not wrap.",
+      "You may lay melds and add onto melds already on the table. Then discard, unless that play emptied your hand.",
+      "Go out by laying your last cards or discarding your last card. You score what everyone else is still holding. The deal passes left. First to 100 wins."
+    ],
+    min: 2,
+    max: 5,
+    teams: false
+  },
+  {
+    id: "poker",
+    name: "Poker",
+    players: "2\u20138",
+    blurb: "Texas hold\u2019em with table chips. Nothing to cash out.",
+    rules: [
+      "Everyone starts with the same stack, picked before the deal. Blinds start at 10 and 20, and go up whenever someone is knocked out, or every 15 minutes.",
+      "Two hole cards, dealt clockwise from the seat left of the dealer. Then a flop, turn, and river. One card is burned before each of those streets. Bet, call, raise, or fold.",
+      "Heads-up, the dealer posts the small blind and acts first. With three or more, the small blind is left of the dealer and the seat after the big blind acts first.",
+      "The best five-card hand from your hole cards and the board takes the pot. Ties split it.",
+      "Play continues until one player has all the chips. Players knocked out on the same hand finish in order of what they started it with."
+    ],
+    min: 2,
+    max: 8,
+    teams: false
+  },
+  {
+    id: "blank",
+    name: "Imposter",
+    players: "3\u20138",
+    blurb: "One player never sees the word.",
+    rules: [
+      "Pick a category before the deal. The word is chosen at random from that list.",
+      "Everyone sees the same word except one player, who is the Imposter.",
+      "In turn, each player says a single related word, never the word itself or its plural. The Imposter has to blend in.",
+      "Then everyone votes. Only a clear vote on the Imposter counts. A tie, or a vote on anyone else, starts another round of words. The word and the Imposter stay the same.",
+      "When the Imposter is found, they get one guess at the word. Naming it wins the round, and a plural or another spelling counts. A wrong guess wins it for the table."
+    ],
+    min: 3,
+    max: 8,
+    teams: false
+  },
+  {
+    id: "ultimate",
+    name: "Ultimate",
+    players: "2",
+    blurb: "Tic-tac-toe inside tic-tac-toe.",
+    rules: [
+      "Standard Ultimate Tic-Tac-Toe. The first player is X and may play in any cell. The second is O.",
+      "The grid is nine tic-tac-toe boards. The cell you play sends the other player to that same board. They have to play there.",
+      "If that board is already won or full, the next player may play in any open board. A won board stays closed.",
+      "Three in a row claims a small board. Three claimed boards in a line wins. A full board with no line is a draw and belongs to neither player."
+    ],
+    min: 2,
+    max: 2,
+    teams: false
+  },
+  {
+    id: "trivia",
+    name: "Trivia",
+    players: "2\u20138",
+    blurb: "Ten tough questions. Fast answers score more.",
+    rules: [
+      "Ten questions. Pick Hard or Expert, then play every topic or just the ones you want.",
+      "Everyone answers at once. Tap one of the four answers within 15 seconds. You can\u2019t change it. On a keyboard, A to D picks and Enter moves on.",
+      "Faster is worth more. A right answer starts at 100 points for Hard and 200 for Expert, and falls to half as the clock runs down.",
+      "The last question counts double.",
+      "A wrong answer costs nothing, so guess if you don\u2019t know.",
+      "Tap Next when you\u2019ve read the answer. It moves on by itself after 5 seconds.",
+      "The most points after ten questions wins. Level at the top is a tie."
+    ],
+    min: 2,
+    max: 8,
+    teams: false
+  },
+  {
+    id: "solitaire",
+    name: "Solitaire",
+    players: "1",
+    blurb: "Klondike. Turn one card at a time.",
+    rules: [
+      "Seven columns. The last card of each is face up. The rest of the deck is the stock.",
+      "Turn one card from the stock onto the waste. When the stock is empty, turn the waste back over.",
+      "On the table, build down in alternating colors. Only a king fills an empty column. A face-down card turns up when you uncover it.",
+      "Aces start the four piles above. Build those up by suit. You win when every card is up there."
+    ],
+    min: 1,
+    max: 1,
+    teams: false
+  }
+];
+function menuItem(id) {
+  const game = MENU.find((item) => item.id === id);
+  if (!game) throw new Error(`Unknown game ${id}`);
+  return game;
+}
+
 // src/shared/actions.ts
 function fail(error) {
   return { ok: false, error };
@@ -976,9 +1152,9 @@ function maybeRaiseBlinds(state) {
   const now = pokerClock.now();
   const out = state.players.filter((player) => player.chips === 0).length;
   const level = state.level ?? 0;
-  const due = out > (state.outAtLevel ?? 0) || now - (state.levelSince ?? now) >= LEVEL_MS;
+  const due2 = out > (state.outAtLevel ?? 0) || now - (state.levelSince ?? now) >= LEVEL_MS;
   state.outAtLevel = out;
-  if (!due || level >= BLINDS.length - 1) return;
+  if (!due2 || level >= BLINDS.length - 1) return;
   state.level = level + 1;
   state.levelSince = now;
   [state.sb, state.bb] = BLINDS[state.level];
@@ -3418,6 +3594,13 @@ function hurryTrivia(input) {
   moveOn(state, triviaClock.now());
   return state;
 }
+function resumeTrivia(input) {
+  const now = triviaClock.now();
+  const due2 = triviaDue(input);
+  if (due2 === null || now < due2) return input;
+  const wait = { ready: READY_MS, ask: ASK_MS, reveal: REVEAL_MS, over: 0 }[input.phase];
+  return { ...structuredClone(input), endsAt: now + wait };
+}
 function applyTrivia(input, playerId, action, rng) {
   if (!action || typeof action !== "object") return fail("You can\u2019t do that right now.");
   if (!input.players.some((item) => item.id === playerId)) return fail("You\u2019re not at this table.");
@@ -3426,6 +3609,10 @@ function applyTrivia(input, playerId, action, rng) {
     return { ok: true, state: createTrivia(input.players, rng, { category: input.setting, used: input.used, round: input.round + 1 }) };
   }
   const state = structuredClone(input);
+  if (action.type === "answer" && action.number !== void 0) {
+    const given = state.players.find((item) => item.id === playerId).choice;
+    if (state.phase !== "ask" || action.number !== state.index + 1 || given === action.choice) return { ok: true, state };
+  }
   if (action.type === "answer" && state.phase === "ask") {
     const player = state.players.find((item) => item.id === playerId);
     if (now > state.endsAt + GRACE_MS) return fail("Time\u2019s up.");
@@ -3757,209 +3944,72 @@ function solitaireChat() {
 }
 
 // src/shared/games/catalog.ts
-var PARKED = /* @__PURE__ */ new Set(["council", "cascade", "rummy"]);
 var GAMES = [
   {
-    id: "council",
-    name: "Council",
-    players: "5\u201310",
-    blurb: "Hidden roles, a vote, and two kinds of policy.",
-    rules: [
-      "Most players are Citizens. A few are Insiders, and one is the Patron. Insiders know the Patron. The Patron does not know them.",
-      "The Speaker nominates a Clerk. Everyone votes Aye or Nay. A tie fails. Three failures enact the top policy and clear the last government. The previous government sits out until nobody else can serve.",
-      "Otherwise the Speaker sets one of three policies aside and the Clerk enacts one of the remaining two.",
-      "The deck has six charters and eleven warrants. Five charters win for the civic side. Six warrants win for the inner circle. Seating the Patron as Clerk after three warrants also wins for the inner circle.",
-      "The warrant track depends on the table size. A Speaker may peek at the deck, read a ledger, name the next Speaker, or dismiss a player. Dismissing the Patron wins for the civic side."
-    ],
-    min: 5,
-    max: 10,
-    teams: false,
+    ...menuItem("council"),
     create: createCouncil,
     apply: (state, playerId, action, rng) => applyCouncil(state, playerId, action, rng),
     view: (state, playerId) => viewCouncil(state, playerId),
     chat: (state, playerId) => councilChat(state, playerId)
   },
   {
-    id: "president",
-    name: "President",
-    players: "3\u20136",
-    blurb: "Climbing ranks. Last place gives up the best cards.",
-    rules: [
-      "Jokers are highest, then twos, then aces, down to threes. Suits don\u2019t matter.",
-      "Lead one to four cards of one rank. Going around the table, each player gets one turn on the pile: match that count with a higher rank, or pass.",
-      "Twos beat bigger sets: one 2 beats a pair, two 2s beat three of a kind, three 2s beat four.",
-      "A joker, played on its own, wins the pile on the spot. It clears, and you lead the next one.",
-      "Once everyone has had their turn, the pile clears and whoever played last leads the next one. If they just went out, the next player who still has cards leads.",
-      "A series is three or more plays in a row on one pile, all the same size, each climbing by the same step: 3-4-5, 2-4-6, or 3-6-9, as singles, pairs, or bigger sets. Everyone who played in it then drops cards of their choice: one in a series of singles, two in pairs, and so on. Each play that carries it on (8 after 2-4-6) does the same for whoever made it.",
-      "If two players go out on the same series, whoever played into it first finishes ahead. The last player holding cards always keeps one.",
-      "The first hand has no roles. Whoever has the 3 of clubs starts, and can lead anything.",
-      "The next round writes the roles beside the names that earned them: President, Vice President, Vice Asshole, and Asshole. Everyone else stays unlabeled.",
-      "On that next hand, the Asshole\u2019s two best cards go to the President, who chooses two cards to give back. With four or more, Vice Asshole and Vice President do the same with one card. The President leads."
-    ],
-    min: 3,
-    max: 6,
-    teams: false,
+    ...menuItem("president"),
     create: createPresident,
     apply: (state, playerId, action, rng) => applyPresident(state, playerId, action, rng),
     view: (state, playerId) => viewPresident(state, playerId),
     chat: () => presidentChat()
   },
   {
-    id: "signal",
-    name: "Codeword",
-    players: "4\u20138",
-    blurb: "One word for your team. Avoid the snare.",
-    rules: [
-      "Two teams, Red and Blue. Each team picks a lead. The lead can see which words belong to whom.",
-      "The board has 25 words. The opening team has 9, the other has 8, seven are neutral, and one is the snare.",
-      "The lead gives a single word and a number. The team may make that many guesses, plus one. Zero means they may keep going.",
-      "Your own word scores. The other team\u2019s word scores for them and ends your turn. A neutral word ends your turn. The snare loses the game. Make at least one guess before ending the turn.",
-      "A clue can\u2019t be a word on the board, another form of one, or a word built on one, such as snowfall for Snow.",
-      "Clue-givers don\u2019t guess, and can\u2019t chat during the game."
-    ],
-    min: 4,
-    max: 8,
-    teams: true,
+    ...menuItem("signal"),
     create: createSignal,
     apply: (state, playerId, action, rng) => applySignal(state, playerId, action, rng),
     view: (state, playerId) => viewSignal(state, playerId),
     chat: (state, playerId) => signalChat(state, playerId)
   },
   {
-    id: "cascade",
-    name: "Cascade",
-    players: "2\u20138",
-    blurb: "Match color or symbol and empty your hand.",
-    rules: [
-      "Play a card that matches the color or the symbol on the pile. Prism and +4 can be played on anything.",
-      "Halt skips the next player. Turn reverses the direction. +2 makes the next player draw two and miss a turn.",
-      "Prism names the next color. +4 names a color and the next player draws four, or challenges.",
-      "A challenge catches a +4 played while that player still held the current color. They draw four and you take a normal turn. A wrong challenge draws six.",
-      "Press Last when you have one card left. If the next player acts first, you draw two. Empty your hand to score. A last card that makes someone draw still counts those cards. First to 200 wins.",
-      "If the opening card reverses direction, the dealer leads. A skip or draw-two opening is played by the player it points to."
-    ],
-    min: 2,
-    max: 8,
-    teams: false,
+    ...menuItem("cascade"),
     create: createCascade,
     apply: (state, playerId, action, rng) => applyCascade(state, playerId, action, rng),
     view: (state, playerId) => viewCascade(state, playerId),
     chat: () => cascadeChat()
   },
   {
-    id: "rummy",
-    name: "Rummy",
-    players: "2\u20135",
-    blurb: "Draw, lay sets and runs, then discard.",
-    rules: [
-      "Draw from the stock or take the top discard. You cannot throw that same card straight back.",
-      "A meld is three or four of one rank, or three or more in a row in one suit. Aces are high or low and do not wrap.",
-      "You may lay melds and add onto melds already on the table. Then discard, unless that play emptied your hand.",
-      "Go out by laying your last cards or discarding your last card. You score what everyone else is still holding. The deal passes left. First to 100 wins."
-    ],
-    min: 2,
-    max: 5,
-    teams: false,
+    ...menuItem("rummy"),
     create: createRummy,
     apply: (state, playerId, action, rng) => applyRummy(state, playerId, action, rng),
     view: (state, playerId) => viewRummy(state, playerId),
     chat: () => rummyChat()
   },
   {
-    id: "poker",
-    name: "Poker",
-    players: "2\u20138",
-    blurb: "Texas hold\u2019em with table chips. Nothing to cash out.",
-    rules: [
-      "Everyone starts with the same stack, picked before the deal. Blinds start at 10 and 20, and go up whenever someone is knocked out, or every 15 minutes.",
-      "Two hole cards, dealt clockwise from the seat left of the dealer. Then a flop, turn, and river. One card is burned before each of those streets. Bet, call, raise, or fold.",
-      "Heads-up, the dealer posts the small blind and acts first. With three or more, the small blind is left of the dealer and the seat after the big blind acts first.",
-      "The best five-card hand from your hole cards and the board takes the pot. Ties split it.",
-      "Play continues until one player has all the chips. Players knocked out on the same hand finish in order of what they started it with."
-    ],
-    min: 2,
-    max: 8,
-    teams: false,
+    ...menuItem("poker"),
     create: (seats, rng, options) => createPoker(seats, rng, void 0, options?.chips),
     apply: (state, playerId, action, rng) => applyPoker(state, playerId, action, rng),
     view: (state, playerId) => viewPoker(state, playerId),
     chat: () => pokerChat()
   },
   {
-    id: "blank",
-    name: "Imposter",
-    players: "3\u20138",
-    blurb: "One player never sees the word.",
-    rules: [
-      "Pick a category before the deal. The word is chosen at random from that list.",
-      "Everyone sees the same word except one player, who is the Imposter.",
-      "In turn, each player says a single related word, never the word itself or its plural. The Imposter has to blend in.",
-      "Then everyone votes. Only a clear vote on the Imposter counts. A tie, or a vote on anyone else, starts another round of words. The word and the Imposter stay the same.",
-      "When the Imposter is found, they get one guess at the word. Naming it wins the round, and a plural or another spelling counts. A wrong guess wins it for the table."
-    ],
-    min: 3,
-    max: 8,
-    teams: false,
+    ...menuItem("blank"),
     create: createBlank,
     apply: (state, playerId, action, rng) => applyBlank(state, playerId, action, rng),
     view: (state, playerId) => viewBlank(state, playerId),
     chat: (state, playerId) => blankChat(state, playerId)
   },
   {
-    id: "ultimate",
-    name: "Ultimate",
-    players: "2",
-    blurb: "Tic-tac-toe inside tic-tac-toe.",
-    rules: [
-      "Standard Ultimate Tic-Tac-Toe. The first player is X and may play in any cell. The second is O.",
-      "The grid is nine tic-tac-toe boards. The cell you play sends the other player to that same board. They have to play there.",
-      "If that board is already won or full, the next player may play in any open board. A won board stays closed.",
-      "Three in a row claims a small board. Three claimed boards in a line wins. A full board with no line is a draw and belongs to neither player."
-    ],
-    min: 2,
-    max: 2,
-    teams: false,
+    ...menuItem("ultimate"),
     create: createUltimate,
     apply: (state, playerId, action, rng) => applyUltimate(state, playerId, action, rng),
     view: (state, playerId) => viewUltimate(state, playerId),
     chat: () => ultimateChat()
   },
   {
-    id: "trivia",
-    name: "Trivia",
-    players: "2\u20138",
-    blurb: "Ten tough questions. Fast answers score more.",
-    rules: [
-      "Ten questions. Pick Hard or Expert, then play every topic or just the ones you want.",
-      "Everyone answers at once. Tap one of the four answers within 15 seconds. You can\u2019t change it.",
-      "Faster is worth more. A right answer starts at 100 points for Hard and 200 for Expert, and falls to half as the clock runs down.",
-      "The last question counts double.",
-      "A wrong answer costs nothing, so guess if you don\u2019t know.",
-      "Tap Next when you\u2019ve read the answer. It moves on by itself after 5 seconds.",
-      "The most points after ten questions wins. Level at the top is a tie."
-    ],
-    min: 2,
-    max: 8,
-    teams: false,
+    ...menuItem("trivia"),
     create: createTrivia,
     apply: (state, playerId, action, rng) => applyTrivia(state, playerId, action, rng),
     view: (state, playerId) => viewTrivia(state, playerId),
     chat: (state) => triviaChat(state)
   },
   {
-    id: "solitaire",
-    name: "Solitaire",
-    players: "1",
-    blurb: "Klondike. Turn one card at a time.",
-    rules: [
-      "Seven columns. The last card of each is face up. The rest of the deck is the stock.",
-      "Turn one card from the stock onto the waste. When the stock is empty, turn the waste back over.",
-      "On the table, build down in alternating colors. Only a king fills an empty column. A face-down card turns up when you uncover it.",
-      "Aces start the four piles above. Build those up by suit. You win when every card is up there."
-    ],
-    min: 1,
-    max: 1,
-    teams: false,
+    ...menuItem("solitaire"),
     create: createSolitaire,
     apply: (state, playerId, action, rng) => applySolitaire(state, playerId, action, rng),
     view: (state, playerId) => viewSolitaire(state, playerId),
@@ -5730,7 +5780,27 @@ function addressOf(request, onVercel) {
 }
 
 // src/shared/protocol.ts
+var REACTIONS = ["laugh", "clap", "wow", "cry", "fire", "think", "nice", "close", "hurry", "gg"];
 var PACES = ["relaxed", "normal", "quick"];
+
+// src/server/tally.ts
+function winnersOf(gameId, state) {
+  if (!state || typeof state !== "object") return null;
+  const game = state;
+  const players = game.players ?? [];
+  const ids = (list) => list.map((player) => player.id);
+  if (gameId === "president") return game.phase === "between" ? game.finished.slice(0, 1) : null;
+  if (gameId === "poker") return game.phase === "match-over" ? ids(players.filter((player) => (player.chips ?? 0) > 0)) : null;
+  if (game.phase !== "over") return null;
+  if (gameId === "blank") return ids(players.filter((player) => player.id === game.blankId === (game.winner === "blank")));
+  if (gameId === "signal") return game.teams[game.winner] ?? [];
+  if (gameId === "ultimate") return ids(players.filter((_, index) => "xo"[index] === game.winner));
+  if (gameId === "trivia") {
+    const best = Math.max(...players.map((player) => player.score ?? 0));
+    return ids(players.filter((player) => player.score === best));
+  }
+  return null;
+}
 
 // src/server/trivia-questions.ts
 var LINES4 = {
@@ -6237,14 +6307,14 @@ async function writeRoom(room, dropped) {
 }
 async function writeSeats(room, dropped) {
   const now = Date.now();
-  const due = room.seats.filter((seat) => (!seat.bot || seat.away) && now - (seatKeys.get(seat.token) ?? 0) >= SEAT_REFRESH_MS);
-  if (due.length === 0 && dropped.length === 0) return;
+  const due2 = room.seats.filter((seat) => (!seat.bot || seat.away) && now - (seatKeys.get(seat.token) ?? 0) >= SEAT_REFRESH_MS);
+  if (due2.length === 0 && dropped.length === 0) return;
   const pipe = redis().pipeline();
-  for (const seat of due) pipe.set(seatKey(seat.token), { code: room.code, playerId: seat.id }, { ex: TTL });
+  for (const seat of due2) pipe.set(seatKey(seat.token), { code: room.code, playerId: seat.id }, { ex: TTL });
   if (dropped.length > 0) pipe.del(...dropped.map(seatKey));
   await pipe.exec();
   if (seatKeys.size > 5e3) seatKeys.clear();
-  for (const seat of due) seatKeys.set(seat.token, now);
+  for (const seat of due2) seatKeys.set(seat.token, now);
   for (const token of dropped) seatKeys.delete(token);
 }
 async function removeRoom(code2, tokens) {
@@ -6327,6 +6397,8 @@ async function memoryLock(key, work) {
 loadQuestions(TRIVIA_QUESTIONS);
 var NO_TABLE = "No table with that code.";
 var TAKEOVER_MS = 6e4;
+var REACT_MS = 5e3;
+var REACT_GAP_MS = 600;
 var rooms = /* @__PURE__ */ new Map();
 var byToken = /* @__PURE__ */ new Map();
 function cleanName(name) {
@@ -6364,6 +6436,10 @@ function hint(room) {
   }
   return { canStart: true, startHint: "Everyone is here." };
 }
+function mayReact(room, seat) {
+  if (!seat) return false;
+  return room.status === "lobby" || Boolean(seat.waiting) || room.gameId === "blank" || gameById(room.gameId).chat(room.state, seat.id).public;
+}
 function present(room, playerId) {
   const game = gameById(room.gameId);
   const seat = room.seats.find((item) => item.id === playerId);
@@ -6389,13 +6465,17 @@ function present(room, playerId) {
       bot: item.bot && !item.away,
       away: Boolean(item.away),
       out: Boolean(item.out),
-      waiting: Boolean(item.waiting)
+      waiting: Boolean(item.waiting),
+      wins: room.wins?.[item.id] ?? 0
     })),
     chat: room.chat,
     canStart: room.status === "lobby" && canStart,
     startHint,
     chatOpen,
     chatNote: chatOpen ? "" : chat.note ?? "The table chat is closed for now.",
+    canReact: mayReact(room, seat),
+    reacts: (room.reacts ?? []).filter((item) => Date.now() - item.at < REACT_MS).map(({ id, seat: from, mark }) => ({ id, seat: from, mark })),
+    played: room.played ?? 0,
     wanted: room.wanted,
     isHost: host(room)?.id === playerId,
     hostName: host(room)?.name ?? "",
@@ -6554,9 +6634,10 @@ function renameIn(value, id, from, to) {
   for (const child of Object.values(item)) renameIn(child, id, from, to);
 }
 function takeSeat(room, name, dropped = []) {
-  const seat = oldSeat(room, name) ?? (room.status === "playing" ? spareBot(room) : void 0);
+  const old = oldSeat(room, name);
+  const seat = old ?? (room.status === "playing" ? spareBot(room) : void 0);
   if (seat) {
-    const returning = seat.name.toLowerCase() === name.toLowerCase();
+    const returning = seat === old;
     if (isPerson(seat)) dropped.push(seat.token);
     byToken.delete(seat.token);
     if (!returning) {
@@ -6566,6 +6647,7 @@ function takeSeat(room, name, dropped = []) {
       renameIn(room.state, seat.id, before, seat.name);
       const state = room.state;
       if (state && typeof state.banner === "string") state.banner = state.banner.split(before).join(seat.name);
+      if (room.wins) delete room.wins[seat.id];
       say(room, "Table", `${seat.name} sat down in ${before}\u2019s place.`, true);
     } else {
       say(room, "Table", `${seat.name} is back.`, true);
@@ -6659,6 +6741,7 @@ async function resume(token) {
     if (!room) return { error: "That table has packed up and gone." };
     const seat = room.seats.find((item) => item.id === found2.playerId && item.token === token);
     if (!seat) return { error: "That seat is gone." };
+    const held2 = !anyoneHere(room);
     seat.connected = true;
     seat.epoch += 1;
     delete seat.leftAt;
@@ -6667,6 +6750,7 @@ async function resume(token) {
       delete seat.away;
       say(room, "Table", `${seat.name} is back.`, true);
     }
+    if (held2) pickUpQuiz(room);
     room.version += 1;
     await writeRoom(room, []);
     return { room, seat };
@@ -6682,6 +6766,7 @@ async function disconnect(token, epoch, at = Date.now()) {
     if (!seat || seat.epoch !== epoch) return null;
     seat.connected = false;
     seat.leftAt = at;
+    hurryQuiz(room);
     room.version += 1;
     await writeRoom(room, []);
     return room;
@@ -6757,7 +6842,8 @@ function lostOnBots(room, playerId, word2) {
   return `Your bot ${guessers.length > 1 ? "teammates don\u2019t" : "teammate doesn\u2019t"} link \u201C${word2.trim().toLowerCase()}\u201D to any word here. Try another.`;
 }
 function hurryQuiz(room) {
-  const people = room.seats.filter((seat) => !seat.bot && !seat.waiting && seat.connected && seat.out === void 0).map((seat) => seat.id);
+  if (room.gameId !== "trivia" || room.status !== "playing") return;
+  const people = room.seats.filter((seat) => !seat.waiting && atTable(seat)).map((seat) => seat.id);
   if (!allIn(room.state, people)) return;
   const bots = room.seats.filter((seat) => seat.bot).map((seat) => seat.id);
   const phase = room.state.phase;
@@ -6767,7 +6853,31 @@ function hurryQuiz(room) {
     if (!step2?.ok) break;
     room.state = step2.state;
   }
-  if (room.state.phase === phase) room.state = hurryTrivia(room.state);
+  if (room.state.phase !== phase) return;
+  room.state = hurryTrivia(room.state);
+  tally2(room, null);
+}
+var atTable = (seat) => !seat.bot && seat.connected && seat.out === void 0;
+var anyoneHere = (room) => room.seats.some(atTable);
+function pickUpQuiz(room) {
+  if (room.gameId === "trivia" && room.status === "playing") room.state = resumeTrivia(room.state);
+}
+function tally2(room, before) {
+  const winners2 = before ? null : winnersOf(room.gameId, room.state);
+  if (!winners2) return;
+  room.played = (room.played ?? 0) + 1;
+  room.wins ??= {};
+  for (const id of winners2) room.wins[id] = (room.wins[id] ?? 0) + 1;
+}
+function answerTogether(room) {
+  const bots = room.seats.filter((seat) => seat.bot).map((seat) => seat.id);
+  const open2 = room.state.players.filter((player) => bots.includes(player.id) && player.choice === null).length;
+  for (let more = Math.floor(open2 / 2); more > 0; more--) {
+    const next = triviaBot(room.state, bots);
+    const step2 = next && applyTrivia(room.state, next.id, next.action, Math.random);
+    if (!step2?.ok) return;
+    room.state = step2.state;
+  }
 }
 function applyMessage(room, playerId, message, plan = { closed: false, dropped: [] }) {
   const game = gameById(room.gameId);
@@ -6787,6 +6897,7 @@ function applyMessage(room, playerId, message, plan = { closed: false, dropped: 
       delete seat.out;
       seat.token = `left-${seat.token}`;
       say(room, "Table", `${seat.name} left. A bot plays their seat.`, true);
+      hurryQuiz(room);
       return null;
     }
     removeSeat(room, seat);
@@ -6840,15 +6951,19 @@ function applyMessage(room, playerId, message, plan = { closed: false, dropped: 
   }
   if (message.type === "out") {
     if (message.out === true) {
-      seat.out ??= Date.now();
+      if (seat.out !== void 0) return null;
+      seat.out = Date.now();
+      hurryQuiz(room);
       return null;
     }
+    const held2 = !anyoneHere(room);
     delete seat.out;
     if (seat.away) {
       seat.bot = false;
       delete seat.away;
       say(room, "Table", `${seat.name} is back.`, true);
     }
+    if (held2) pickUpQuiz(room);
     return null;
   }
   if (message.type === "fill") return fillBots(room);
@@ -6884,6 +6999,14 @@ function applyMessage(room, playerId, message, plan = { closed: false, dropped: 
     say(room, seat.name, text);
     return null;
   }
+  if (message.type === "react") {
+    if (!REACTIONS.includes(message.mark)) return "Bad message.";
+    const now = Date.now();
+    const last2 = room.reacts?.filter((item) => item.seat === playerId).at(-1);
+    if (!mayReact(room, seat) || last2 && now - last2.at < REACT_GAP_MS) return null;
+    room.reacts = [...(room.reacts ?? []).filter((item) => now - item.at < REACT_MS), { id: (room.reacts?.at(-1)?.id ?? 0) + 1, seat: playerId, mark: message.mark, at: now }].slice(-12);
+    return null;
+  }
   if (message.type === "action") {
     if (room.status !== "playing") return "Deal the game first.";
     if (seat.waiting) return "You\u2019re in from the next deal.";
@@ -6892,6 +7015,11 @@ function applyMessage(room, playerId, message, plan = { closed: false, dropped: 
     if (lost) return lost;
     const before = room.gameId === "blank" ? room.state : null;
     const over = room.state?.phase;
+    const decided2 = winnersOf(room.gameId, room.state);
+    if (room.gameId === "trivia" && message.action.type === "continue" && over === "over" && room.seats.some((item) => item.waiting)) {
+      deal4(room);
+      return null;
+    }
     const result = game.apply(room.state, playerId, message.action, Math.random);
     if (!result.ok) return result.error;
     room.state = result.state;
@@ -6900,7 +7028,9 @@ function applyMessage(room, playerId, message, plan = { closed: false, dropped: 
       return null;
     }
     if (before) announceImposter(room, before, room.state);
-    if (room.gameId === "trivia") hurryQuiz(room);
+    tally2(room, decided2);
+    if (seat.bot && message.action.type === "answer") answerTogether(room);
+    hurryQuiz(room);
     return null;
   }
   return null;
@@ -7018,10 +7148,10 @@ function stopClock(code2) {
 }
 function setClock(room) {
   stopClock(room.code);
-  if (room.gameId !== "trivia" || room.status !== "playing") return;
-  const due = triviaDue(room.state);
-  if (due === null) return;
-  const wait = Math.max(250, due - Date.now() + 40);
+  if (room.gameId !== "trivia" || room.status !== "playing" || !anyoneHere(room)) return;
+  const due2 = triviaDue(room.state);
+  if (due2 === null) return;
+  const wait = Math.max(250, due2 - Date.now() + 40);
   clocks.set(room.code, setTimeout(() => {
     clocks.delete(room.code);
     void timeUp(room.code, room.version);
@@ -7031,7 +7161,7 @@ async function timeUp(code2, expected) {
   if (![...sockets.values()].some((meta) => meta.code === code2)) return;
   const result = await takeBotTurn(code2, expected, (room) => {
     const seat = room.seats.find((item) => !item.waiting);
-    return room.gameId === "trivia" && seat ? { id: seat.id, action: { type: "time" } } : null;
+    return room.gameId === "trivia" && seat && anyoneHere(room) ? { id: seat.id, action: { type: "time" } } : null;
   }).catch((error) => {
     console.error(`Clock held at ${code2}:`, error);
     return null;
@@ -7045,6 +7175,7 @@ function clearBots(code2) {
   if (pending) clearTimeout(pending);
   botTimers.delete(code2);
 }
+var due = /* @__PURE__ */ new Map();
 function botTurn(room) {
   if (room.status !== "playing") return null;
   const game = gameById(room.gameId);
@@ -7086,15 +7217,21 @@ function onlyBotsIn(room) {
   return false;
 }
 var shown = /* @__PURE__ */ new Map();
+var busyUntil = /* @__PURE__ */ new Map();
 function wakeBots(room, delay) {
   clearBots(room.code);
   setClock(room);
   const before = shown.get(room.code);
   const now = facets(room.gameId, room.state);
   shown.set(room.code, now);
+  busyUntil.set(room.code, Math.max(busyUntil.get(room.code) ?? 0, Date.now() + settle2(room.gameId, before, now)));
   const next = botTurn(room);
   if (!next) return;
-  delay ??= settle2(room.gameId, before, now) + botPace(next.action, room.gameId, room.pace, onlyBotsIn(room));
+  const table = JSON.stringify([room.seats.filter((seat) => seat.bot).map((seat) => seat.id), room.pace, room.deals, room.state]);
+  const set = due.get(room.code);
+  if (delay === void 0 && set?.table === table) delay = Math.max(0, set.at - Date.now());
+  delay ??= Math.max(0, busyUntil.get(room.code) - Date.now()) + botPace(next.action, room.gameId, room.pace, onlyBotsIn(room));
+  due.set(room.code, { table, at: Date.now() + delay });
   const failed = botFailures.get(room.code);
   if (failed && failed.version === room.version && failed.count >= 3) return;
   botTimers.set(
@@ -7194,7 +7331,9 @@ function gone(socket) {
   if (still) return;
   const quiet = last2 && Date.now() - last2.at >= QUIET_MS ? last2.at : void 0;
   void disconnect(meta.token, meta.epoch, quiet).then((room) => {
-    if (room) publish(room);
+    if (!room) return;
+    publish(room);
+    if (room.gameId === "trivia") wakeBots(room);
   }).catch((error) => console.error(error));
 }
 function dropQuiet(now = Date.now()) {
@@ -7205,6 +7344,7 @@ function dropQuiet(now = Date.now()) {
 function closeTable(code2, message) {
   clearBots(code2);
   shown.delete(code2);
+  due.delete(code2);
   seen.delete(code2);
   watch.delete(code2);
   stopClock(code2);
@@ -7296,7 +7436,12 @@ async function sync() {
   const now = Date.now();
   const codes = /* @__PURE__ */ new Map();
   for (const [socket, meta] of sockets) codes.set(meta.code, (codes.get(meta.code) ?? true) && heard.get(socket)?.hidden === true);
-  for (const code2 of watch.keys()) if (!codes.has(code2)) watch.delete(code2);
+  for (const code2 of watch.keys()) {
+    if (codes.has(code2)) continue;
+    watch.delete(code2);
+    due.delete(code2);
+    busyUntil.delete(code2);
+  }
   for (const [code2, hidden] of codes) {
     const table = watch.get(code2);
     if (table && now - table.read < readEvery(table, hidden, now)) continue;

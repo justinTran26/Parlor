@@ -23,8 +23,15 @@ export function noise(ctx: BaseAudioContext, at: number, seconds: number) {
   return source
 }
 
-export function envelope(ctx: BaseAudioContext, at: number, peak: number, attack: number, decay: number) {
+/** A volume that starts at nothing. A new one starts wide open, and a sound that begins a hair before its first step would click. */
+function shut(ctx: BaseAudioContext) {
   const gain = ctx.createGain()
+  gain.gain.value = 0
+  return gain
+}
+
+export function envelope(ctx: BaseAudioContext, at: number, peak: number, attack: number, decay: number) {
+  const gain = shut(ctx)
   gain.gain.setValueAtTime(0.0001, at)
   gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), at + attack)
   gain.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay)
@@ -85,10 +92,10 @@ function keys(ctx: BaseAudioContext, out: AudioNode, at: number, midi: number, l
   body.frequency.value = hz(midi)
   const bell = ctx.createOscillator()
   bell.frequency.value = hz(midi) * 3
-  const bellGain = ctx.createGain()
+  const bellGain = shut(ctx)
   bellGain.gain.setValueAtTime(level * 0.25, at)
   bellGain.gain.exponentialRampToValueAtTime(0.0001, at + 0.6)
-  const gain = ctx.createGain()
+  const gain = shut(ctx)
   const end = at + Math.max(0.9, length)
   gain.gain.setValueAtTime(0.0001, at)
   gain.gain.exponentialRampToValueAtTime(level, at + 0.02)
@@ -118,7 +125,7 @@ function pluck(ctx: BaseAudioContext, out: AudioNode, at: number, midi: number, 
 }
 
 function pad(ctx: BaseAudioContext, out: AudioNode, at: number, midi: number, level: number, length: number) {
-  const gain = ctx.createGain()
+  const gain = shut(ctx)
   gain.gain.setValueAtTime(0.0001, at)
   gain.gain.exponentialRampToValueAtTime(level * 0.45, at + length * 0.1)
   gain.gain.exponentialRampToValueAtTime(level, at + length * 0.4)

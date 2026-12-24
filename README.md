@@ -43,12 +43,14 @@ You need one table and one link, however many games you play.
 - **Coming late.** The invite link works mid-game. A late friend takes over from a bot, or waits for the next deal if there isn't one.
 - **Leaving.** "Leave" gives up your seat. Open the link again with the same name to get it back while a bot is still playing it.
 - **Empty seats.** Start with whoever is there, or fill the seats with bots.
+- **Reactions.** Send a face or a short line over your seat without typing. They stay closed wherever they could give an answer away.
+- **Keeping score.** The table counts everyone’s wins from one game to the next, whichever games you play.
 
 If you refresh or lose your connection, your seat is held. The page notices a dead connection by itself and reconnects, and a move you made in the meantime is sent again. After a minute away mid-game a bot plays your seat until you are back.
 
 ## Make it yours
 
-Settings has seven color palettes, light and dark mode, sound effects, music, animation speed, and bot speed. On an iPhone, Parlor can also be added to the Home Screen from Safari. Your choices and recent results stay on your device.
+Settings has seven color palettes, light and dark mode, sound effects, music, volume, animation speed, and bot speed. Every sound and song is made in the browser, and the music picks up as a game gets close. On an iPhone, Parlor can also be added to the Home Screen from Safari. Your choices and recent results stay on your device.
 
 ## Run it locally
 

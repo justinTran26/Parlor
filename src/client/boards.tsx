@@ -108,7 +108,7 @@ function Night() {
   if (best === 0) return null
   return (
     <div className="night">
-      <p>{table.played} games at this table</p>
+      <p>Wins</p>
       <ol>
         {ranked.map((player) => (
           <li key={player.id} className={player.wins === best ? 'best' : ''}>
@@ -1823,7 +1823,7 @@ function Plate({ seat, chips, you, finished, settled, won, away, style, showing,
   // A fold already shows on the plate, and your own move on the bar, so neither needs a bubble.
   const said = !you && !finished && !seat.folded && seat.said ? sayShort(seat.said) : null
   return (
-    <div className={`plate-seat${you ? ' you' : ''}${seat.folded || seat.busted ? ' out' : ''}`} data-seat={seat.id} style={style}>
+    <div className={`plate-seat${you ? ' you' : ''}${Number((style as Record<string, unknown> | undefined)?.['--y'] ?? 50) < 20 ? ' top' : ''}${seat.folded || seat.busted ? ' out' : ''}`} data-seat={seat.id} style={style}>
       <div className={`plate${seat.toAct ? ' on' : ''}${won ? ' won' : ''}`}>
         <b>
           <span className="plate-name">{you ? 'You' : seat.name}</span>
@@ -2050,6 +2050,8 @@ function Poker({ table, onAction: sendAction, onLobby, away, youId }: GameProps<
   else if (you?.folded) note = actor ? `You folded. ${actor.name} to act` : 'You folded'
   else if (you?.allIn) note = 'You’re all in'
   else if (!yourTurn && actor) note = `Waiting on ${actor.name}`
+  // Whoever sits at the top shows their cards right where the result goes, so then it goes under the board.
+  const topShown = others.some((seat, index) => Math.abs((SPOTS[others.length]?.[index]?.[0] ?? 50) - 50) < 14 && table.result?.revealed[seat.id])
   return (
     <Felt kind="poker" said={table.log.at(-1)}>
       <div className="poker-room" ref={seatsRef}>
@@ -2094,7 +2096,7 @@ function Poker({ table, onAction: sendAction, onLobby, away, youId }: GameProps<
             )
           })}
           <div className="ptable-middle">
-            <div className={`pot${finished && resultIn && potLines.length > 2 && !crowded ? ' below' : ''}`} ref={potRef}>
+            <div className={`pot${finished && resultIn && !crowded && (potLines.length > 2 || topShown) ? ' below' : ''}`} ref={potRef}>
               {finished && table.result && resultIn ? (
                 <>
                   {potLines.map((line, index) => (

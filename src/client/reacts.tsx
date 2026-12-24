@@ -20,11 +20,11 @@ const LOOK: Record<Reaction, { face?: string; line?: string; label: string }> = 
 interface Shown { key: string; mark: Reaction; name: string; x: number; y: number; tag: boolean; lean: number }
 
 /** Over the seat it came from, or along the top of the table for one that isn't on screen. */
-function spotFor(id: string, you: boolean): Pick<Shown, 'x' | 'y' | 'tag'> {
+function spotFor(id: string, you: boolean, line: boolean): Pick<Shown, 'x' | 'y' | 'tag'> {
   const shell = document.querySelector('.table-col')?.getBoundingClientRect() ?? document.body.getBoundingClientRect()
   const seat = document.querySelector(`.table-col [data-seat="${CSS.escape(id)}"]`)?.getBoundingClientRect()
   if (seat && seat.width > 0 && seat.top > shell.top + 40 && seat.bottom < shell.bottom) {
-    return { x: Math.min(shell.right - 48, Math.max(shell.left + 48, seat.left + seat.width / 2)), y: seat.top + Math.min(20, seat.height / 2), tag: false }
+    return { x: Math.min(shell.right - 48, Math.max(shell.left + 48, seat.left + seat.width / 2)), y: seat.top + (line ? 2 : Math.min(20, seat.height / 2)), tag: false }
   }
   if (you) return { x: shell.left + shell.width / 2, y: shell.bottom - 150, tag: false }
   return { x: shell.left + shell.width * (0.25 + Math.random() * 0.5), y: shell.top + 150, tag: true }
@@ -40,7 +40,7 @@ export function ReactLayer({ view }: { view: RoomView }) {
     cue('react', REACTIONS.indexOf(mark) % 6)
     // Gone when its animation ends, or by the clock if the page was asleep for it.
     window.setTimeout(() => setShown((list) => list.filter((item) => item.key !== key)), 4000)
-    setShown((list) => [...list.slice(-9), { key, mark, name: player.name, ...spotFor(from, from === view.youId), lean: Math.random() * 2 - 1 }])
+    setShown((list) => [...list.slice(-9), { key, mark, name: player.name, ...spotFor(from, from === view.youId, Boolean(LOOK[mark].line)), lean: Math.random() * 2 - 1 }])
   }, [view.players, view.youId])
   useEffect(() => {
     const last = view.reacts?.at(-1)?.id ?? 0
