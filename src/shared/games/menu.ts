@@ -160,7 +160,7 @@ const MENU: GameInfo[] = [
     blurb: 'Ten tough questions. Fast answers score more.',
     rules: [
       'Ten questions. Pick Hard or Expert, then play every topic or just the ones you want.',
-      'Everyone answers at once. Tap one of the four answers within 15 seconds. You can’t change it.',
+      'Everyone answers at once. Tap one of the four answers within 15 seconds. You can’t change it. On a keyboard, A to D picks and Enter moves on.',
       'Faster is worth more. A right answer starts at 100 points for Hard and 200 for Expert, and falls to half as the clock runs down.',
       'The last question counts double.',
       'A wrong answer costs nothing, so guess if you don’t know.',

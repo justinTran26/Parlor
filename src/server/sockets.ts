@@ -7,7 +7,7 @@ import type { ClientMessage, Pace, ServerMessage } from '../shared/protocol'
 import { triviaDue, type TriviaState } from '../shared/games/trivia'
 import { chooseAction, triviaBot } from './bots'
 import { addressOf, MAX_MESSAGE, MAX_MISSES, MAX_SOCKETS, MAX_TABLES, messageLimit, perMinute } from './guard'
-import { commit, disconnect, joinShared, NO_TABLE, peekShared, present, resume, shareTable, takeBotTurn, takeOverSeats, type Room } from './room'
+import { anyoneHere, commit, disconnect, joinShared, NO_TABLE, peekShared, present, resume, shareTable, takeBotTurn, takeOverSeats, type Room } from './room'
 import { readRoom } from './store'
 import { facets, settle, think, type Facets } from './tempo'
 
@@ -48,7 +48,8 @@ function stopClock(code: string) {
 /** Sets the table's clock for when its game next moves on by itself. */
 function setClock(room: Room) {
   stopClock(room.code)
-  if (room.gameId !== 'trivia' || room.status !== 'playing') return
+  // With everyone in the lobby or off the line, the game holds until someone is back.
+  if (room.gameId !== 'trivia' || room.status !== 'playing' || !anyoneHere(room)) return
   const due = triviaDue(room.state as TriviaState)
   if (due === null) return
   // A little late rather than early, and never in a tight loop if two servers' clocks disagree.
@@ -64,7 +65,7 @@ async function timeUp(code: string, expected: number) {
   if (![...sockets.values()].some((meta) => meta.code === code)) return
   const result = await takeBotTurn(code, expected, (room) => {
     const seat = room.seats.find((item) => !item.waiting)
-    return room.gameId === 'trivia' && seat ? { id: seat.id, action: { type: 'time' } } : null
+    return room.gameId === 'trivia' && seat && anyoneHere(room) ? { id: seat.id, action: { type: 'time' } } : null
   }).catch((error) => {
     console.error(`Clock held at ${code}:`, error)
     return null
@@ -140,6 +141,8 @@ export function onlyBotsIn(room: Room) {
 
 /** What each table last showed, so the next bot waits for the change on screen to finish. */
 const shown = new Map<string, Facets>()
+/** When each table's screen is done with its last big change: a new question read, a pile turned over. */
+const busyUntil = new Map<string, number>()
 
 function wakeBots(room: Room, delay?: number) {
   clearBots(room.code)
@@ -149,14 +152,15 @@ function wakeBots(room: Room, delay?: number) {
   const before = shown.get(room.code)
   const now = facets(room.gameId, room.state)
   shown.set(room.code, now)
+  busyUntil.set(room.code, Math.max(busyUntil.get(room.code) ?? 0, Date.now() + settle(room.gameId, before, now)))
   const next = botTurn(room)
   if (!next) return
   // Chat, a reaction or someone sitting down changes the table but not the game: a bot already
   // thinking carries on from where it was, or a chatty table would hold it up for good.
-  const table = JSON.stringify([next.id, room.pace, room.deals, room.state])
+  const table = JSON.stringify([room.seats.filter((seat) => seat.bot).map((seat) => seat.id), room.pace, room.deals, room.state])
   const set = due.get(room.code)
   if (delay === undefined && set?.table === table) delay = Math.max(0, set.at - Date.now())
-  delay ??= settle(room.gameId, before, now) + botPace(next.action, room.gameId, room.pace, onlyBotsIn(room))
+  delay ??= Math.max(0, busyUntil.get(room.code)! - Date.now()) + botPace(next.action, room.gameId, room.pace, onlyBotsIn(room))
   due.set(room.code, { table, at: Date.now() + delay })
   const failed = botFailures.get(room.code)
   if (failed && failed.version === room.version && failed.count >= 3) return
@@ -282,7 +286,10 @@ function gone(socket: WebSocket) {
   const quiet = last && Date.now() - last.at >= QUIET_MS ? last.at : undefined
   void disconnect(meta.token, meta.epoch, quiet)
     .then((room) => {
-      if (room) publish(room)
+      if (!room) return
+      publish(room)
+      // A quiz may have been waiting on them alone.
+      if (room.gameId === 'trivia') wakeBots(room)
     })
     .catch((error) => console.error(error))
 }
@@ -399,6 +406,7 @@ async function sync() {
     if (codes.has(code)) continue
     watch.delete(code)
     due.delete(code)
+    busyUntil.delete(code)
   }
   for (const [code, hidden] of codes) {
     const table = watch.get(code)

@@ -212,6 +212,15 @@ export function hurryTrivia(input: TriviaState): TriviaState {
   return state
 }
 
+/** Someone is back at a table that held for them: if the time ran out meanwhile, they get it again. */
+export function resumeTrivia(input: TriviaState): TriviaState {
+  const now = triviaClock.now()
+  const due = triviaDue(input)
+  if (due === null || now < due) return input
+  const wait = { ready: READY_MS, ask: ASK_MS, reveal: REVEAL_MS, over: 0 }[input.phase]
+  return { ...structuredClone(input), endsAt: now + wait }
+}
+
 export function applyTrivia(input: TriviaState, playerId: string, action: GameAction, rng: Rng): Step<TriviaState> {
   if (!action || typeof action !== 'object') return fail('You can’t do that right now.')
   if (!input.players.some((item) => item.id === playerId)) return fail('You’re not at this table.')
@@ -220,6 +229,13 @@ export function applyTrivia(input: TriviaState, playerId: string, action: GameAc
     return { ok: true, state: createTrivia(input.players, rng, { category: input.setting, used: input.used, round: input.round + 1 }) }
   }
   const state = structuredClone(input)
+
+  // An answer to a question that has gone by, or one sent twice because the connection dropped:
+  // the table already shows how that went, so there is nothing to say and nothing to change.
+  if (action.type === 'answer' && action.number !== undefined) {
+    const given = state.players.find((item) => item.id === playerId)!.choice
+    if (state.phase !== 'ask' || action.number !== state.index + 1 || given === action.choice) return { ok: true, state }
+  }
 
   if (action.type === 'answer' && state.phase === 'ask') {
     const player = state.players.find((item) => item.id === playerId)!

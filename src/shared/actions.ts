@@ -33,8 +33,11 @@ export type GameAction =
   | { type: 'accept' }
   | { type: 'challenge' }
   | { type: 'place'; board: number; cell: number }
-  /** `after`: a bot's thinking time in ms. It can only ever make an answer count as later, never earlier. */
-  | { type: 'answer'; choice: number; after?: number }
+  /**
+   * `number` names the question, so an answer held up on the way can't land on the next one.
+   * `after`: a bot's thinking time in ms. It can only ever make an answer count as later, never earlier.
+   */
+  | { type: 'answer'; choice: number; number?: number; after?: number }
   /** Read the answer to this question. Names the question, so a second tap can't skip the next thing. */
   | { type: 'next'; number: number }
   /** The clock ran out. The server says so; anyone else saying it early is refused. */

@@ -53,7 +53,34 @@ interface BoardProps {
   onLobby: () => void
 }
 
-export function Board({ table, players, youId, onAction, onLobby }: BoardProps) {
+/**
+ * False until something happens at the table while you watch. A page opened or refreshed on a
+ * finished game shows how it ended, without throwing the party again.
+ */
+const Live = createContext(true)
+
+/** How a game ends on the felt, for anyone who was there to see it. */
+function Finish({ ending }: { ending: EndingKind }) {
+  const live = useContext(Live)
+  const [there] = useState(live)
+  return there ? <Ending ending={ending} /> : null
+}
+
+/** The table without the clocks that tick by themselves. */
+const still = (table: object) => JSON.stringify(table, (key, value) => (key === 'left' || key === 'blindsLeft' ? undefined : value))
+
+export function Board(props: BoardProps) {
+  const first = useRef<string | null>(null)
+  const live = useRef(false)
+  if (!live.current) {
+    const now = still(props.table)
+    first.current ??= now
+    live.current = now !== first.current
+  }
+  return <Live.Provider value={live.current}><GameBoard {...props} /></Live.Provider>
+}
+
+function GameBoard({ table, players, youId, onAction, onLobby }: BoardProps) {
   const away = new Set(players.filter((player) => player.away).map((player) => player.id))
   const common = { onAction, onLobby, away, youId, bots: new Set(players.filter((player) => player.bot).map((player) => player.id)) }
   if (table.kind === 'council' || table.kind === 'cascade' || table.kind === 'rummy') {
@@ -194,7 +221,9 @@ export function GameOver({
   const change = useContext(ChangeGame)
   // After a first win, one gentle word about keeping Parlor on the Home Screen. Never again after.
   const [askHome] = useState(() => tone === 'win' && takeWinAsk())
+  const live = useContext(Live)
   useEffect(() => {
+    if (!live) return
     cue(tone === 'win' ? 'win' : tone === 'neutral' ? 'flip' : 'lose')
     if (tone === 'win') confetti(null, 90)
   }, [title])
@@ -1322,8 +1351,8 @@ function President({ table, onAction, onLobby, away, youId }: GameProps<Presiden
       {flying.map((flight) => (
         <FlyCard key={flight.id} flight={flight} onDone={() => setFlying((current) => current.filter((item) => item.id !== flight.id))} />
       ))}
-      {firstOut === table.round && !table.between && <Ending key={`out-${table.round}`} ending={{ kind: 'stamp', title: 'Out first', crown: true }} />}
-      {table.between && roundIn && <Ending key={`round-${table.round}`} ending={presidentEnding(table, youId)} />}
+      {firstOut === table.round && !table.between && <Finish key={`out-${table.round}`} ending={{ kind: 'stamp', title: 'Out first', crown: true }} />}
+      {table.between && roundIn && <Finish key={`round-${table.round}`} ending={presidentEnding(table, youId)} />}
       {table.between && !roundIn ? (
         <div className="dock" />
       ) : table.between ? (
@@ -1597,7 +1626,7 @@ function Signal({ table, onAction, onLobby, away }: GameProps<SignalView>) {
       </div>
       {snared && <div className="snare-stamp" aria-hidden="true">Snare</div>}
       {table.phase === 'over' && showEnd && (
-        <Ending
+        <Finish
           ending={
             snared
               ? { kind: 'thud' }
@@ -2104,7 +2133,7 @@ function Poker({ table, onAction: sendAction, onLobby, away, youId }: GameProps<
           {you && <Plate seat={you} chips={stackOf(you)} you finished={finished} settled={settled} won={finished && resultIn && winners.includes(you.id)} away={away.has(you.id)} />}
         </div>
       </div>
-      {pokerEnding && resultIn && <Ending key={`hand-${table.handNo}-${table.phase}`} ending={pokerEnding} />}
+      {pokerEnding && resultIn && <Finish key={`hand-${table.handNo}-${table.phase}`} ending={pokerEnding} />}
       {table.phase === 'match-over' && resultIn ? (
         <GameOver
           title={champion ? `${champion.id === youId ? 'You win' : `${champion.name} wins`} the match` : 'Match over'}
@@ -2287,7 +2316,7 @@ function Blank({ table, onAction, onLobby, away }: GameProps<BlankView>) {
         })}
       </div>
       {table.phase === 'over' && overIn && (
-        <Ending
+        <Finish
           ending={
             vote?.outcome === 'escaped'
               ? { kind: 'footprints' }
@@ -2461,9 +2490,10 @@ function QuizOver({ table, onAction, onLobby }: { table: TriviaView; onAction: A
   const rank = (score: number) => ranked.filter((other) => other.score > score).length + 1
   const top = ranked.slice(0, 3)
   const rest = ranked.slice(3)
-  const crownAt = paced(PODIUM[0])
+  const live = useContext(Live)
+  const crownAt = live ? paced(PODIUM[0]) : 0
   const crowned = useLater(true, crownAt)
-  const settled = useLater(true, crownAt + paced(650))
+  const settled = useLater(true, live ? crownAt + paced(650) : 0)
   const you = table.players.find((player) => player.you)
   const won = Boolean(you && table.winners.includes(you.id))
   const tie = table.winners.length > 1
@@ -2472,10 +2502,10 @@ function QuizOver({ table, onAction, onLobby }: { table: TriviaView; onAction: A
   const ahead = ranked[0].score - (ranked[1]?.score ?? 0)
   const best = Math.max(1, ranked[0].score)
   useEffect(() => {
-    if (!reduced()) cue('roll', crownAt / 100)
+    if (live && !reduced()) cue('roll', crownAt / 100)
   }, [])
   useEffect(() => {
-    if (crowned && !reduced()) cue('crown')
+    if (live && crowned && !reduced()) cue('crown')
   }, [crowned])
   const [shared, setShared] = useState('')
   const share = async () => {
@@ -2487,7 +2517,7 @@ function QuizOver({ table, onAction, onLobby }: { table: TriviaView; onAction: A
   }
   return (
     <Felt kind="trivia over" said={table.log.at(-1)}>
-      <div className={`podium${crowned ? ' crowned' : ''}`} data-count={top.length}>
+      <div className={`podium${crowned ? ' crowned' : ''}${live ? '' : ' still'}`} data-count={top.length}>
         {top.map((player, index) => {
           const first = table.winners.includes(player.id)
           return (
@@ -2496,7 +2526,7 @@ function QuizOver({ table, onAction, onLobby }: { table: TriviaView; onAction: A
               <b>{player.you ? 'You' : player.name}</b>
               <small>{player.correct} right</small>
               <div className="podium-step">
-                <strong><Climb to={player.score} wait={paced(PODIUM[index])} /></strong>
+                <strong>{live ? <Climb to={player.score} wait={paced(PODIUM[index])} /> : player.score}</strong>
                 <span>{placeOf(rank(player.score))}</span>
               </div>
             </div>
@@ -2620,9 +2650,10 @@ function Trivia({ table, onAction, onLobby, away, bots }: GameProps<TriviaView>)
   const score = useRef<HTMLElement>(null)
   const { box: strip, players: standing } = useStandings(table, shown)
   const word = shown ? remark(table) : null
+  const live = useContext(Live)
   // The answer lands: paper and points for a right one, a shake and a dim for a wrong one.
   useEffect(() => {
-    if (!shown) return
+    if (!shown || !live) return
     if (!hit) {
       cue('wrong')
       return
@@ -2643,8 +2674,15 @@ function Trivia({ table, onAction, onLobby, away, bots }: GameProps<TriviaView>)
     if (picked !== null || !table.canAnswer) return
     cue('tap')
     setTapped({ question, choice })
-    onAction({ type: 'answer', choice })
+    onAction({ type: 'answer', choice, number: table.number })
   }
+  // The table hasn't taken the answer: it was busy, or the line dropped. The buttons come back.
+  const unheard = tapped?.question === question && table.canAnswer
+  useEffect(() => {
+    if (!unheard) return
+    const timer = window.setTimeout(() => setTapped(null), 2500)
+    return () => window.clearTimeout(timer)
+  }, [unheard])
   const next = () => {
     if (!shown || you?.ready) return
     cue('tap')
@@ -2653,12 +2691,34 @@ function Trivia({ table, onAction, onLobby, away, bots }: GameProps<TriviaView>)
   // On a keyboard: 1 to 4 or A to D answers, Enter goes on.
   const keys = useRef({ answer, next })
   keys.current = { answer, next }
+  const opened = useRef(0)
+  const lastKey = useRef(0)
+  useEffect(() => {
+    opened.current = performance.now()
+  }, [question, table.phase])
+  // Whoever is playing by keyboard is taken along: from the answer to Next, and on to the question.
+  const ask = useRef<HTMLHeadingElement>(null)
+  const dock = useRef<HTMLDivElement>(null)
+  const held = useRef(false)
+  const at = document.activeElement
+  held.current = Boolean(at && at !== document.body && (choices.current?.contains(at) || dock.current?.contains(at))) || (held.current && at === document.body)
+  useEffect(() => {
+    if (!held.current) return
+    const to = shown ? dock.current?.querySelector<HTMLElement>('.quiz-next') : table.yourChoice === null ? ask.current : null
+    to?.focus({ preventScroll: true })
+  }, [question, shown])
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       const at = event.target as HTMLElement | null
+      const now = performance.now()
+      // A key typed a moment ago, or in the first instant of a question, was meant for something else.
+      const typing = now - lastKey.current < 350 || now - opened.current < 700
+      lastKey.current = now
       if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || at?.closest('input, textarea, [role="dialog"]')) return
       const choice = /^[1-4]$/.test(event.key) ? Number(event.key) - 1 : 'abcd'.indexOf(event.key.toLowerCase())
-      if (event.key.length === 1 && choice >= 0) keys.current.answer(choice)
+      if (event.key.length === 1 && choice >= 0) {
+        if (!typing) keys.current.answer(choice)
+      }
       else if (event.key === 'Enter' && !at?.closest('button, a')) keys.current.next()
     }
     window.addEventListener('keydown', press)
@@ -2687,7 +2747,7 @@ function Trivia({ table, onAction, onLobby, away, bots }: GameProps<TriviaView>)
           {table.double && <b className="double">Double points</b>}
         </p>
       </div>
-      <h2 className={`quiz-ask${table.ask.length > 95 ? ' long' : table.ask.length <= 50 ? ' short' : ''}`} key={question}><span>{table.ask}</span></h2>
+      <h2 className={`quiz-ask${table.ask.length > 95 ? ' long' : table.ask.length <= 50 ? ' short' : ''}`} key={question} ref={ask} tabIndex={-1}><span>{table.ask}</span></h2>
       <div className="quiz-bar">
         {shown ? (
           <p className={`quiz-verdict ${hit ? 'yes' : 'no'}`} key={`v-${question}`}>
@@ -2732,7 +2792,7 @@ function Trivia({ table, onAction, onLobby, away, bots }: GameProps<TriviaView>)
           </div>
         ))}
       </div>
-      <div className="dock">
+      <div className="dock" ref={dock}>
         {shown ? (
           <QuizNext key={question} table={table} waiting={reading.length > 0 ? `Waiting for ${reading.length > 2 ? `${reading.length} others` : reading.join(' and ')}` : ''} onNext={next} />
         ) : picked === null ? (
@@ -2858,7 +2918,7 @@ export function Ultimate({ table, onAction, onLobby, away, youId, here = false, 
         })}
       </div>
       {table.phase === 'over' && overIn && table.winner !== 'draw' && (
-        <Ending
+        <Finish
           ending={
             here || champ?.id === youId
               ? { kind: 'shower', items: [table.winner === 'o' ? 'O' : 'X'], colors: ['var(--trim)', 'var(--felt-text)'] }
@@ -3321,7 +3381,7 @@ function Solitaire({ table, onAction, onLobby }: GameProps<SolitaireView>) {
       </div>
       {!won && table.stuck && endIn ? (
         <>
-          <Ending ending={{ kind: 'dim' }} />
+          <Finish ending={{ kind: 'dim' }} />
           <GameOver title="Out of moves" tone="lose" primary="New game" onPrimary={() => onAction({ type: 'continue' })} onLobby={onLobby}>
             <p>
               {table.home} of 52 home, and nothing left that helps.
@@ -3351,7 +3411,7 @@ function Solitaire({ table, onAction, onLobby }: GameProps<SolitaireView>) {
           )}
         </div>
       )}
-      {won && <Ending ending={{ kind: 'fountain' }} />}
+      {won && <Finish ending={{ kind: 'fountain' }} />}
     </Felt>
   )
 }

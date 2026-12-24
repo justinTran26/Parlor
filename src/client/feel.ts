@@ -143,15 +143,19 @@ export function cue(name: Cue, lift = 0) {
   const out = master
   const echo = hall
   if (!ctx || !out || !echo) return
-  // The context can still be waking up; play as soon as it is.
+  // The context can still be waking up; play as soon as it is. A page nobody has touched yet can't
+  // make a sound at all, and what it wanted to play is old news by the first tap.
   if (ctx.state !== 'running') {
-    void ctx.resume().then(() => play(ctx, out, echo, name, lift))
+    const asked = performance.now()
+    void ctx.resume().then(() => performance.now() - asked < STALE_MS && play(ctx, out, echo, name, lift))
     return
   }
   play(ctx, out, echo, name, lift)
   if (LOUD.has(name)) band?.duck()
 }
 
+/** A sound later than this belongs to something that has already happened. */
+const STALE_MS = 250
 /** The music steps back for these. */
 const LOUD = new Set<Cue>(['win', 'lose', 'right', 'streak', 'wrong', 'flip', 'crown', 'lead'])
 /** Steps of a major scale with nothing sour in it, for anything that climbs. */

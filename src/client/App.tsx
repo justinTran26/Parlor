@@ -5,6 +5,7 @@ import { IMPOSTER_CATEGORIES } from '../shared/games/imposter-words'
 import { TRIVIA_LEVELS, TRIVIA_TOPICS, type Level, type TopicId } from '../shared/games/trivia-topics'
 import { STACKS, STARTING_CHIPS, startingStack } from '../shared/games/poker'
 import { teamName } from '../shared/games/signal'
+import type { TriviaView } from '../shared/games/trivia'
 import type { ClientMessage, Pace, RoomView, ServerMessage, TablePeek } from '../shared/protocol'
 import { Board, ChangeGame, SOLITAIRE_UNDO, TableScore, useHeldMove } from './boards'
 import { cue, resumeOnGesture, setMood, setMusic, setSong, setSound, setVolume, useFeel } from './feel'
@@ -318,6 +319,9 @@ export function App() {
     }
     // Tapping again while the connection comes back is one move, not two.
     const text = JSON.stringify(message)
+    const answers = (item: ClientMessage) => item.type === 'action' && item.action.type === 'answer'
+    // Changing your mind before the answer has gone anywhere is allowed: the last tap is the one that counts.
+    if (answers(message)) pending.current = pending.current.filter((item) => !answers(item))
     if (!pending.current.some((item) => JSON.stringify(item) === text)) pending.current.push(message)
     const token = localStorage.getItem(TOKEN)
     if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return
@@ -401,8 +405,9 @@ export function App() {
         shownTable.current = JSON.stringify(message.view.table, (key, value) => (key === 'blindsLeft' ? undefined : value))
         // A move the old connection may have lost. If the table hasn't changed since, it never
         // arrived, so it goes again; if it has, the player can see where things stand.
+        // A quiz changes under you all the time, but its moves say which question they are for.
         const again = unsure.current
-        const same = again?.table === shownTable.current
+        const same = again !== null && (quizUnheard(again.message, message.view.table) ?? again.table === shownTable.current)
         if (back || !same) unsure.current = null
         const queued = pending.current.splice(0)
         if (again && back && same && queued.length === 0) queued.push(again.message)
@@ -1947,6 +1952,9 @@ function ChatPanel({
   const moves = ((view.table as { log?: string[] } | null)?.log ?? []).slice().reverse()
   const [tab, setTab] = useState<'moves' | 'chat'>(startOn ?? (view.status === 'playing' ? 'moves' : 'chat'))
   const end = useRef<HTMLDivElement>(null)
+  // Someone mid-sentence when chat closes keeps the box and the cursor: what they type next goes
+  // nowhere, instead of to the game behind it.
+  const [typing, setTyping] = useState(false)
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
   }, [view.chat.length, tab])
@@ -1985,18 +1993,27 @@ function ChatPanel({
             ))}
             <div ref={end} />
           </div>
-          {view.chatOpen ? (
+          {view.chatOpen || typing ? (
             <form
               className="chat-form"
               onSubmit={(event) => {
                 event.preventDefault()
-                if (!draft.trim()) return
+                if (!draft.trim() || !view.chatOpen) return
                 send({ type: 'chat', text: draft })
                 setDraft('')
               }}
             >
-              <input className="field" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Say something" aria-label="Chat" />
-              <button className="btn primary" type="submit" disabled={!draft.trim()}>Send</button>
+              <input
+                className="field"
+                value={draft}
+                readOnly={!view.chatOpen}
+                onFocus={() => setTyping(true)}
+                onBlur={() => setTyping(false)}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder={view.chatOpen ? 'Say something' : view.chatNote}
+                aria-label="Chat"
+              />
+              <button className="btn primary" type="submit" disabled={!draft.trim() || !view.chatOpen}>Send</button>
             </form>
           ) : (
             <p className="hint">{view.chatNote}</p>
@@ -2005,6 +2022,18 @@ function ChatPanel({
       )}
     </div>
   )
+}
+
+/**
+ * For a quiz move that may have been lost on the way: true if the table still hasn't heard it, false
+ * if it has or the question is gone. Null for any other move.
+ */
+export function quizUnheard(message: ClientMessage, view: unknown): boolean | null {
+  if (message.type !== 'action' || (message.action.type !== 'answer' && message.action.type !== 'next')) return null
+  const table = view as Partial<TriviaView> | null
+  if (table?.kind !== 'trivia' || table.number !== message.action.number) return false
+  if (message.action.type === 'answer') return table.phase === 'ask' && table.yourChoice === null
+  return table.phase === 'reveal' && !table.players?.find((player) => player.you)?.ready
 }
 
 function gameOver(view: RoomView) {

@@ -2047,6 +2047,7 @@ a { color: inherit; }
 /* The question takes whatever room is left, so the screen is never half empty. */
 .quiz-ask { flex: 1 0 auto; display: grid; align-items: center; padding: var(--s-1) 0; font-family: var(--title); font-size: 27px; font-weight: 600; line-height: 1.22; letter-spacing: -0.01em; text-wrap: balance; animation: quiz-in 380ms var(--ease) both; }
 .quiz-ask.short { font-size: 32px; }
+.quiz-ask:focus { outline: none; }
 .quiz-ask.long { font-size: 23px; }
 .quiz-bar { flex: none; height: 30px; display: grid; align-items: center; }
 .quiz-clock { display: flex; align-items: center; gap: var(--s-3); }
@@ -2128,6 +2129,8 @@ a { color: inherit; }
 .podium.crowned .podium-spot.first .podium-step span { color: rgba(28, 22, 18, 0.8); }
 .podium-crown { height: 34px; color: var(--trim); font-size: 34px; font-style: normal; line-height: 34px; opacity: 0; }
 .podium.crowned .podium-crown { opacity: 1; animation: podium-crown 620ms cubic-bezier(0.3, 1.5, 0.5, 1) 120ms backwards; }
+/* Come back to a finished game: how it ended, without the show. */
+.podium.still * { animation: none; }
 @keyframes podium-rise { from { transform: scaleY(0); opacity: 0; } }
 @keyframes podium-crown { from { opacity: 0; transform: translateY(-46px) rotate(-24deg) scale(1.5); } }
 .quiz-recap { display: flex; align-items: center; gap: var(--s-3); }

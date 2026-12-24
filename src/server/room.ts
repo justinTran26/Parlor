@@ -1,7 +1,7 @@
 import type { GameAction, GameId } from '../shared/actions'
 import { GAMES, PARKED, gameById } from '../shared/games/catalog'
 import { startingStack } from '../shared/games/poker'
-import { allIn, applyTrivia, hurryTrivia, loadQuestions, type TriviaState } from '../shared/games/trivia'
+import { allIn, applyTrivia, hurryTrivia, loadQuestions, resumeTrivia, type TriviaState } from '../shared/games/trivia'
 import { clueError, type SignalState } from '../shared/games/signal'
 import { PACES, REACTIONS, type ChatLine, type Pace, type Reaction, type RoomView, type TablePeek } from '../shared/protocol'
 import type { ClientMessage } from '../shared/protocol'
@@ -436,9 +436,11 @@ function renameIn(value: unknown, id: string, from: string, to: string) {
  * chair. Mid-game, that chair is in from the next deal. Ask noSeat first.
  */
 function takeSeat(room: Room, name: string, dropped: string[] = []): Seat {
-  const seat = oldSeat(room, name) ?? (room.status === 'playing' ? spareBot(room) : undefined)
+  const old = oldSeat(room, name)
+  const seat = old ?? (room.status === 'playing' ? spareBot(room) : undefined)
   if (seat) {
-    const returning = seat.name.toLowerCase() === name.toLowerCase()
+    // Not by the name alone: someone called "Bot 1" can sit down in Bot 1's place.
+    const returning = seat === old
     if (isPerson(seat)) dropped.push(seat.token)
     byToken.delete(seat.token)
     if (!returning) {
@@ -556,6 +558,7 @@ export async function resume(token: string): Promise<{ room: Room; seat: Seat } 
     if (!room) return { error: 'That table has packed up and gone.' }
     const seat = room.seats.find((item) => item.id === found.playerId && item.token === token)
     if (!seat) return { error: 'That seat is gone.' }
+    const held = !anyoneHere(room)
     seat.connected = true
     seat.epoch += 1
     delete seat.leftAt
@@ -565,6 +568,7 @@ export async function resume(token: string): Promise<{ room: Room; seat: Seat } 
       delete seat.away
       say(room, 'Table', `${seat.name} is back.`, true)
     }
+    if (held) pickUpQuiz(room)
     room.version += 1
     await writeRoom(room, [])
     return { room, seat }
@@ -582,6 +586,7 @@ export async function disconnect(token: string, epoch: number, at = Date.now()):
     if (!seat || seat.epoch !== epoch) return null
     seat.connected = false
     seat.leftAt = at
+    hurryQuiz(room)
     room.version += 1
     await writeRoom(room, [])
     return room
@@ -686,7 +691,8 @@ function lostOnBots(room: Room, playerId: string, word: unknown): string | null 
  * question follows. All in the same save, so there is no gap.
  */
 function hurryQuiz(room: Room) {
-  const people = room.seats.filter((seat) => !seat.bot && !seat.waiting && seat.connected && seat.out === undefined).map((seat) => seat.id)
+  if (room.gameId !== 'trivia' || room.status !== 'playing') return
+  const people = room.seats.filter((seat) => !seat.waiting && atTable(seat)).map((seat) => seat.id)
   if (!allIn(room.state as TriviaState, people)) return
   const bots = room.seats.filter((seat) => seat.bot).map((seat) => seat.id)
   const phase = (room.state as TriviaState).phase
@@ -696,7 +702,41 @@ function hurryQuiz(room: Room) {
     if (!step?.ok) break
     room.state = step.state
   }
-  if ((room.state as TriviaState).phase === phase) room.state = hurryTrivia(room.state as TriviaState)
+  if ((room.state as TriviaState).phase !== phase) return
+  room.state = hurryTrivia(room.state as TriviaState)
+  tally(room, null)
+}
+
+/** A person who is looking at the table right now: not in the lobby, and not off the line. */
+const atTable = (seat: Seat) => !seat.bot && seat.connected && seat.out === undefined
+
+/** False when a game would play on with nobody to see it. */
+export const anyoneHere = (room: Room) => room.seats.some(atTable)
+
+/** The first person back at a quiz that held for them gets the question's time again. */
+function pickUpQuiz(room: Room) {
+  if (room.gameId === 'trivia' && room.status === 'playing') room.state = resumeTrivia(room.state as TriviaState)
+}
+
+/** Counts a win the moment a game is decided. `before`: who had already won it, if anyone. */
+function tally(room: Room, before: string[] | null) {
+  const winners = before ? null : winnersOf(room.gameId, room.state)
+  if (!winners) return
+  room.played = (room.played ?? 0) + 1
+  room.wins ??= {}
+  for (const id of winners) room.wins[id] = (room.wins[id] ?? 0) + 1
+}
+
+/** With many bots still to answer, a few do at once: each answer is a save. */
+function answerTogether(room: Room) {
+  const bots = room.seats.filter((seat) => seat.bot).map((seat) => seat.id)
+  const open = (room.state as TriviaState).players.filter((player) => bots.includes(player.id) && player.choice === null).length
+  for (let more = Math.floor(open / 2); more > 0; more--) {
+    const next = triviaBot(room.state as TriviaState, bots)
+    const step = next && applyTrivia(room.state as TriviaState, next.id, next.action, Math.random)
+    if (!step?.ok) return
+    room.state = step.state
+  }
 }
 
 export function applyMessage(room: Room, playerId: string, message: ClientMessage, plan: WritePlan = { closed: false, dropped: [] }): string | null {
@@ -720,6 +760,7 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
       delete seat.out
       seat.token = `left-${seat.token}`
       say(room, 'Table', `${seat.name} left. A bot plays their seat.`, true)
+      hurryQuiz(room)
       return null
     }
     removeSeat(room, seat)
@@ -778,15 +819,19 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
   }
   if (message.type === 'out') {
     if (message.out === true) {
-      seat.out ??= Date.now()
+      if (seat.out !== undefined) return null
+      seat.out = Date.now()
+      hurryQuiz(room)
       return null
     }
+    const held = !anyoneHere(room)
     delete seat.out
     if (seat.away) {
       seat.bot = false
       delete seat.away
       say(room, 'Table', `${seat.name} is back.`, true)
     }
+    if (held) pickUpQuiz(room)
     return null
   }
   if (message.type === 'fill') return fillBots(room)
@@ -846,6 +891,12 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
     const before = room.gameId === 'blank' ? (room.state as ImposterSnap) : null
     const over = (room.state as { phase?: string } | null)?.phase
     const decided = winnersOf(room.gameId, room.state)
+    // Someone is waiting for a seat, so the next quiz is dealt here and now. Letting the game deal
+    // one first would spend ten questions nobody sees.
+    if (room.gameId === 'trivia' && message.action.type === 'continue' && over === 'over' && room.seats.some((item) => item.waiting)) {
+      deal(room)
+      return null
+    }
     const result = game.apply(room.state, playerId, message.action, Math.random)
     if (!result.ok) return result.error
     room.state = result.state
@@ -856,13 +907,9 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
       return null
     }
     if (before) announceImposter(room, before, room.state as ImposterSnap)
-    if (room.gameId === 'trivia') hurryQuiz(room)
-    const winners = decided ? null : winnersOf(room.gameId, room.state)
-    if (winners) {
-      room.played = (room.played ?? 0) + 1
-      room.wins ??= {}
-      for (const id of winners) room.wins[id] = (room.wins[id] ?? 0) + 1
-    }
+    tally(room, decided)
+    if (seat.bot && message.action.type === 'answer') answerTogether(room)
+    hurryQuiz(room)
     return null
   }
 
