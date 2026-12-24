@@ -1,6 +1,6 @@
 import { fail, type GameAction, type SeatInfo, type Step } from '../actions'
 import { shuffle, type Rng } from '../cards'
-import { TRIVIA_LEVELS, topicName, triviaLevel, triviaTopics, type Level, type TopicId } from './trivia-topics'
+import { TRIVIA_LEVELS, topicName, triviaCount, triviaLevel, triviaTopics, type Level, type TopicId } from './trivia-topics'
 
 export type { Level }
 
@@ -46,9 +46,9 @@ export interface TriviaState {
   index: number
   /** When this phase ends by itself. */
   endsAt: number
-  /** The table's level and topics, as it was set up. */
+  /** The table's level, number of questions and topics, as it was set up. */
   setting: string
-  /** Questions this table has had, so none comes round again until the topics run out. */
+  /** Questions this table has had, latest last, so none comes round again until the topics run out. */
   used: string[]
   /** Counts up with each new game at this table. */
   round: number
@@ -83,7 +83,6 @@ export interface TriviaView {
   log: string[]
 }
 
-export const QUESTIONS = 10
 export const ASK_MS = 15_000
 /** The answer stays up this long, or until everyone at the table has tapped Next. */
 export const REVEAL_MS = 5000
@@ -107,39 +106,43 @@ export function loadQuestions(questions: Question[]) {
   bank = questions
 }
 
-/** Ten questions at the table's level, spread over its topics, with nothing it has had before. */
+/** Once a table has had everything, this many of its latest questions stay out for as long as others can do. */
+const RECENT = 20
+
+/** Questions at the table's level, spread over its topics: ones it has not had first, then the ones it had longest ago. */
 function draw(setting: string, used: string[], rng: Rng): { questions: Asked[]; used: string[] } {
   const topics = triviaTopics(setting)
   const level = triviaLevel(setting)
-  const seen = new Set(used)
-  const spent: string[] = []
-  const picked: Question[] = []
+  const count = triviaCount(setting)
+  const had = new Map(used.map((id, index) => [id, index]))
   const all = bank.filter((item) => item.level === level && topics.includes(item.topic))
-  let fresh = all.filter((item) => !seen.has(item.id))
-  if (fresh.length < QUESTIONS) {
-    // They have run out: every question may come round again, the last game's not just yet.
-    for (const item of all) spent.push(item.id)
-    const recent = new Set(used.slice(-QUESTIONS))
-    const rest = all.filter((item) => !recent.has(item.id))
-    fresh = rest.length < QUESTIONS ? all : rest
-  }
-  const left = shuffle([...fresh], rng)
+  const fresh = all.filter((item) => !had.has(item.id))
+  const again = all.filter((item) => had.has(item.id)).sort((a, b) => had.get(a.id)! - had.get(b.id)!)
+
   // One from each topic in turn, starting from a different topic each game.
   const order = shuffle([...topics], rng)
-  for (let turn = 0; picked.length < QUESTIONS && left.length > 0; turn++) {
-    const at = left.findIndex((item) => item.topic === order[turn % order.length])
-    if (at >= 0) picked.push(...left.splice(at, 1))
+  const picked: Question[] = []
+  let turn = 0
+  const take = (from: Question[]) => {
+    const left = shuffle([...from], rng)
+    for (; picked.length < count && left.length > 0; turn++) {
+      const at = left.findIndex((item) => item.topic === order[turn % order.length])
+      if (at >= 0) picked.push(...left.splice(at, 1))
+    }
   }
+  take(fresh)
+  take(again.slice(0, Math.max(count - picked.length, again.length - RECENT)))
+
   const questions = shuffle(picked, rng).map((item) => {
     const choices = shuffle([item.answer, ...item.wrong], rng)
     return { id: item.id, topic: item.topic, level: item.level, ask: item.ask, choices, right: choices.indexOf(item.answer) }
   })
-  const kept = used.filter((id) => !spent.includes(id))
-  return { questions, used: [...kept, ...questions.map((item) => item.id)] }
+  const now = new Set(questions.map((item) => item.id))
+  return { questions, used: [...used.filter((id) => !now.has(id)), ...now] }
 }
 
 export function createTrivia(seats: SeatInfo[], rng: Rng, options?: { category?: string; used?: string[]; round?: number }): TriviaState {
-  const setting = [triviaLevel(options?.category), ...triviaTopics(options?.category)].join(',')
+  const setting = [triviaLevel(options?.category), triviaCount(options?.category), ...triviaTopics(options?.category)].join(',')
   const { questions, used } = draw(setting, options?.used ?? [], rng)
   return {
     phase: 'ready',

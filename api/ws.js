@@ -146,15 +146,15 @@ var MENU = [
     id: "trivia",
     name: "Trivia",
     players: "2\u20138",
-    blurb: "Ten tough questions. Fast answers score more.",
+    blurb: "Tough questions. Fast answers score more.",
     rules: [
-      "Ten questions. Pick Hard or Expert, then play every topic or just the ones you want.",
+      "Pick Hard or Expert, and 10 or 20 questions. Play every topic or just the ones you want.",
       "Everyone answers at once. Tap one of the four answers within 15 seconds. You can\u2019t change it. On a keyboard, A to D picks and Enter moves on.",
       "Faster is worth more. A right answer starts at 100 points for Hard and 200 for Expert, and falls to half as the clock runs down.",
       "The last question counts double.",
       "A wrong answer costs nothing, so guess if you don\u2019t know.",
       "Tap Next when you\u2019ve read the answer. It moves on by itself after 5 seconds.",
-      "The most points after ten questions wins. Level at the top is a tie."
+      "The most points after the last question wins. Level at the top is a tie."
     ],
     min: 2,
     max: 8,
@@ -3479,6 +3479,9 @@ var TRIVIA_LEVELS = [
   { id: "hard", name: "Hard", points: 100 },
   { id: "expert", name: "Expert", points: 200 }
 ];
+function triviaCount(setting) {
+  return typeof setting === "string" && setting.slice(0, 200).split(",").includes("20") ? 20 : 10;
+}
 function triviaLevel(setting) {
   return typeof setting === "string" && setting.slice(0, 200).split(",").includes("expert") ? "expert" : "hard";
 }
@@ -3490,7 +3493,6 @@ function triviaTopics(setting) {
 var topicName = (id) => TRIVIA_TOPICS.find((topic) => topic.id === id).name;
 
 // src/shared/games/trivia.ts
-var QUESTIONS = 10;
 var ASK_MS = 15e3;
 var REVEAL_MS = 5e3;
 var READY_MS = 2400;
@@ -3505,35 +3507,36 @@ var bank = [];
 function loadQuestions(questions) {
   bank = questions;
 }
+var RECENT = 20;
 function draw(setting, used, rng) {
   const topics = triviaTopics(setting);
   const level = triviaLevel(setting);
-  const seen2 = new Set(used);
-  const spent = [];
-  const picked = [];
+  const count = triviaCount(setting);
+  const had = new Map(used.map((id, index) => [id, index]));
   const all = bank.filter((item) => item.level === level && topics.includes(item.topic));
-  let fresh = all.filter((item) => !seen2.has(item.id));
-  if (fresh.length < QUESTIONS) {
-    for (const item of all) spent.push(item.id);
-    const recent = new Set(used.slice(-QUESTIONS));
-    const rest = all.filter((item) => !recent.has(item.id));
-    fresh = rest.length < QUESTIONS ? all : rest;
-  }
-  const left = shuffle([...fresh], rng);
+  const fresh = all.filter((item) => !had.has(item.id));
+  const again = all.filter((item) => had.has(item.id)).sort((a, b) => had.get(a.id) - had.get(b.id));
   const order = shuffle([...topics], rng);
-  for (let turn = 0; picked.length < QUESTIONS && left.length > 0; turn++) {
-    const at = left.findIndex((item) => item.topic === order[turn % order.length]);
-    if (at >= 0) picked.push(...left.splice(at, 1));
-  }
+  const picked = [];
+  let turn = 0;
+  const take2 = (from) => {
+    const left = shuffle([...from], rng);
+    for (; picked.length < count && left.length > 0; turn++) {
+      const at = left.findIndex((item) => item.topic === order[turn % order.length]);
+      if (at >= 0) picked.push(...left.splice(at, 1));
+    }
+  };
+  take2(fresh);
+  take2(again.slice(0, Math.max(count - picked.length, again.length - RECENT)));
   const questions = shuffle(picked, rng).map((item) => {
     const choices = shuffle([item.answer, ...item.wrong], rng);
     return { id: item.id, topic: item.topic, level: item.level, ask: item.ask, choices, right: choices.indexOf(item.answer) };
   });
-  const kept = used.filter((id) => !spent.includes(id));
-  return { questions, used: [...kept, ...questions.map((item) => item.id)] };
+  const now = new Set(questions.map((item) => item.id));
+  return { questions, used: [...used.filter((id) => !now.has(id)), ...now] };
 }
 function createTrivia(seats, rng, options) {
-  const setting = [triviaLevel(options?.category), ...triviaTopics(options?.category)].join(",");
+  const setting = [triviaLevel(options?.category), triviaCount(options?.category), ...triviaTopics(options?.category)].join(",");
   const { questions, used } = draw(setting, options?.used ?? [], rng);
   return {
     phase: "ready",

@@ -16,7 +16,7 @@ Card and party games for a group of friends, played in the browser. Send a link,
 | Codeword | 4–8 | Two teams, one-word clues, and a 25-word board with one word to avoid. |
 | Poker | 2–8 | Texas hold’em with table chips and rising blinds. No real money. |
 | Imposter | 3–8 | Everyone knows the word except one player, who has to blend in. |
-| Trivia | 2–8 | Ten questions, four answers each, Hard or Expert. The faster you’re right, the more it’s worth. |
+| Trivia | 2–8 | Ten or twenty questions, four answers each, Hard or Expert. The faster you’re right, the more it’s worth. |
 | Ultimate | 2 | Tic-tac-toe on nine boards, where your move picks your opponent’s board. |
 | Solitaire | 1 | Klondike, turning one card at a time. |
 
@@ -24,7 +24,7 @@ The rules for each game are in the app, under **How to play**.
 
 Codeword and Imposter are original takes on familiar party styles. They do not use another publisher’s name or card art.
 
-Trivia has 360 questions, half Hard and half Expert, across nine topics: general, science, geography, history, movies, music, sports, food, and books. Play them all or pick the ones you want. A table doesn’t see a question twice until it has had them all.
+Trivia has 360 questions, 20 Hard and 20 Expert in each of nine topics: general, science, geography, history, movies, music, sports, food, and books. Play them all or pick the ones you want. A table doesn’t see a question twice until it has had them all.
 
 Rummy, Council, and Cascade are also in the code, but they are off the menu for now.
 

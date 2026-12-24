@@ -892,7 +892,7 @@ export function applyMessage(room: Room, playerId: string, message: ClientMessag
     const over = (room.state as { phase?: string } | null)?.phase
     const decided = winnersOf(room.gameId, room.state)
     // Someone is waiting for a seat, so the next quiz is dealt here and now. Letting the game deal
-    // one first would spend ten questions nobody sees.
+    // one first would spend a set of questions nobody sees.
     if (room.gameId === 'trivia' && message.action.type === 'continue' && over === 'over' && room.seats.some((item) => item.waiting)) {
       deal(room)
       return null

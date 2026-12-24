@@ -21,7 +21,20 @@ export const TRIVIA_LEVELS = [
 
 export type Level = (typeof TRIVIA_LEVELS)[number]['id']
 
-/** The level in a table's setting, "expert,science,music". Hard unless it says Expert. */
+/** How long a game is, in questions. The table picks one. */
+export const TRIVIA_COUNTS = [
+  { id: 10, note: 'About 3 minutes' },
+  { id: 20, note: 'About 6 minutes' },
+] as const
+
+export type Count = (typeof TRIVIA_COUNTS)[number]['id']
+
+/** The number of questions in a table's setting. Ten unless it says twenty. */
+export function triviaCount(setting?: string): Count {
+  return typeof setting === 'string' && setting.slice(0, 200).split(',').includes('20') ? 20 : 10
+}
+
+/** The level in a table's setting, "expert,20,science,music". Hard unless it says Expert. */
 export function triviaLevel(setting?: string): Level {
   return typeof setting === 'string' && setting.slice(0, 200).split(',').includes('expert') ? 'expert' : 'hard'
 }

@@ -2577,7 +2577,7 @@ function QuizOver({ table, onAction, onLobby }: { table: TriviaView; onAction: A
           {you && !won && <p>You came {placeOf(rank(you.score))}. {behind <= 200 ? `Only ${behind} points in it. One quicker answer and it’s yours.` : `${behind} points off the lead.`}</p>}
           {you && (
             <div className="quiz-recap">
-              <p className="quiz-track" role="img" aria-label={`You got ${you.correct} of ${table.total} right`}>
+              <p className={`quiz-track${table.total > 10 ? ' long' : ''}`} role="img" aria-label={`You got ${you.correct} of ${table.total} right`}>
                 {table.yourResults.map((right, index) => <i key={index} className={right ? 'yes' : 'no'} />)}
               </p>
               <span>{you.correct} of {table.total}</span>
@@ -2596,7 +2596,8 @@ function QuizOver({ table, onAction, onLobby }: { table: TriviaView; onAction: A
 function resultText(table: TriviaView, you: TriviaView['players'][number], place: number) {
   return [
     `Parlor Trivia, ${table.level === 'expert' ? 'Expert' : 'Hard'}`,
-    table.yourResults.map((right) => (right ? '🟩' : '🟥')).join(''),
+    // Ten to a line, so a long game doesn't wrap wherever the message happens to end.
+    ...Array.from({ length: Math.ceil(table.yourResults.length / 10) }, (_, line) => table.yourResults.slice(line * 10, line * 10 + 10).map((right) => (right ? '🟩' : '🟥')).join('')),
     `${you.correct} of ${table.total} right, ${you.score} points${table.players.length > 1 ? `, ${placeOf(place)} of ${table.players.length}` : ''}`,
   ].join('\n')
 }
@@ -2757,7 +2758,7 @@ function Trivia({ table, onAction, onLobby, away, bots }: GameProps<TriviaView>)
   return (
     <Felt kind={`trivia${shown ? (hit ? ' hit' : ' miss') : ''}`} said={table.log.at(-1)}>
       <div className="quiz-head">
-        <p className="quiz-track" role="img" aria-label={`Question ${table.number} of ${table.total}`}>
+        <p className={`quiz-track${table.total > 10 ? ' long' : ''}`} role="img" aria-label={`Question ${table.number} of ${table.total}`}>
           {Array.from({ length: table.total }, (_, index) => (
             <i key={index} className={index < table.yourResults.length ? (table.yourResults[index] ? 'yes' : 'no') : index === table.number - 1 ? 'now' : ''} />
           ))}

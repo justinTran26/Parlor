@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { GameAction, GameId } from '../shared/actions'
 import { menuGames, menuItem } from '../shared/games/menu'
 import { IMPOSTER_CATEGORIES } from '../shared/games/imposter-words'
-import { TRIVIA_LEVELS, TRIVIA_TOPICS, type Level, type TopicId } from '../shared/games/trivia-topics'
+import { TRIVIA_COUNTS, TRIVIA_LEVELS, TRIVIA_TOPICS, type Count, type Level, type TopicId } from '../shared/games/trivia-topics'
 import { STACKS, STARTING_CHIPS, startingStack } from '../shared/games/poker'
 import { teamName } from '../shared/games/signal'
 import type { TriviaView } from '../shared/games/trivia'
@@ -184,7 +184,8 @@ export function App() {
   /** Trivia's topics. None picked means all of them. */
   const [topics, setTopics] = useState<TopicId[]>([])
   const [level, setLevel] = useState<Level>('hard')
-  const categoryFor = (game: GameId) => (game === 'blank' ? category : game === 'trivia' ? [level, ...topics].join(',') : undefined)
+  const [count, setCount] = useState<Count>(10)
+  const categoryFor = (game: GameId) => (game === 'blank' ? category : game === 'trivia' ? [level, count, ...topics].join(',') : undefined)
   // Poker's starting stack, remembered for the next table you open.
   const [chips, setChipsState] = useState(() => {
     try {
@@ -1424,6 +1425,19 @@ export function App() {
           )}
           {sheetGame.id === 'trivia' && (
             <div className="sheet-block">
+              <p className="field-label">How many questions</p>
+              <div className="choice" role="radiogroup" aria-label="How many questions">
+                {TRIVIA_COUNTS.map((item) => (
+                  <button key={item.id} className={`choice-btn${count === item.id ? ' on' : ''}`} type="button" role="radio" aria-checked={count === item.id} onClick={() => { if (count !== item.id) cue('tap'); setCount(item.id) }}>
+                    <strong>{item.id}</strong>
+                    <small>{item.note}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {sheetGame.id === 'trivia' && (
+            <div className="sheet-block">
               <p className="field-label">Questions about</p>
               <div className="pills">
                 <button className={`pill-btn all${topics.length === 0 ? ' on' : ''}`} type="button" aria-pressed={topics.length === 0} onClick={() => setTopics([])}>Everything</button>
@@ -1517,7 +1531,7 @@ function restartCopy(view: RoomView) {
   if (view.game === 'blank') return `${who} again with a new word and a new Imposter.`
   if (view.game === 'signal') return `${who} again on a fresh board.`
   if (view.game === 'ultimate') return `${who} again on an empty board.`
-  if (view.game === 'trivia') return `${who} again from zero with ten new questions.`
+  if (view.game === 'trivia') return `${who} again from zero with ${(view.table as { total?: number } | null)?.total ?? 10} questions.`
   return `${who} again from a fresh deal.`
 }
 
@@ -1537,7 +1551,7 @@ const BLURB: Partial<Record<GameId, string>> = {
   poker: 'Texas hold’em with fake chips.',
   blank: 'Everyone gets the word except one.',
   ultimate: 'Tic-tac-toe, but nine boards.',
-  trivia: 'Ten tough questions. Fast answers score more.',
+  trivia: 'Tough questions. Fast answers score more.',
   solitaire: 'Klondike, just you and the deck.',
 }
 

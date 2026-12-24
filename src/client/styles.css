@@ -2057,6 +2057,7 @@ a { color: inherit; }
 .quiz-head { display: grid; gap: 10px; }
 .quiz-track { display: flex; gap: 4px; }
 .quiz-track i { flex: 1; height: 5px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); transition: background var(--d-3) var(--ease); }
+.quiz-track.long { gap: 3px; }
 .quiz-track .now { background: var(--trim); }
 .quiz-track .yes { background: #57c088; }
 .quiz-track .no { background: #e0796c; }
@@ -2158,6 +2159,9 @@ a { color: inherit; }
 .quiz-recap { display: flex; align-items: center; gap: var(--s-3); }
 .quiz-recap .quiz-track { flex: 1; max-width: 190px; }
 .quiz-recap .quiz-track i { height: 9px; }
+/* Twenty questions: two rows of ten, so each one still shows. */
+.quiz-recap .quiz-track.long { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.quiz-recap .quiz-track.long i { height: 7px; }
 .quiz-recap span { font-size: var(--t-14); font-weight: 600; white-space: nowrap; }
 .quiz-recap .link { margin-left: auto; min-width: 6.2em; text-align: right; color: var(--felt-text); white-space: nowrap; }
 .quiz-word { margin-right: auto; font-size: 15px; font-weight: 600; animation: fx-fade var(--d-3) var(--ease) 420ms backwards; }

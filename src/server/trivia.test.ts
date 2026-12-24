@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GameAction } from '../shared/actions'
 import { mulberry32 } from '../shared/cards'
-import { allIn, applyTrivia, ASK_MS, createTrivia, hurryTrivia, QUESTIONS, REVEAL_MS, triviaClock, triviaDue, viewTrivia, worth, type TriviaState } from '../shared/games/trivia'
-import { TRIVIA_TOPICS, triviaLevel, triviaTopics } from '../shared/games/trivia-topics'
+import { allIn, applyTrivia, ASK_MS, createTrivia, hurryTrivia, REVEAL_MS, triviaClock, triviaDue, viewTrivia, worth, type TriviaState } from '../shared/games/trivia'
+import { TRIVIA_TOPICS, triviaCount, triviaLevel, triviaTopics } from '../shared/games/trivia-topics'
 import { chooseAction, triviaBot } from './bots'
 import { applyMessage, joinRoom, openTable, present } from './room'
 import { TRIVIA_QUESTIONS } from './trivia-questions'
@@ -25,6 +25,9 @@ const right = (state: TriviaState) => state.questions[state.index].right
 const wrong = (state: TriviaState) => (right(state) + 1) % 4
 
 afterEach(() => vi.restoreAllMocks())
+
+/** What a game has when nobody asks for more. */
+const QUESTIONS = 10
 
 describe('trivia questions', () => {
   it('has twenty of each level in every topic, each with four different answers and a source', () => {
@@ -62,6 +65,37 @@ describe('trivia', () => {
     expect(triviaTopics('nonsense')).toHaveLength(9)
     expect(triviaLevel('nonsense')).toBe('hard')
     expect(triviaLevel(undefined)).toBe('hard')
+  })
+
+  it('asks ten or twenty, as the table picked, and keeps to it', () => {
+    expect([undefined, '', 'hard,science', 'nonsense', 'hard,10', 'hard,30'].map(triviaCount)).toEqual([10, 10, 10, 10, 10, 10])
+    for (const setting of ['hard,20', 'expert,20,music', '20,science,food']) {
+      let game = createTrivia(seats, rng, { category: setting })
+      for (let round = 1; round <= 3; round++) {
+        expect(game.questions).toHaveLength(20)
+        expect(new Set(game.questions.map((item) => item.id)).size).toBe(20)
+        expect(game.questions.every((item) => triviaTopics(setting).includes(item.topic) && item.level === triviaLevel(setting))).toBe(true)
+        expect(viewTrivia(game, 'a')).toMatchObject({ total: 20, double: false })
+        expect(viewTrivia({ ...game, index: 19 }, 'a').double).toBe(true)
+        game = act({ ...game, phase: 'over' }, 'a', { type: 'continue' })
+      }
+    }
+  })
+
+  it('uses up the questions a table has not had before it goes back to old ones', () => {
+    // Ten of the twenty Hard book questions, then a game of twenty: the other ten are all in it.
+    const short = createTrivia(seats, rng, { category: 'hard,10,books' })
+    const long = createTrivia(seats, rng, { category: 'hard,20,books', used: short.used })
+    expect(new Set(long.questions.map((item) => item.id)).size).toBe(20)
+    // Two topics hold forty. After thirty, a game of twenty takes the last ten and the ten from longest ago.
+    let game = createTrivia(seats, rng, { category: 'hard,10,books,music' })
+    const first = game.questions.map((item) => item.id)
+    for (let round = 2; round <= 3; round++) game = act({ ...game, phase: 'over' }, 'a', { type: 'continue' })
+    const had = new Set(game.used)
+    expect(had.size).toBe(30)
+    const next = createTrivia(seats, rng, { category: 'hard,20,books,music', used: game.used })
+    expect(next.questions.filter((item) => !had.has(item.id))).toHaveLength(10)
+    expect(next.questions.filter((item) => had.has(item.id)).map((item) => item.id).sort()).toEqual([...first].sort())
   })
 
   it('does not repeat a question until the topic runs out', () => {
@@ -222,11 +256,11 @@ describe('trivia', () => {
   })
 
   it('runs at a table: a restart brings new questions, and chat closes while one is open', () => {
-    const made = openTable('trivia', 'Ava', 3, true, 'expert,history,music')
+    const made = openTable('trivia', 'Ava', 3, true, 'expert,10,history,music')
     if ('error' in made) throw new Error(made.error)
     const { room, seat } = made
     const first = room.state as TriviaState
-    expect(first.setting).toBe('expert,history,music')
+    expect(first.setting).toBe('expert,10,history,music')
     expect(applyMessage(room, seat.id, { type: 'restart' })).toBeNull()
     const second = room.state as TriviaState
     for (const item of second.questions) {
