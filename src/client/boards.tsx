@@ -15,6 +15,7 @@ import { CardBack, PlayingCard } from './cards'
 import { cue, setPressure } from './feel'
 import { confetti, EASE, flyChip, flyFrom, flyPoints, flyToken, paced, POINTS_LAND, reduced, skipAll, swallowNextTap, useCardRects, useCountUp, useFit, useFresh, useMagnify, usePrevious } from './fx'
 import { Ending, type EndingKind } from './endings'
+import { handLayout, type HandLayout } from './hand'
 import { openInstall, takeWinAsk } from './install'
 import { shareResult } from './share'
 
@@ -706,17 +707,24 @@ function President({ table, onAction, onLobby, away, youId }: GameProps<Presiden
   // On a short screen there is little room above the hand: picked cards still wait in the middle,
   // smaller, and dip into the top of the hand rather than cover the pile you're trying to beat.
   const [tight, setTight] = useState(false)
+  /** The hand's width, and the height it shares with the space above it, however it is laid out. */
+  const [area, setArea] = useState({ width: 0, room: 0 })
   useLayoutEffect(() => {
     const box = stageBox.current
-    if (!box) return
+    const held = handBox.current
+    if (!box || !held) return
     const check = () => {
       setTight(box.clientHeight < 104)
+      const width = held.clientWidth
+      const room = box.clientHeight + held.offsetHeight
+      setArea((was) => (was.width === width && was.room === room ? was : { width, room }))
       // The room between the pile and the hand, so the picked cards can sit in it.
       box.style.setProperty('--room', `${box.clientHeight}px`)
     }
     check()
     const watch = new ResizeObserver(check)
     watch.observe(box)
+    watch.observe(held)
     return () => watch.disconnect()
   }, [])
   const feltRef = useRef<HTMLDivElement>(null)
@@ -740,15 +748,26 @@ function President({ table, onAction, onLobby, away, youId }: GameProps<Presiden
   const countOf = (seat: PresidentView['seats'][number]) =>
     seat.cards + pending.reduce((sum, swap) => sum + (swap.from === seat.name ? swap.count : 0) - (swap.to === seat.name ? swap.count : 0), 0)
 
-  // Picked cards leave the hand for the space above it, so the cards left behind spread out
-  // and stay easy to tap.
-  const hand = shownHand.filter((card) => !picked.includes(cardKey(card)))
-  // A big hand on a phone splits into two rows, so every card keeps a strip wide enough to tap.
-  const compact = hand.length > 9 && typeof innerWidth !== 'undefined' && innerWidth < 540
-  const perRow = compact ? Math.ceil(hand.length / 2) : hand.length
-  const space = useFit(handBox, perRow, compact ? 56 : 68, 6, 14)
-  useMagnify(handBox)
+  // Before the first play of a round the whole deck is still held.
   const untouched = !table.trick && !table.between && table.seats.reduce((sum, seat) => sum + seat.cards, 0) >= 52
+  // A big hand splits into two rows, so every card keeps a strip wide enough to tap: always on a
+  // phone, and on a wider screen when there is the height for it.
+  const onPhone = typeof innerWidth !== 'undefined' && innerWidth < 540
+  const laid = useRef<{ window: string; layout: HandLayout }>({ window: '', layout: 'one' })
+  const size = typeof innerWidth === 'undefined' ? '' : `${innerWidth}x${innerHeight}`
+  const layout = onPhone
+    ? shownHand.length > 9 ? 'small' : 'one'
+    : area.room === 0 ? laid.current.layout : handLayout(shownHand.length, area.width, area.room, untouched || laid.current.window !== size ? undefined : laid.current.layout)
+  useLayoutEffect(() => {
+    if (area.room > 0) laid.current = { window: size, layout }
+  })
+  const compact = layout === 'small'
+  const half = layout === 'one' ? shownHand.length : Math.ceil(shownHand.length / 2)
+  // Picked cards leave the hand for the space above it. The others stay in their own row, so
+  // nothing changes places under your finger.
+  const rows = (layout === 'one' ? [shownHand] : [shownHand.slice(0, half), shownHand.slice(half)]).map((row) => row.filter((card) => !picked.includes(cardKey(card))))
+  const space = useFit(handBox, Math.max(...rows.map((row) => row.length)), compact ? 56 : 68, 6, 14)
+  useMagnify(handBox)
   // One deal per round. `untouched` only says whether this screen saw the deal happen (not a
   // rejoin mid-round); it must not be part of the key, or the first card played would deal again.
   const dealing = useDeal(String(table.round), untouched, paced(DEAL_MS))
@@ -1331,8 +1350,8 @@ function President({ table, onAction, onLobby, away, youId }: GameProps<Presiden
             {stageLine && <p className="stage-line">{stageLine}</p>}
           </div>
         </div>
-        <div className={`hand fit draggable${compact ? ' compact two-rows' : ''}`} ref={handBox} style={{ '--space': `${space}px`, '--d0': `${shuffleMs}ms`, '--step': 'calc(20ms * var(--speed))' } as CSSProperties}>
-          {(compact ? [hand.slice(0, perRow), hand.slice(perRow)] : [hand]).map((row, rowIndex) => (
+        <div className={`hand fit draggable${layout === 'one' ? '' : ` two-rows ${onPhone ? '' : layout}`}${compact ? ' compact' : ''}`} ref={handBox} style={{ '--space': `${space}px`, '--d0': `${shuffleMs}ms`, '--step': 'calc(20ms * var(--speed))' } as CSSProperties}>
+          {rows.map((row, rowIndex) => (
             <div key={rowIndex} className="hand-row">
               {row.map((card, index) => (
                 <PlayingCard
@@ -1341,7 +1360,7 @@ function President({ table, onAction, onLobby, away, youId }: GameProps<Presiden
                   dead={!dealing && swapShown && (!live || !legal(card))}
                   onClick={live && legal(card) ? () => toggle(card) : undefined}
                   className={dealing ? 'deal-in' : ''}
-                  style={{ '--i': rowIndex * perRow + index } as CSSProperties}
+                  style={{ '--i': rowIndex * half + index } as CSSProperties}
                 />
               ))}
             </div>

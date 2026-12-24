@@ -948,6 +948,15 @@ a { color: inherit; }
   .stage-cards .pcard span { font-size: 14px; top: 4px; left: 5px; }
   .stage-cards .pcard strong { font-size: 22px; }
 }
+/* A wide window that is not very tall: a smaller pile leaves the hand room for its two rows. */
+@media (min-width: 540px) and (max-height: 820px) {
+  .felt.president .pile-area { padding: var(--s-1) 0; }
+  .felt.president .pile-row { min-height: 80px; }
+  .felt.president .pile-row .pcard, .felt.president .pile-row .slot.ghost { width: 52px; height: 74px; }
+  .felt.president .pile-row .pcard span { font-size: 14px; top: 4px; left: 5px; }
+  .felt.president .pile-row .pcard strong { font-size: 22px; }
+  .felt.president .pile-top .pcard + .pcard, .felt.president .pile-under .pcard + .pcard { margin-left: -22px; }
+}
 /* Very short phones: a lower two-row hand, and no hint line under an empty stage. */
 @media (max-height: 740px) {
   .felt.president .felt-inner { gap: 4px; overflow-y: auto; }
@@ -992,6 +1001,15 @@ a { color: inherit; }
 .hand.two-rows { flex-direction: column; align-items: center; gap: 8px; padding-top: 22px; }
 .hand.two-rows .pcard { width: 56px; height: 80px; }
 .hand.compact .pcard { width: 54px; height: 80px; }
+/* On a wider screen: full-size cards, and where it is short of room the second row tucks over the
+   foot of the first. The heights here are the ones hand.ts counts on. */
+.hand.two-rows:is(.open, .tucked) .pcard { width: 68px; height: 98px; }
+.hand.two-rows.tucked .hand-row + .hand-row { margin-top: -38px; }
+.hand.two-rows.small { padding-top: 14px; }
+.stage:not(.tight):has(+ .hand.small) .stage-cards .pcard { width: 52px; height: 74px; }
+.stage:not(.tight):has(+ .hand.small) .stage-cards .pcard span { font-size: 14px; top: 4px; left: 5px; }
+.stage:not(.tight):has(+ .hand.small) .stage-cards .pcard strong { font-size: 22px; }
+.hand.two-rows.small .hand-row + .hand-row { margin-top: -30px; }
 .hand.compact .pcard span { font-size: 14px; top: 4px; left: 5px; }
 /* A 10 is the one two-digit rank; drawn tighter, both digits show in a close fan. */
 .pcard span.ten { letter-spacing: -0.09em; }
