@@ -28,11 +28,13 @@ afterEach(() => vi.restoreAllMocks())
 
 /** What a game has when nobody asks for more. */
 const QUESTIONS = 10
+/** Questions in each topic at each level. */
+const EACH = 50
 
 describe('trivia questions', () => {
-  it('has twenty of each level in every topic, each with four different answers and a source', () => {
+  it('has as many of each level in every topic, each with four different answers and a source', () => {
     for (const topic of TRIVIA_TOPICS) {
-      for (const level of ['hard', 'expert']) expect(TRIVIA_QUESTIONS.filter((item) => item.topic === topic.id && item.level === level)).toHaveLength(20)
+      for (const level of ['hard', 'expert']) expect(TRIVIA_QUESTIONS.filter((item) => item.topic === topic.id && item.level === level)).toHaveLength(EACH)
     }
     expect(new Set(TRIVIA_QUESTIONS.map((item) => item.ask)).size).toBe(TRIVIA_QUESTIONS.length)
     for (const item of TRIVIA_QUESTIONS) {
@@ -83,43 +85,46 @@ describe('trivia', () => {
   })
 
   it('uses up the questions a table has not had before it goes back to old ones', () => {
-    // Ten of the twenty Hard book questions, then a game of twenty: the other ten are all in it.
-    const short = createTrivia(seats, rng, { category: 'hard,10,books' })
-    const long = createTrivia(seats, rng, { category: 'hard,20,books', used: short.used })
-    expect(new Set(long.questions.map((item) => item.id)).size).toBe(20)
-    // Two topics hold forty. After thirty, a game of twenty takes the last ten and the ten from longest ago.
-    let game = createTrivia(seats, rng, { category: 'hard,10,books,music' })
-    const first = game.questions.map((item) => item.id)
-    for (let round = 2; round <= 3; round++) game = act({ ...game, phase: 'over' }, 'a', { type: 'continue' })
-    const had = new Set(game.used)
-    expect(had.size).toBe(30)
-    const next = createTrivia(seats, rng, { category: 'hard,20,books,music', used: game.used })
-    expect(next.questions.filter((item) => !had.has(item.id))).toHaveLength(10)
-    expect(next.questions.filter((item) => had.has(item.id)).map((item) => item.id).sort()).toEqual([...first].sort())
+    // Four games of ten leave ten Hard book questions unseen. A game of twenty has all of those,
+    // and fills up with ones from the first two games, not the last two.
+    let game = createTrivia(seats, rng, { category: 'hard,10,books' })
+    const games = [game.questions.map((item) => item.id)]
+    for (let round = 2; round <= 4; round++) {
+      game = act({ ...game, phase: 'over' }, 'a', { type: 'continue' })
+      games.push(game.questions.map((item) => item.id))
+    }
+    expect(new Set(games.flat()).size).toBe(EACH - 10)
+    const next = createTrivia(seats, rng, { category: 'hard,20,books', used: game.used }).questions.map((item) => item.id)
+    expect(new Set(next).size).toBe(20)
+    expect(next.filter((id) => !games.flat().includes(id))).toHaveLength(10)
+    expect(next.filter((id) => games.flat().includes(id)).every((id) => [...games[0], ...games[1]].includes(id))).toBe(true)
   })
 
   it('does not repeat a question until the topic runs out', () => {
     let game = createTrivia(seats, rng, { category: 'books' })
     const seen = new Set(game.questions.map((item) => item.id))
-    game = act({ ...game, phase: 'over' }, 'a', { type: 'continue' })
-    expect(game.round).toBe(2)
-    for (const item of game.questions) seen.add(item.id)
-    expect(seen.size).toBe(20)
+    const games = EACH / QUESTIONS
+    for (let round = 2; round <= games; round++) {
+      game = act({ ...game, phase: 'over' }, 'a', { type: 'continue' })
+      expect(game.round).toBe(round)
+      for (const item of game.questions) seen.add(item.id)
+    }
+    expect(seen.size).toBe(EACH)
     // From here they come round again, but never the ones from the game just played.
-    for (let round = 3; round <= 8; round++) {
+    for (let round = games + 1; round <= games + 6; round++) {
       const before = new Set(game.questions.map((item) => item.id))
       game = act({ ...game, phase: 'over' }, 'a', { type: 'continue' })
       expect(new Set(game.questions.map((item) => item.id)).size).toBe(QUESTIONS)
       expect(game.questions.some((item) => before.has(item.id))).toBe(false)
     }
-    // Every topic at one level is eighteen games without a repeat.
+    // Every topic at one level is forty-five games without a repeat.
     game = createTrivia(seats, rng, { category: 'expert' })
     const all = new Set(game.questions.map((item) => item.id))
-    for (let round = 2; round <= 18; round++) {
+    for (let round = 2; round <= 45; round++) {
       game = act({ ...game, phase: 'over' }, 'a', { type: 'continue' })
       for (const item of game.questions) all.add(item.id)
     }
-    expect(all.size).toBe(180)
+    expect(all.size).toBe(EACH * TRIVIA_TOPICS.length)
   })
 
   it('is worth more the faster you are, twice as much for Expert, and double on the last question', () => {

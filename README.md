@@ -24,7 +24,7 @@ The rules for each game are in the app, under **How to play**.
 
 Codeword and Imposter are original takes on familiar party styles. They do not use another publisher’s name or card art.
 
-Trivia has 360 questions, 20 Hard and 20 Expert in each of nine topics: general, science, geography, history, movies, music, sports, food, and books. Play them all or pick the ones you want. A table doesn’t see a question twice until it has had them all.
+Trivia has 900 questions, 50 Hard and 50 Expert in each of nine topics: general, science, geography, history, movies, music, sports, food, and books. Play them all or pick the ones you want. A table doesn’t see a question twice until it has had them all.
 
 Rummy, Council, and Cascade are also in the code, but they are off the menu for now.
 

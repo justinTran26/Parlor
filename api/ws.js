@@ -5828,7 +5828,37 @@ How many cards are in a standard tarot deck? | 78 | 72 | 56 | 64 | Tarot
 What did the S in Harry S. Truman\u2019s name stand for? | Nothing | Samuel | Stephen | Scott | Harry S. Truman
 What is a baby puffin called? | A puffling | A squab | A chicklet | A kit | Puffin
 What was Google\u2019s search engine first called? | BackRub | Googol | PageFinder | WebCrawler | History of Google
-Which Latin word does \u201Clb\u201D, for pounds, come from? | Libra | Libera | Libellus | Labrum | Pound (mass)`,
+Which Latin word does \u201Clb\u201D, for pounds, come from? | Libra | Libera | Libellus | Labrum | Pound (mass)
+What is a group of crows called? | A murder | A gaggle | A colony | A brood | Crow
+How many sides does a dodecagon have? | 12 | 10 | 20 | 11 | Dodecagon
+What is ailurophobia a fear of? | Cats | Dogs | Birds | Mice | Ailurophobia
+What does a philatelist collect? | Stamps | Coins | Keys | Medals | Philately
+What does a farrier do? | Shoes horses | Shears sheep | Tans leather | Thatches roofs | Farrier
+In American English, how many zeros are in one trillion? | 12 | 9 | 10 | 15 | Trillion
+What is the birthstone for July? | Ruby | Sapphire | Emerald | Topaz | Birthstone
+Which language does \u201CRSVP\u201D come from? | French | Latin | Italian | Spanish | RSVP
+What is a baby swan called? | A cygnet | A gosling | A squab | A poult | Swan
+What is the fifth letter of the Greek alphabet? | Epsilon | Delta | Zeta | Eta | Epsilon
+Which sign of the zodiac is the only one that isn\u2019t a living thing? | Libra | Aquarius | Sagittarius | Capricorn | Libra (astrology)
+Which metal is the traditional gift for a 10th wedding anniversary? | Tin | Silver | Copper | Bronze | Wedding anniversary
+How many points is the letter Q worth in English Scrabble? | 10 | 8 | 5 | 12 | Scrabble letter distributions
+How many spaces are there on a standard Monopoly board? | 40 | 36 | 42 | 48 | Monopoly (game)
+What do the letters SOS officially stand for? | Nothing | Save Our Souls | Save Our Ship | Send Out Sailors | SOS
+What color is vermilion? | Red | Green | Purple | Blue | Vermilion
+Which two colors does chartreuse sit between? | Yellow and green | Red and purple | Blue and green | Orange and pink | Chartreuse (color)
+What is a female fox called? | A vixen | A sow | A doe | A jill | Red fox
+What is a group of flamingos called? | A flamboyance | A siege | A charm | A covey | Flamingo
+What does a campanologist study? | Bells | Caves | Bees | Wine | Campanology
+How many faces does an icosahedron have? | 20 | 12 | 24 | 30 | Icosahedron
+What is the international dialing code for the United Kingdom? | +44 | +33 | +49 | +61 | Telephone numbers in the United Kingdom
+Which company makes the Post-it Note? | 3M | Staples | Avery | Bic | Post-it note
+Which country does Lego come from? | Denmark | Sweden | Germany | Netherlands | The Lego Group
+Which Norse god is Wednesday named after? | Odin | Thor | Loki | Tyr | Wednesday
+What do you call a word like \u201Cbuzz\u201D that sounds like what it means? | Onomatopoeia | Alliteration | Oxymoron | Hyperbole | Onomatopoeia
+How many minutes are there in a week? | 10,080 | 8,640 | 7,200 | 11,520 | Week
+What is the smallest prime number? | 2 | 1 | 3 | 0 | Prime number
+In poker, which of these hands beats a full house? | Four of a kind | A flush | A straight | Three of a kind | List of poker hands
+What is a baby hare called? | A leveret | A kit | A cub | A joey | Hare`,
     expert: `
 Which number, spelled out in English, has its letters in alphabetical order? | Forty | Eighty | Fifty | Twelve | 40 (number)
 What is another name for the # symbol? | Octothorpe | Ampersand | Guillemet | Virgule | Number sign
@@ -5849,7 +5879,37 @@ Who created the language Esperanto? | L. L. Zamenhof | Johann Schleyer | Otto Je
 Which fabric is named after the French city of N\xEEmes? | Denim | Damask | Muslin | Calico | Denim
 In Morse code, which letter is a single dot? | E | T | A | I | Morse code
 Which birds are you looking at if you see an \u201Cunkindness\u201D? | Ravens | Magpies | Vultures | Gulls | Common raven
-Which card is nicknamed the suicide king? | King of hearts | King of spades | King of clubs | King of diamonds | King (playing card)`
+Which card is nicknamed the suicide king? | King of hearts | King of spades | King of clubs | King of diamonds | King (playing card)
+What is Barbie\u2019s middle name? | Millicent | Margaret | Dorothy | Elizabeth | Barbie
+What is the infinity symbol also called? | Lemniscate | Trefoil | Cardioid | Ouroboros | Infinity symbol
+Which punctuation mark joins a question mark and an exclamation point? | Interrobang | Pilcrow | Guillemet | Obelisk | Interrobang
+What is the metal band that holds an eraser on a pencil called? | Ferrule | Collet | Bezel | Aglet | Ferrule
+What is the Japanese art of mending broken pottery with gold? | Kintsugi | Ikebana | Raku | Maki-e | Kintsugi
+What is a group of ferrets called? | A business | A clowder | A sleuth | A labor | Ferret
+What is coulrophobia a fear of? | Clowns | Crowds | Dolls | Snakes | Coulrophobia
+How many different five-card poker hands can be dealt from one deck? | 2,598,960 | 311,875,200 | 1,326 | 133,784,560 | Poker probability
+\u201CQuarantine\u201D comes from a Venetian word for how many days? | 40 | 14 | 30 | 21 | Quarantine
+What is a pangram? | A sentence using every letter | A word with no vowels | A word with two meanings | A sentence with no letter E | Pangram
+How many zeros does a googol have? | 100 | 1,000 | 50 | 64 | Googol
+Which was the first .com domain ever registered, in 1985? | symbolics.com | ibm.com | apple.com | xerox.com | Symbolics
+Which marsupial has fingerprints that look almost human? | Koala | Wombat | Kangaroo | Tasmanian devil | Fingerprint
+What does an arctophile collect? | Teddy bears | Snow globes | Antique maps | Compasses | Teddy bear
+What is an ornamental holder for a hot cup with no handle called? | A zarf | A trivet | A samovar | A cloche | Zarf
+In heraldry, what color is \u201Cgules\u201D? | Red | Blue | Black | Green | Gules
+What are the two dots over the i in \u201Cna\xEFve\u201D called? | Diaeresis | Circumflex | Macron | Cedilla | Diaeresis (diacritic)
+Which modern chess piece took the place of the old \u201Cferz\u201D? | The queen | The bishop | The rook | The knight | Ferz
+How many tiles are in an English Scrabble set? | 100 | 98 | 104 | 120 | Scrabble
+Which US coin shows Monticello on the back? | The nickel | The dime | The quarter | The penny | Nickel (United States coin)
+Whose portrait is on the US $50 bill? | Ulysses S. Grant | Andrew Jackson | Alexander Hamilton | Benjamin Franklin | United States fifty-dollar bill
+What is the Michelin Man\u2019s real name? | Bibendum | Pneumo | Maurice | Radial | Michelin Man
+What do linguists call a language with no known relatives, such as Basque? | An isolate | A creole | A pidgin | A dialect | Basque language
+What is the oldest university in the English-speaking world? | Oxford | Cambridge | St Andrews | Harvard | University of Oxford
+Which two letters have an arrow hidden between them in the FedEx logo? | E and x | F and e | e and d | d and E | FedEx
+What was the first toy advertised on American television? | Mr. Potato Head | Slinky | Barbie | Etch A Sketch | Mr. Potato Head
+What did Nintendo make when it was founded in 1889? | Playing cards | Board games | Toy trains | Music boxes | Nintendo
+What do the I and K in IKEA stand for? | The founder\u2019s name | Two Swedish towns | \u201CInterior\u201D and \u201Ckitchen\u201D | The founder\u2019s children | IKEA
+What does it mean to defenestrate someone? | Throw them out of a window | Take away their title | Lock them in a tower | Shave their head | Defenestration
+Which knot makes a fixed loop at the end of a rope? | Bowline | Clove hitch | Sheet bend | Reef knot | Bowline`
   },
   science: {
     hard: `
@@ -5872,7 +5932,37 @@ What is the lightest metal? | Lithium | Aluminum | Magnesium | Sodium | Lithium
 What is the study of fungi called? | Mycology | Phycology | Bryology | Myology | Mycology
 Which gas smells of rotten eggs? | Hydrogen sulfide | Methane | Ammonia | Carbon monoxide | Hydrogen sulfide
 What is absolute zero in degrees Celsius? | \u2212273.15 | \u2212459.67 | \u2212196 | \u2212300 | Absolute zero
-What does an entomologist study? | Insects | Word origins | Reptiles | Fossils | Entomology`,
+What does an entomologist study? | Insects | Word origins | Reptiles | Fossils | Entomology
+Which element has the symbol Sn? | Tin | Antimony | Strontium | Selenium | Tin
+Which element has the symbol Hg? | Mercury | Silver | Hafnium | Holmium | Mercury (element)
+Which organ makes bile? | The liver | The gallbladder | The pancreas | The stomach | Bile
+Which planet is tipped so far over that it spins on its side? | Uranus | Neptune | Saturn | Venus | Uranus
+What is it called when a solid turns straight into a gas? | Sublimation | Evaporation | Deposition | Condensation | Sublimation (phase transition)
+How many chromosomes does a human body cell normally have? | 46 | 23 | 48 | 44 | Chromosome
+Where in the body is the cochlea? | The inner ear | The eye | The throat | The knee | Cochlea
+Which blood type is called the universal donor for red blood cells? | O negative | AB positive | O positive | A negative | Blood type
+Which part of a cell makes most of its chemical energy? | Mitochondria | Nucleus | Ribosomes | Golgi apparatus | Mitochondrion
+What is the chemical name for baking soda? | Sodium bicarbonate | Sodium carbonate | Sodium chloride | Calcium carbonate | Sodium bicarbonate
+Who worked out the three laws of planetary motion? | Johannes Kepler | Isaac Newton | Galileo Galilei | Tycho Brahe | Kepler's laws of planetary motion
+Roughly how fast does light travel in a vacuum? | 300,000 km/s | 150,000 km/s | 30,000 km/s | 3,000,000 km/s | Speed of light
+Which unit of power is named after a Scottish engineer? | Watt | Volt | Joule | Ampere | Watt
+What is the pH of pure water at room temperature? | 7 | 0 | 5.5 | 14 | PH
+Which planet is less dense than water? | Saturn | Jupiter | Uranus | Mars | Saturn
+Which vitamin prevents scurvy? | Vitamin C | Vitamin D | Vitamin A | Vitamin B12 | Scurvy
+What is the largest living lizard? | Komodo dragon | Nile monitor | Green iguana | Gila monster | Komodo dragon
+Which bird is the fastest in a dive? | Peregrine falcon | Golden eagle | Common swift | Gyrfalcon | Peregrine falcon
+How many teeth does an adult have, counting wisdom teeth? | 32 | 28 | 30 | 36 | Human tooth
+Which is the only mammal that can truly fly? | The bat | The flying squirrel | The sugar glider | The colugo | Bat
+What do you call plants losing water vapor through their leaves? | Transpiration | Photosynthesis | Osmosis | Germination | Transpiration
+Which layer of the atmosphere is closest to the ground? | Troposphere | Stratosphere | Mesosphere | Thermosphere | Troposphere
+What type of rock is marble? | Metamorphic | Igneous | Sedimentary | Volcanic | Marble
+How many moons does Mars have? | 2 | 1 | 0 | 4 | Moons of Mars
+Which planet has the hottest surface? | Venus | Mercury | Mars | Jupiter | Venus
+What does a herpetologist study? | Reptiles and amphibians | Viruses | Birds | Skin | Herpetology
+How many legs does a lobster have, counting the pair with the big claws? | 10 | 8 | 6 | 12 | Lobster
+Which animal family does the orca belong to? | Dolphins | Porpoises | Sharks | Seals | Orca
+Who discovered penicillin in 1928? | Alexander Fleming | Louis Pasteur | Jonas Salk | Joseph Lister | Penicillin
+Which two metals make bronze? | Copper and tin | Copper and zinc | Iron and nickel | Tin and lead | Bronze`,
     expert: `
 Which element was spotted in the Sun before it was found on Earth? | Helium | Neon | Argon | Hydrogen | Helium
 Which physicist is element 109 named after? | Lise Meitner | Marie Curie | Emmy Noether | Enrico Fermi | Meitnerium
@@ -5893,7 +5983,37 @@ How many pairs of cranial nerves do humans have, by the usual count? | 12 | 10 |
 What do you call animals that are most active at dawn and dusk? | Crepuscular | Diurnal | Nocturnal | Estival | Crepuscular animal
 Which acid takes its name from the Latin word for ant? | Formic acid | Acetic acid | Citric acid | Lactic acid | Formic acid
 Which volcanic rock is light enough to float on water? | Pumice | Basalt | Obsidian | Granite | Pumice
-Mendeleev predicted \u201Ceka-silicon\u201D. What do we call it now? | Germanium | Gallium | Scandium | Selenium | Germanium`
+Mendeleev predicted \u201Ceka-silicon\u201D. What do we call it now? | Germanium | Gallium | Scandium | Selenium | Germanium
+Roughly what is the half-life of carbon-14? | 5,700 years | 1,600 years | 24,000 years | 700,000 years | Carbon-14
+What is the junction where one nerve cell signals to the next called? | Synapse | Axon | Dendrite | Ganglion | Synapse
+Which metal has the highest melting point? | Tungsten | Platinum | Titanium | Iridium | Tungsten
+What is the densest naturally occurring element? | Osmium | Lead | Gold | Uranium | Osmium
+Which element is the most electronegative? | Fluorine | Oxygen | Chlorine | Francium | Electronegativity
+Who discovered radioactivity in 1896? | Henri Becquerel | Marie Curie | Ernest Rutherford | Wilhelm R\xF6ntgen | Henri Becquerel
+What is the largest object in the asteroid belt? | Ceres | Vesta | Pallas | Hygiea | Ceres (dwarf planet)
+Which moon of Saturn sprays water ice into space from its south pole? | Enceladus | Mimas | Rhea | Iapetus | Enceladus
+What is the most volcanically active body in the Solar System? | Io | Venus | Earth | Triton | Io (moon)
+What is the tallest known volcano in the Solar System? | Olympus Mons | Mauna Kea | Maat Mons | Arsia Mons | Olympus Mons
+Which ocean surrounded the supercontinent Pangaea? | Panthalassa | Iapetus | Rheic | Paratethys | Panthalassa
+What are tardigrades nicknamed? | Water bears | Sea pigs | Moss lions | Mud hounds | Tardigrade
+Which protein stores oxygen in muscle? | Myoglobin | Keratin | Collagen | Actin | Myoglobin
+Which enzyme in saliva breaks down starch? | Amylase | Pepsin | Trypsin | Lactase | Amylase
+Where in the body is the scaphoid bone? | The wrist | The knee | The skull | The spine | Scaphoid bone
+Which bone in the neck isn\u2019t joined to any other bone? | The hyoid | The atlas | The clavicle | The mandible | Hyoid bone
+Which cranial nerve reaches all the way down to the abdomen? | Vagus | Trigeminal | Facial | Hypoglossal | Vagus nerve
+Who came up with the uncertainty principle? | Werner Heisenberg | Erwin Schr\xF6dinger | Niels Bohr | Paul Dirac | Uncertainty principle
+Which particle carries the strong force between quarks? | Gluon | Photon | W boson | Muon | Gluon
+How many flavors of quark are there? | 6 | 3 | 4 | 8 | Quark
+What is the most abundant metal in Earth\u2019s crust? | Aluminum | Iron | Calcium | Magnesium | Abundance of elements in Earth's crust
+What is the main ore of aluminum? | Bauxite | Hematite | Galena | Cinnabar | Bauxite
+What makes a siren\u2019s pitch drop as it passes you? | The Doppler effect | The Coriolis effect | The Bernoulli effect | The Tyndall effect | Doppler effect
+At the end of which period did most dinosaurs die out? | Cretaceous | Jurassic | Triassic | Permian | Cretaceous\u2013Paleogene extinction event
+Which scale rates the strength of tornadoes? | Enhanced Fujita | Saffir\u2013Simpson | Beaufort | Mercalli | Enhanced Fujita scale
+What is the boundary around a black hole that nothing can escape? | Event horizon | Photon sphere | Accretion disk | Roche limit | Event horizon
+What is the ring of icy bodies beyond Neptune called? | The Kuiper belt | The Oort cloud | The asteroid belt | The Van Allen belt | Kuiper belt
+Which doctor tested a cowpox vaccine on his gardener\u2019s eight-year-old son in 1796? | Edward Jenner | Louis Pasteur | Robert Koch | John Snow | Edward Jenner
+Who won the first Nobel Prize in Physics? | Wilhelm R\xF6ntgen | Marie Curie | Albert Einstein | Max Planck | Nobel Prize in Physics
+What is the greatest mass a stable white dwarf can have, in solar masses? | About 1.4 | About 0.5 | About 3 | About 8 | Chandrasekhar limit`
   },
   geography: {
     hard: `
@@ -5916,7 +6036,37 @@ Which country does Easter Island belong to? | Chile | Peru | Ecuador | France | 
 What is the largest landlocked country in the world? | Kazakhstan | Mongolia | Chad | Bolivia | Landlocked country
 Which country is home to Angel Falls, the world\u2019s tallest waterfall? | Venezuela | Brazil | Zambia | Guyana | Angel Falls
 What is the capital of New Zealand? | Wellington | Auckland | Christchurch | Hamilton | New Zealand
-Which country is the ancient city of Petra in? | Jordan | Egypt | Syria | Lebanon | Petra`,
+Which country is the ancient city of Petra in? | Jordan | Egypt | Syria | Lebanon | Petra
+What is the capital of Turkey? | Ankara | Istanbul | Izmir | Antalya | Ankara
+What is the capital of Brazil? | Bras\xEDlia | Rio de Janeiro | S\xE3o Paulo | Salvador | Bras\xEDlia
+What is the capital of Vietnam? | Hanoi | Ho Chi Minh City | Da Nang | Hu\u1EBF | Hanoi
+In which city does Switzerland\u2019s government sit? | Bern | Zurich | Geneva | Basel | Bern
+What is the capital of Nigeria? | Abuja | Lagos | Kano | Ibadan | Abuja
+What is the capital of Pakistan? | Islamabad | Karachi | Lahore | Rawalpindi | Islamabad
+What is the smallest US state by area? | Rhode Island | Delaware | Connecticut | New Jersey | Rhode Island
+Which two countries share the world\u2019s longest international border? | Canada and the United States | Russia and Kazakhstan | Argentina and Chile | China and Mongolia | Canada\u2013United States border
+Which river runs through Baghdad? | The Tigris | The Euphrates | The Jordan | The Karun | Baghdad
+Which river forms part of the border between the US and Mexico? | Rio Grande | Pecos | Arkansas | Sabine | Rio Grande
+What is the largest lake in Africa by area? | Lake Victoria | Lake Tanganyika | Lake Malawi | Lake Chad | Lake Victoria
+What is the largest country in Africa by area? | Algeria | Sudan | DR Congo | Libya | Algeria
+What is the second-largest island in the world? | New Guinea | Borneo | Madagascar | Baffin Island | New Guinea
+Which strait separates Spain from Morocco? | Gibraltar | Bosporus | Hormuz | Messina | Strait of Gibraltar
+Which country\u2019s flag has a cedar tree on it? | Lebanon | Cyprus | Syria | Jordan | Flag of Lebanon
+Which US state is the Grand Canyon in? | Arizona | Nevada | Utah | Colorado | Grand Canyon
+Which ocean are the Maldives in? | Indian | Pacific | Atlantic | Southern | Maldives
+What is the currency of Poland? | Z\u0142oty | Euro | Koruna | Forint | Polish z\u0142oty
+Which country used to be called Siam? | Thailand | Cambodia | Laos | Myanmar | Thailand
+Which country used to be called Ceylon? | Sri Lanka | Bangladesh | Indonesia | Malaysia | Sri Lanka
+Which country are the ruins of Carthage in? | Tunisia | Libya | Algeria | Italy | Carthage
+What is the highest mountain in the Alps? | Mont Blanc | The Matterhorn | Monte Rosa | The Eiger | Mont Blanc
+Which city lies at the foot of Table Mountain? | Cape Town | Durban | Johannesburg | Windhoek | Table Mountain
+Which country is Angkor Wat in? | Cambodia | Thailand | Vietnam | Laos | Angkor Wat
+What is the northernmost capital of a sovereign country? | Reykjav\xEDk | Helsinki | Oslo | Tallinn | Reykjav\xEDk
+Which US state has the longest coastline? | Alaska | Florida | California | Hawaii | List of U.S. states and territories by coastline
+What is the longest river in Asia? | The Yangtze | The Yellow River | The Mekong | The Ganges | Yangtze
+Which sea lies between Greece and Turkey? | The Aegean | The Ionian | The Adriatic | The Tyrrhenian | Aegean Sea
+Which of the Great Lakes lies entirely inside the United States? | Lake Michigan | Lake Erie | Lake Huron | Lake Ontario | Lake Michigan
+Which tiny country sits between France and Spain? | Andorra | Monaco | San Marino | Liechtenstein | Andorra`,
     expert: `
 Which two countries are surrounded only by landlocked countries? | Liechtenstein and Uzbekistan | Luxembourg and Mongolia | Andorra and Bhutan | San Marino and Laos | Landlocked country
 What is the capital of Burkina Faso? | Ouagadougou | Bamako | Niamey | Lom\xE9 | Burkina Faso
@@ -5937,7 +6087,37 @@ What is the capital of Suriname? | Paramaribo | Georgetown | Cayenne | Port of S
 Which country is Timbuktu in? | Mali | Niger | Chad | Mauritania | Timbuktu
 Which country\u2019s capital is Nuku\u02BBalofa? | Tonga | Samoa | Fiji | Vanuatu | Tonga
 Which Central American country has no Pacific coast? | Belize | Honduras | Guatemala | Nicaragua | Belize
-Which river is the longest in Europe? | The Volga | The Danube | The Dnieper | The Rhine | Volga`
+Which river is the longest in Europe? | The Volga | The Danube | The Dnieper | The Rhine | Volga
+Which capital city stands near the mouth of the Tagus? | Lisbon | Madrid | Rome | Rabat | Tagus
+What is the capital of Mongolia? | Ulaanbaatar | Hohhot | Bishkek | Dushanbe | Ulaanbaatar
+What is the capital of Eritrea? | Asmara | Djibouti | Mogadishu | Khartoum | Asmara
+What is the capital of Azerbaijan? | Baku | Tbilisi | Yerevan | Ashgabat | Baku
+What is the capital of Madagascar? | Antananarivo | Toamasina | Maputo | Moroni | Antananarivo
+What is the capital of Belize? | Belmopan | Belize City | San Ignacio | Managua | Belmopan
+What is the capital of Fiji? | Suva | Nadi | Apia | Port Vila | Suva
+What is the capital of Moldova? | Chi\u0219in\u0103u | Tiraspol | Minsk | Skopje | Chi\u0219in\u0103u
+What is the capital of Palau? | Ngerulmud | Koror | Majuro | Palikir | Ngerulmud
+How many African countries are members of the United Nations? | 54 | 48 | 50 | 57 | List of sovereign states and dependent territories in Africa
+What is the highest mountain in Antarctica? | Mount Vinson | Mount Erebus | Mount Sidley | Mount Kirkpatrick | Vinson Massif
+Which African country has Spanish as an official language? | Equatorial Guinea | Gabon | Cape Verde | Angola | Equatorial Guinea
+Which country is Kaliningrad part of? | Russia | Poland | Lithuania | Belarus | Kaliningrad
+Which country is Ushuaia, \u201Cthe city at the end of the world\u201D, in? | Argentina | Chile | South Africa | New Zealand | Ushuaia
+Which country does the island of Bornholm belong to? | Denmark | Sweden | Germany | Finland | Bornholm
+What is the largest island in Canada? | Baffin Island | Victoria Island | Ellesmere Island | Newfoundland | Baffin Island
+Which country is crossed by both the equator and the Tropic of Capricorn? | Brazil | Indonesia | Kenya | Australia | Brazil
+Which country has Romansh as a national language? | Switzerland | Romania | Italy | Austria | Romansh language
+Lake Titicaca lies on the border of Peru and which other country? | Bolivia | Chile | Ecuador | Brazil | Lake Titicaca
+The lowest land on Earth lies on the shore of which body of water? | The Dead Sea | The Caspian Sea | Lake Assal | The Salton Sea | Dead Sea
+Which strait lies between Sumatra and the Malay Peninsula? | Malacca | Sunda | Lombok | Makassar | Strait of Malacca
+Which desert covers much of Botswana? | The Kalahari | The Namib | The Danakil | The Nubian | Kalahari Desert
+Which country\u2019s name goes back to the Portuguese for \u201Clioness mountains\u201D? | Sierra Leone | Cameroon | Senegal | Eritrea | Sierra Leone
+Which national capital borders two other countries? | Bratislava | Vienna | Budapest | Luxembourg City | Bratislava
+Which country\u2019s flag shows an AK-47 rifle? | Mozambique | Angola | Zimbabwe | Guinea-Bissau | Flag of Mozambique
+Which US state\u2019s flag has a different picture on each side? | Oregon | Nevada | Idaho | Vermont | Flag of Oregon
+What is the largest of the Canary Islands? | Tenerife | Gran Canaria | Fuerteventura | Lanzarote | Canary Islands
+What is the longest river in Australia? | The Murray | The Darling | The Murrumbidgee | The Swan | Murray River
+Which country used to be called Northern Rhodesia? | Zambia | Zimbabwe | Malawi | Botswana | Zambia
+Which sea does the Volga flow into? | The Caspian Sea | The Black Sea | The Sea of Azov | The Baltic Sea | Volga`
   },
   history: {
     hard: `
@@ -5960,7 +6140,37 @@ What did the Rosetta Stone help people read? | Egyptian hieroglyphs | Linear B |
 Which grandson of Genghis Khan founded China\u2019s Yuan dynasty? | Kublai Khan | Batu Khan | M\xF6ngke Khan | Hulagu Khan | Kublai Khan
 Which Roman wall crosses northern England? | Hadrian\u2019s Wall | The Antonine Wall | Offa\u2019s Dyke | The Aurelian Wall | Hadrian's Wall
 Which country was first to give women the vote in national elections, in 1893? | New Zealand | Finland | Australia | Norway | Women's suffrage in New Zealand
-Who was Britain\u2019s prime minister when World War II began? | Neville Chamberlain | Winston Churchill | Stanley Baldwin | Clement Attlee | Neville Chamberlain`,
+Who was Britain\u2019s prime minister when World War II began? | Neville Chamberlain | Winston Churchill | Stanley Baldwin | Clement Attlee | Neville Chamberlain
+In which year did the Titanic sink? | 1912 | 1910 | 1914 | 1905 | Sinking of the Titanic
+Which ancient wonder stood in Alexandria? | The lighthouse | The colossus | The hanging gardens | The mausoleum | Lighthouse of Alexandria
+Who wrote the Ninety-five Theses? | Martin Luther | John Calvin | Jan Hus | Erasmus | Ninety-five Theses
+Which English king agreed to Magna Carta in 1215? | John | Henry III | Richard I | Edward I | Magna Carta
+Which people built Chich\xE9n Itz\xE1? | The Maya | The Aztecs | The Inca | The Olmecs | Chichen Itza
+Who was the second person to walk on the Moon? | Buzz Aldrin | Michael Collins | Pete Conrad | Alan Shepard | Buzz Aldrin
+Which disease caused the Black Death? | Plague | Smallpox | Cholera | Typhus | Black Death
+Who was the last active pharaoh of Egypt? | Cleopatra | Nefertiti | Hatshepsut | Tutankhamun | Cleopatra
+Which battle ended Napoleon\u2019s rule in 1815? | Waterloo | Austerlitz | Leipzig | Trafalgar | Battle of Waterloo
+Who surrendered to Ulysses S. Grant at Appomattox? | Robert E. Lee | Stonewall Jackson | Jefferson Davis | Joseph E. Johnston | Battle of Appomattox Court House
+Who shot Abraham Lincoln? | John Wilkes Booth | Lee Harvey Oswald | Charles Guiteau | Leon Czolgosz | Assassination of Abraham Lincoln
+In which year did India become independent from Britain? | 1947 | 1945 | 1950 | 1939 | Partition of India
+Who was the first emperor of a unified China? | Qin Shi Huang | Kublai Khan | Emperor Wu of Han | Puyi | Qin Shi Huang
+Who was England\u2019s \u201CNine Days\u2019 Queen\u201D? | Lady Jane Grey | Anne Boleyn | Mary I | Catherine Howard | Lady Jane Grey
+Who was Henry VIII\u2019s first wife? | Catherine of Aragon | Anne Boleyn | Jane Seymour | Catherine Parr | Wives of Henry VIII
+Who led the Bolsheviks when they seized power in 1917? | Vladimir Lenin | Alexander Kerensky | Nikita Khrushchev | Lavrentiy Beria | October Revolution
+Which ship carried the Pilgrims to America in 1620? | Mayflower | Santa Mar\xEDa | Golden Hind | Endeavour | Mayflower
+Who was the first European to reach India by sailing around Africa? | Vasco da Gama | Bartolomeu Dias | Christopher Columbus | Ferdinand Magellan | Vasco da Gama
+What did the Montgolfier brothers send into the sky in 1783? | A hot-air balloon | A glider | A rocket | A kite with a passenger | Montgolfier brothers
+In which city was John F. Kennedy assassinated? | Dallas | Houston | Austin | New Orleans | Assassination of John F. Kennedy
+Which country did Germany invade on September 1, 1939? | Poland | France | Belgium | Norway | Invasion of Poland
+In which US state was the first atomic bomb tested? | New Mexico | Nevada | Utah | Arizona | Trinity (nuclear test)
+Which nurse was known as \u201Cthe Lady with the Lamp\u201D? | Florence Nightingale | Clara Barton | Edith Cavell | Mary Seacole | Florence Nightingale
+In which war was the Battle of the Somme? | World War I | World War II | The Crimean War | The Franco-Prussian War | Battle of the Somme
+On which day of March was Julius Caesar assassinated? | The 15th | The 1st | The 20th | The 31st | Assassination of Julius Caesar
+Which empire\u2019s capital was Tenochtitlan? | Aztec | Inca | Maya | Olmec | Tenochtitlan
+Which French king was known as the Sun King? | Louis XIV | Louis XVI | Henry IV | Francis I | Louis XIV
+Who was the first woman to fly solo across the Atlantic? | Amelia Earhart | Bessie Coleman | Amy Johnson | Harriet Quimby | Amelia Earhart
+Which amendment to the US Constitution abolished slavery? | The 13th | The 14th | The 15th | The 19th | Thirteenth Amendment to the United States Constitution
+Which city-state led the war against Athens in the Peloponnesian War? | Sparta | Troy | Argos | Syracuse | Peloponnesian War`,
     expert: `
 Britain\u2019s 1896 war, over in under an hour, was against whom? | Zanzibar | Ashanti | Oman | Burma | Anglo-Zanzibar War
 Which 1494 treaty split new lands between Spain and Portugal? | Tordesillas | Utrecht | Westphalia | Verdun | Treaty of Tordesillas
@@ -5981,7 +6191,37 @@ Which emperor issued the Edict of Milan with Licinius, tolerating Christianity? 
 Who was the first president of India? | Rajendra Prasad | Jawaharlal Nehru | Mahatma Gandhi | Vallabhbhai Patel | Rajendra Prasad
 Which ship rescued the Titanic\u2019s survivors? | Carpathia | Californian | Olympic | Lusitania | RMS Carpathia
 Which queen led the Iceni in revolt against Rome? | Boudica | Cartimandua | Zenobia | Matilda | Boudica
-Which war did the 1618 Defenestration of Prague set off? | The Thirty Years\u2019 War | The Seven Years\u2019 War | The Hussite Wars | The Great Northern War | Defenestrations of Prague`
+Which war did the 1618 Defenestration of Prague set off? | The Thirty Years\u2019 War | The Seven Years\u2019 War | The Hussite Wars | The Great Northern War | Defenestrations of Prague
+At which 1066 battle did Harald Hardrada die, weeks before Hastings? | Stamford Bridge | Bosworth | Edington | Maldon | Battle of Stamford Bridge
+Which 1571 sea battle did the Holy League win against the Ottomans? | Lepanto | Actium | Salamis | Navarino | Battle of Lepanto
+Which Russian ruler won the Battle of Poltava? | Peter the Great | Ivan the Terrible | Catherine the Great | Alexander I | Battle of Poltava
+Who was the last Byzantine emperor? | Constantine XI Palaiologos | Alexios I Komnenos | Justinian II | Basil II | Constantine XI Palaiologos
+Which emperor\u2019s edict of 380 made Christianity Rome\u2019s official religion? | Theodosius I | Constantine | Diocletian | Hadrian | Edict of Thessalonica
+In which year was the Battle of Agincourt? | 1415 | 1346 | 1356 | 1314 | Battle of Agincourt
+Which 1918 treaty took Russia out of World War I? | Brest-Litovsk | Versailles | Trianon | S\xE8vres | Treaty of Brest-Litovsk
+Which US president was never elected president or vice president? | Gerald Ford | Andrew Johnson | Lyndon B. Johnson | Chester A. Arthur | Gerald Ford
+Who was the first prime minister of Israel? | David Ben-Gurion | Golda Meir | Menachem Begin | Chaim Weizmann | David Ben-Gurion
+In which year did Rome destroy Carthage? | 146 BC | 44 BC | 216 BC | 264 BC | Third Punic War
+Which queen of Palmyra broke away from Rome? | Zenobia | Boudica | Dido | Berenice | Zenobia
+Where did Alan Turing work on breaking Enigma? | Bletchley Park | Porton Down | Los Alamos | Fort Halstead | Bletchley Park
+Which leader of the Haitian Revolution died in a French prison? | Toussaint Louverture | Jean-Jacques Dessalines | Henri Christophe | Alexandre P\xE9tion | Toussaint Louverture
+In which war was the Charge of the Light Brigade? | The Crimean War | The Boer War | The Peninsular War | The Zulu War | Charge of the Light Brigade
+Which treaty made Gibraltar British in 1713? | Utrecht | Ghent | Vienna | Amiens | Gibraltar
+Which female pharaoh\u2019s temple stands at Deir el-Bahari? | Hatshepsut | Nefertiti | Cleopatra | Nefertari | Hatshepsut
+Which pharaoh replaced Egypt\u2019s gods with the worship of the Aten? | Akhenaten | Ramesses II | Khufu | Thutmose III | Akhenaten
+Who became the first king of a united Italy in 1861? | Victor Emmanuel II | Umberto I | Charles Albert | Ferdinand II | Victor Emmanuel II
+Who was the first chancellor of the German Empire? | Otto von Bismarck | Paul von Hindenburg | Leo von Caprivi | Bernhard von B\xFClow | Otto von Bismarck
+Which people sacked Rome in 410? | The Visigoths | The Vandals | The Huns | The Lombards | Sack of Rome (410)
+Which English king was killed at the Battle of Bosworth Field? | Richard III | Henry VI | Edward IV | Richard II | Battle of Bosworth Field
+Which state was first to ratify the US Constitution? | Delaware | Pennsylvania | Virginia | New Jersey | Delaware
+Which spacecraft made the first soft landing on the Moon? | Luna 9 | Surveyor 1 | Luna 2 | Ranger 7 | Luna 9
+Who was the first secretary-general of the United Nations? | Trygve Lie | Dag Hammarskj\xF6ld | U Thant | Kurt Waldheim | Trygve Lie
+At which battle did Ethiopia defeat Italy in 1896? | Adwa | Omdurman | Isandlwana | El Alamein | Battle of Adwa
+Which Babylonian king\u2019s laws are carved on a stone pillar in the Louvre? | Hammurabi | Nebuchadnezzar II | Sargon | Nabonidus | Code of Hammurabi
+Which Persian king did Alexander the Great defeat at Gaugamela? | Darius III | Xerxes I | Cyrus the Great | Artaxerxes II | Battle of Gaugamela
+Which shogunate fell in the Meiji Restoration? | Tokugawa | Ashikaga | Kamakura | Toyotomi | Meiji Restoration
+Which battle was the bloodiest single day of the American Civil War? | Antietam | Gettysburg | Shiloh | Chickamauga | Battle of Antietam
+Who wrote \u201CCommon Sense\u201D, published in 1776? | Thomas Paine | Thomas Jefferson | Benjamin Franklin | John Adams | Common Sense`
   },
   movies: {
     hard: `
@@ -6004,7 +6244,37 @@ Who directed \u201CGet Out\u201D? | Jordan Peele | Ryan Coogler | Barry Jenkins 
 Who played James Bond in the most films made by Eon? | Roger Moore | Sean Connery | Daniel Craig | Pierce Brosnan | List of James Bond films
 Which candy does Elliott use to lure E.T.? | Reese\u2019s Pieces | M&M\u2019s | Skittles | Junior Mints | Reese's Pieces
 What is \u201CRosebud\u201D in \u201CCitizen Kane\u201D? | A sled | A horse | A boat | A doll | Citizen Kane
-What is the mean kid next door called in \u201CToy Story\u201D? | Sid | Andy | Al | Lenny | Toy Story`,
+What is the mean kid next door called in \u201CToy Story\u201D? | Sid | Andy | Al | Lenny | Toy Story
+Who directed \u201CJaws\u201D? | Steven Spielberg | George Lucas | Brian De Palma | William Friedkin | Jaws (film)
+Which film has the line \u201CYou can\u2019t handle the truth!\u201D? | A Few Good Men | The Firm | JFK | Philadelphia | A Few Good Men
+Which film has the line \u201CFrankly, my dear, I don\u2019t give a damn\u201D? | Gone with the Wind | The African Queen | Rebecca | Now, Voyager | Gone with the Wind (film)
+What is the computer in \u201C2001: A Space Odyssey\u201D called? | HAL 9000 | WOPR | Skynet | Mother | HAL 9000
+Who played the Joker in \u201CThe Dark Knight\u201D? | Heath Ledger | Jack Nicholson | Joaquin Phoenix | Jared Leto | The Dark Knight
+Who directed \u201CVertigo\u201D? | Alfred Hitchcock | Billy Wilder | Orson Welles | Otto Preminger | Vertigo (film)
+What color pill does Neo take in \u201CThe Matrix\u201D? | Red | Blue | Green | White | The Matrix
+Who is the voice of Woody in \u201CToy Story\u201D? | Tom Hanks | Tim Allen | Billy Crystal | John Goodman | Toy Story
+What is the kingdom in \u201CFrozen\u201D called? | Arendelle | Corona | DunBroch | Genovia | Frozen (2013 film)
+How fast must the DeLorean go to travel through time in \u201CBack to the Future\u201D? | 88 mph | 77 mph | 99 mph | 121 mph | Back to the Future
+Who played Ellen Ripley in \u201CAlien\u201D? | Sigourney Weaver | Linda Hamilton | Jamie Lee Curtis | Karen Allen | Alien (film)
+What was Pixar\u2019s first feature film? | Toy Story | A Bug\u2019s Life | Monsters, Inc. | Finding Nemo | Pixar
+In which Tarantino film is a movie theater full of Nazi leaders set on fire? | Inglourious Basterds | Jackie Brown | Django Unchained | Reservoir Dogs | Inglourious Basterds
+What is the volleyball in \u201CCast Away\u201D called? | Wilson | Spalding | Chuck | Noland | Cast Away
+Who played Maximus in \u201CGladiator\u201D? | Russell Crowe | Gerard Butler | Mel Gibson | Eric Bana | Gladiator (2000 film)
+Who played Gollum in \u201CThe Lord of the Rings\u201D films? | Andy Serkis | Ian Holm | Brad Dourif | Billy Boyd | Gollum
+Who played Mary Poppins in the 1964 film? | Julie Andrews | Audrey Hepburn | Deborah Kerr | Petula Clark | Mary Poppins (film)
+Who starred as Holly Golightly in \u201CBreakfast at Tiffany\u2019s\u201D? | Audrey Hepburn | Grace Kelly | Marilyn Monroe | Natalie Wood | Breakfast at Tiffany's (film)
+What was the first James Bond film made by Eon? | Dr. No | Goldfinger | From Russia with Love | Thunderball | Dr. No (film)
+Who directed \u201CThe Grand Budapest Hotel\u201D? | Wes Anderson | Paul Thomas Anderson | Noah Baumbach | Spike Jonze | The Grand Budapest Hotel
+Who directed \u201CLa La Land\u201D? | Damien Chazelle | Barry Jenkins | Baz Luhrmann | Tom Hooper | La La Land
+Which film won Best Picture after \u201CLa La Land\u201D was announced by mistake? | Moonlight | Arrival | Hidden Figures | Manchester by the Sea | Moonlight (2016 film)
+What is the island in \u201CJurassic Park\u201D called? | Isla Nublar | Skull Island | Isla de Muerta | Amity Island | Jurassic Park (film)
+Who played Clarice Starling in \u201CThe Silence of the Lambs\u201D? | Jodie Foster | Julianne Moore | Michelle Pfeiffer | Holly Hunter | The Silence of the Lambs (film)
+Which film is about the mysterious crime lord Keyser S\xF6ze? | The Usual Suspects | Heat | L.A. Confidential | Miller\u2019s Crossing | The Usual Suspects
+Which Christopher Nolan film follows a man who can\u2019t form new memories? | Memento | Inception | Insomnia | The Prestige | Memento (film)
+What is the heroine of \u201CThe Princess Bride\u201D called? | Buttercup | Rosalind | Isabeau | Sorsha | The Princess Bride (film)
+Who played Dr. Frank-N-Furter in \u201CThe Rocky Horror Picture Show\u201D? | Tim Curry | Meat Loaf | Richard O\u2019Brien | Barry Bostwick | The Rocky Horror Picture Show
+Who directed \u201CGoodfellas\u201D? | Martin Scorsese | Francis Ford Coppola | Brian De Palma | Sergio Leone | Goodfellas
+What is the first rule of Fight Club? | You do not talk about Fight Club | Only two guys to a fight | No shirts, no shoes | One fight at a time | Fight Club`,
     expert: `
 What is the only X-rated film to win Best Picture? | Midnight Cowboy | A Clockwork Orange | Last Tango in Paris | The French Connection | Midnight Cowboy
 Which film won the very first Oscar for Outstanding Picture? | Wings | The Jazz Singer | Metropolis | Ben-Hur | Wings (1927 film)
@@ -6025,7 +6295,37 @@ Who wrote \u201CChinatown\u201D? | Robert Towne | William Goldman | Paul Schrade
 Who plays Bill in \u201CKill Bill\u201D? | David Carradine | Michael Madsen | Gordon Liu | Christopher Walken | Kill Bill: Volume 2
 Who wrote the music for \u201CThe Good, the Bad and the Ugly\u201D? | Ennio Morricone | Nino Rota | Bernard Herrmann | Elmer Bernstein | The Good, the Bad and the Ugly
 Which film won the first Oscar for Best Animated Feature? | Shrek | Monsters, Inc. | Ice Age | Spirited Away | Academy Award for Best Animated Feature
-Which state is most of \u201CFargo\u201D set in? | Minnesota | North Dakota | Wisconsin | Montana | Fargo (1996 film)`
+Which state is most of \u201CFargo\u201D set in? | Minnesota | North Dakota | Wisconsin | Montana | Fargo (1996 film)
+What did the crew of \u201CJaws\u201D nickname the mechanical shark? | Bruce | Walter | Quint | Jonah | Jaws (film)
+Who directed \u201CBreathless\u201D (1960)? | Jean-Luc Godard | Fran\xE7ois Truffaut | Alain Resnais | Louis Malle | Breathless (1960 film)
+Who directed \u201CLa Dolce Vita\u201D? | Federico Fellini | Michelangelo Antonioni | Luchino Visconti | Sergio Leone | La Dolce Vita
+Who directed \u201CBicycle Thieves\u201D? | Vittorio De Sica | Roberto Rossellini | Pier Paolo Pasolini | Federico Fellini | Bicycle Thieves
+Who directed the 1979 film \u201CStalker\u201D? | Andrei Tarkovsky | Sergei Bondarchuk | Elem Klimov | Sergei Parajanov | Stalker (1979 film)
+Which film is famous for its massacre on the Odessa Steps? | Battleship Potemkin | October | Strike | Alexander Nevsky | Battleship Potemkin
+Which 1927 film brought synchronized speech to feature films? | The Jazz Singer | Sunrise | Wings | Metropolis | The Jazz Singer
+Who wrote \u201CCitizen Kane\u201D with Orson Welles? | Herman J. Mankiewicz | Ben Hecht | Joseph L. Mankiewicz | Dalton Trumbo | Citizen Kane
+Who directed \u201CRosemary\u2019s Baby\u201D? | Roman Polanski | William Friedkin | Nicolas Roeg | John Cassavetes | Rosemary's Baby (film)
+What is Humphrey Bogart\u2019s character in \u201CCasablanca\u201D called? | Rick Blaine | Sam Spade | Victor Laszlo | Louis Renault | Casablanca (film)
+Which was the first color film to win the Oscar for Best Picture? | Gone with the Wind | An American in Paris | Around the World in 80 Days | Gigi | Gone with the Wind (film)
+Who was the first person to win an acting Oscar after their death? | Peter Finch | Heath Ledger | James Dean | Spencer Tracy | Peter Finch
+How many times did Alfred Hitchcock win the Oscar for Best Director? | None | Once | Twice | Three times | Alfred Hitchcock
+Who wrote the music for \u201CPsycho\u201D? | Bernard Herrmann | Max Steiner | Dimitri Tiomkin | Alfred Newman | Psycho (1960 film)
+Whose poster is the first to go up in Andy\u2019s cell in \u201CThe Shawshank Redemption\u201D? | Rita Hayworth | Marilyn Monroe | Raquel Welch | Ava Gardner | The Shawshank Redemption
+Which test picks out replicants in \u201CBlade Runner\u201D? | Voight-Kampff | Turing | Rorschach | Kobayashi Maru | Blade Runner
+What was Stanley Kubrick\u2019s last film? | Eyes Wide Shut | Full Metal Jacket | Barry Lyndon | The Shining | Stanley Kubrick
+Which Coen brothers film won Best Picture? | No Country for Old Men | Fargo | True Grit | The Big Lebowski | Coen brothers
+What is the Dude\u2019s real first name in \u201CThe Big Lebowski\u201D? | Jeffrey | Walter | Theodore | Larry | The Big Lebowski
+Who played Count Orlok in \u201CNosferatu\u201D (1922)? | Max Schreck | Bela Lugosi | Conrad Veidt | Emil Jannings | Nosferatu
+Which Hayao Miyazaki film stars a pilot with the face of a pig? | Porco Rosso | The Wind Rises | Castle in the Sky | Howl\u2019s Moving Castle | Porco Rosso
+Who won an Oscar for playing Aileen Wuornos in \u201CMonster\u201D? | Charlize Theron | Hilary Swank | Halle Berry | Christina Ricci | Monster (2003 film)
+What was the first film released with a PG-13 rating? | Red Dawn | Gremlins | Dune | The Karate Kid | Red Dawn
+Who directed \u201CDo the Right Thing\u201D? | Spike Lee | John Singleton | Mario Van Peebles | Melvin Van Peebles | Do the Right Thing
+Who directed \u201CIn the Mood for Love\u201D? | Wong Kar-wai | Ang Lee | Zhang Yimou | John Woo | In the Mood for Love
+Who directed \u201CPan\u2019s Labyrinth\u201D? | Guillermo del Toro | Alfonso Cuar\xF3n | Alejandro G. I\xF1\xE1rritu | Pedro Almod\xF3var | Pan's Labyrinth
+What is Robert De Niro\u2019s character in \u201CTaxi Driver\u201D called? | Travis Bickle | Rupert Pupkin | Jake LaMotta | Max Cady | Taxi Driver
+Which country is the 2002 film \u201CCity of God\u201D set in? | Brazil | Colombia | Mexico | Argentina | City of God (2002 film)
+In which town is Bill Murray trapped in \u201CGroundhog Day\u201D? | Punxsutawney | Bedford Falls | Hill Valley | Haddonfield | Groundhog Day (film)
+Who was the first Black performer to win an Oscar? | Hattie McDaniel | Sidney Poitier | Dorothy Dandridge | Louis Gossett Jr. | Hattie McDaniel`
   },
   music: {
     hard: `
@@ -6048,7 +6348,37 @@ Which instrument is Miles Davis famous for playing? | Trumpet | Saxophone | Pian
 Which band does Thom Yorke sing in? | Radiohead | Muse | Blur | Travis | Thom Yorke
 How many keys does a standard piano have? | 88 | 76 | 92 | 84 | Piano
 Which musical is the song \u201CMemory\u201D from? | Cats | Evita | Les Mis\xE9rables | The Phantom of the Opera | Memory (Cats song)
-In sheet music, what does \u201Callegro\u201D mean? | Fast | Slow | Loud | Gradually | Tempo`,
+In sheet music, what does \u201Callegro\u201D mean? | Fast | Slow | Loud | Gradually | Tempo
+Which band recorded \u201CHotel California\u201D? | Eagles | Fleetwood Mac | America | The Doors | Hotel California
+Who recorded \u201CPurple Haze\u201D? | Jimi Hendrix | Eric Clapton | Jim Morrison | Carlos Santana | Purple Haze
+Who composed \u201CSwan Lake\u201D? | Tchaikovsky | Prokofiev | Stravinsky | Rimsky-Korsakov | Swan Lake
+Who composed \u201CThe Planets\u201D? | Gustav Holst | Edward Elgar | Benjamin Britten | Ralph Vaughan Williams | The Planets
+How many strings does a standard bass guitar have? | 4 | 5 | 6 | 3 | Bass guitar
+Who drummed on most of Nirvana\u2019s \u201CNevermind\u201D? | Dave Grohl | Krist Novoselic | Pat Smear | Taylor Hawkins | Nevermind
+Which band released \u201CThe Joshua Tree\u201D? | U2 | R.E.M. | Simple Minds | INXS | The Joshua Tree
+What was the last studio album the Beatles released? | Let It Be | Abbey Road | The White Album | Revolver | Let It Be (album)
+Which singer is nicknamed \u201CThe Boss\u201D? | Bruce Springsteen | Bob Seger | Tom Petty | John Mellencamp | Bruce Springsteen
+Who wrote and first recorded \u201CRespect\u201D? | Otis Redding | Aretha Franklin | Sam Cooke | Ray Charles | Respect (song)
+What is the lowest male singing voice called? | Bass | Baritone | Tenor | Countertenor | Bass (voice type)
+Which family of instruments is the saxophone in? | Woodwind | Brass | Percussion | Strings | Saxophone
+In sheet music, what does \u201Cforte\u201D tell you to do? | Play loudly | Play softly | Play quickly | Play slowly | Dynamics (music)
+Which country does the band a-ha come from? | Norway | Sweden | Denmark | Iceland | A-ha
+Who released the album \u201C21\u201D? | Adele | Amy Winehouse | Duffy | Lily Allen | 21 (Adele album)
+Which rapper\u2019s real name is Marshall Mathers? | Eminem | Mac Miller | Macklemore | Vanilla Ice | Eminem
+Which singer was born Stefani Germanotta? | Lady Gaga | Katy Perry | Kesha | Pink | Lady Gaga
+Which singer was born Robert Zimmerman? | Bob Dylan | Neil Diamond | Barry Manilow | Lou Reed | Bob Dylan
+Who was Led Zeppelin\u2019s guitarist? | Jimmy Page | Jeff Beck | Ritchie Blackmore | Tony Iommi | Led Zeppelin
+How many symphonies did Beethoven complete? | 9 | 7 | 5 | 12 | Ludwig van Beethoven
+Which musical is the song \u201CDefying Gravity\u201D from? | Wicked | Rent | Hairspray | Kinky Boots | Defying Gravity (song)
+Who wrote the musical \u201CHamilton\u201D? | Lin-Manuel Miranda | Stephen Sondheim | Jason Robert Brown | Stephen Schwartz | Hamilton (musical)
+Who released the 1977 album \u201CExodus\u201D with the Wailers? | Bob Marley | Peter Tosh | Jimmy Cliff | Burning Spear | Exodus (Bob Marley and the Wailers album)
+In which city was Motown Records founded? | Detroit | Memphis | Chicago | Philadelphia | Motown
+In which US state was the 1969 Woodstock festival held? | New York | California | Massachusetts | Pennsylvania | Woodstock
+Which Pink Floyd album has a prism on its cover? | The Dark Side of the Moon | Wish You Were Here | The Wall | Animals | The Dark Side of the Moon
+Which album did Michael Jackson release right after \u201CThriller\u201D? | Bad | Dangerous | Off the Wall | Invincible | Bad (album)
+Which instrument is Yo-Yo Ma famous for playing? | Cello | Violin | Piano | Viola | Yo-Yo Ma
+Which Russian instrument has a triangular body and three strings? | Balalaika | Bouzouki | Bandura | Gusli | Balalaika
+What do you call singing with no instruments playing? | A cappella | Falsetto | Bel canto | Recitative | A cappella`,
     expert: `
 How many black keys are on a standard piano? | 36 | 35 | 32 | 40 | Piano
 Which drummer did Ringo Starr replace in the Beatles? | Pete Best | Stuart Sutcliffe | Rory Storm | Billy Preston | Pete Best
@@ -6069,7 +6399,37 @@ What do you call a group of nine musicians? | A nonet | An octet | A dectet | A 
 Who wrote the music for \u201CPeer Gynt\u201D? | Edvard Grieg | Jean Sibelius | Carl Nielsen | Anton\xEDn Dvo\u0159\xE1k | Peer Gynt (Grieg)
 Which city names David Bowie\u2019s trilogy of \u201CLow\u201D, \u201CHeroes\u201D and \u201CLodger\u201D? | Berlin | Vienna | Paris | Prague | Berlin Trilogy
 Which instrument did Charlie Parker mainly play? | Alto saxophone | Trumpet | Clarinet | Trombone | Charlie Parker
-What is the lowest female singing voice called? | Contralto | Mezzo-soprano | Soprano | Baritone | Contralto`
+What is the lowest female singing voice called? | Contralto | Mezzo-soprano | Soprano | Baritone | Contralto
+Who composed \u201CThe Rite of Spring\u201D? | Igor Stravinsky | Sergei Prokofiev | Dmitri Shostakovich | Sergei Rachmaninoff | The Rite of Spring
+Who composed \u201CBol\xE9ro\u201D? | Maurice Ravel | Claude Debussy | Georges Bizet | Gabriel Faur\xE9 | Bol\xE9ro
+Who composed the opera \u201CThe Barber of Seville\u201D, first staged in 1816? | Gioachino Rossini | Mozart | Giuseppe Verdi | Vincenzo Bellini | The Barber of Seville
+Which opera is the \u201CToreador Song\u201D from? | Carmen | Don Giovanni | Rigoletto | Aida | Toreador Song
+How many operas make up Wagner\u2019s \u201CRing\u201D cycle? | 4 | 3 | 5 | 6 | Der Ring des Nibelungen
+Who wrote \u201CHallelujah\u201D, first released in 1984? | Leonard Cohen | Jeff Buckley | John Cale | Bob Dylan | Hallelujah (Leonard Cohen song)
+Who plays the guitar solo on the Beatles\u2019 \u201CWhile My Guitar Gently Weeps\u201D? | Eric Clapton | Paul McCartney | Jimi Hendrix | Jeff Beck | While My Guitar Gently Weeps
+Who designed the banana cover for the Velvet Underground\u2019s first album? | Andy Warhol | Roy Lichtenstein | Peter Blake | Keith Haring | The Velvet Underground & Nico
+Which Radiohead album came right after \u201COK Computer\u201D? | Kid A | Amnesiac | The Bends | In Rainbows | Kid A
+Which Miles Davis album opens with \u201CSo What\u201D? | Kind of Blue | Sketches of Spain | Birth of the Cool | Milestones | Kind of Blue
+Who recorded \u201CA Love Supreme\u201D? | John Coltrane | Sonny Rollins | Charles Mingus | Thelonious Monk | A Love Supreme
+Which note is a violin\u2019s highest string tuned to? | E | A | G | D | Violin
+In sheet music, what does \u201Clegato\u201D mean? | Smoothly joined | Short and detached | Getting louder | Very slowly | Legato
+What time signature is a waltz usually in? | 3/4 | 4/4 | 2/4 | 5/4 | Waltz (music)
+Who composed the \u201CNew World\u201D Symphony? | Anton\xEDn Dvo\u0159\xE1k | Bed\u0159ich Smetana | Gustav Mahler | Aaron Copland | Symphony No. 9 (Dvo\u0159\xE1k)
+Who composed the \u201CSurprise\u201D Symphony? | Joseph Haydn | Mozart | Franz Schubert | Felix Mendelssohn | Symphony No. 94 (Haydn)
+Who was Led Zeppelin\u2019s bassist? | John Paul Jones | John Entwistle | Geezer Butler | Roger Glover | John Paul Jones (musician)
+Who was the lead singer of Talking Heads? | David Byrne | Brian Eno | Bryan Ferry | Tom Verlaine | Talking Heads
+Which Johnny Cash hit is credited to June Carter and Merle Kilgore? | Ring of Fire | I Walk the Line | Folsom Prison Blues | A Boy Named Sue | Ring of Fire (song)
+Who produced \u201CThriller\u201D with Michael Jackson? | Quincy Jones | Nile Rodgers | Phil Spector | Teddy Riley | Thriller (album)
+Which band, formed in London in 1968, did guitarist Robert Fripp lead? | King Crimson | Yes | Jethro Tull | Soft Machine | King Crimson
+What was Kate Bush\u2019s first single? | Wuthering Heights | Running Up That Hill | Babooshka | Wow | Wuthering Heights (song)
+Which rapper released \u201CIllmatic\u201D? | Nas | Jay-Z | Raekwon | Rakim | Illmatic
+Which Kendrick Lamar album won the Pulitzer Prize for Music? | Damn | To Pimp a Butterfly | Good Kid, M.A.A.D City | Section.80 | Damn (Kendrick Lamar album)
+Who left a famous Requiem unfinished when he died in 1791? | Mozart | Johannes Brahms | Giuseppe Verdi | Hector Berlioz | Requiem (Mozart)
+Who composed \u201CCarmina Burana\u201D, first staged in 1937? | Carl Orff | Richard Strauss | Kurt Weill | Paul Hindemith | Carmina Burana (Orff)
+Who composed \u201C4\u203233\u2033\u201D, in which the players make no sound? | John Cage | Philip Glass | Steve Reich | Karlheinz Stockhausen | 4\u203233\u2033
+Which singer was born Eleanora Fagan? | Billie Holiday | Ella Fitzgerald | Nina Simone | Sarah Vaughan | Billie Holiday
+Which instrument is played without touching it? | Theremin | Celesta | Glass harmonica | Mellotron | Theremin
+How many semitones are there in an octave? | 12 | 8 | 7 | 10 | Octave`
   },
   sports: {
     hard: `
@@ -6092,7 +6452,37 @@ How long is an Olympic swimming pool? | 50 meters | 25 meters | 75 meters | 100 
 Which city hosted the 2000 Summer Olympics? | Sydney | Athens | Atlanta | Barcelona | 2000 Summer Olympics
 How many legal balls are in an over in cricket? | 6 | 8 | 5 | 10 | Over (cricket)
 Which sport is the Ryder Cup for? | Golf | Tennis | Sailing | Polo | Ryder Cup
-In which sport would you do a clean and jerk? | Weightlifting | Wrestling | Rowing | Judo | Clean and jerk`,
+In which sport would you do a clean and jerk? | Weightlifting | Wrestling | Rowing | Judo | Clean and jerk
+How many players does a volleyball team have on the court? | 6 | 5 | 7 | 8 | Volleyball
+What color jersey does the leader of the Giro d\u2019Italia wear? | Pink | Yellow | Red | Green | Giro d'Italia
+How many events are there in a heptathlon? | 7 | 5 | 8 | 10 | Heptathlon
+In which sport could you bowl a googly? | Cricket | Lawn bowls | Ten-pin bowling | Softball | Googly
+In golf, what is one over par on a hole called? | A bogey | A birdie | An eagle | A mulligan | Par (score)
+What is the highest score you can get with a single dart? | 60 | 50 | 40 | 180 | Darts
+How far apart are the bases in Major League Baseball? | 90 feet | 60 feet | 80 feet | 100 feet | Baseball field
+How many points is a touchdown worth, before any extra point? | 6 | 7 | 5 | 3 | Touchdown
+How far is it from goal line to goal line in American football? | 100 yards | 120 yards | 110 yards | 90 yards | American football field
+Which city hosted the 1936 Summer Olympics? | Berlin | Munich | Los Angeles | London | 1936 Summer Olympics
+Who won four gold medals at the 1936 Olympics? | Jesse Owens | Carl Lewis | Ralph Metcalfe | Harrison Dillard | Jesse Owens
+Which country does judo come from? | Japan | Korea | China | Thailand | Judo
+Which of tennis\u2019s Grand Slam tournaments is still played on grass? | Wimbledon | The US Open | The French Open | The Australian Open | The Championships, Wimbledon
+In tennis, what is the score at the first deuce of a game? | 40\u201340 | 30\u201330 | 15\u201315 | 6\u20136 | Tennis scoring system
+What color is the middle ring in the top row of the Olympic rings? | Black | Red | Green | Yellow | Olympic symbols
+In which sport do champions win a Lonsdale Belt? | Boxing | Wrestling | Karate | Motor racing | Lonsdale Belt
+What is the target on a curling sheet called? | The house | The hack | The crease | The hammer | Curling
+How many points is the black ball worth in snooker? | 7 | 6 | 5 | 8 | Snooker
+Which golfer is nicknamed the Golden Bear? | Jack Nicklaus | Arnold Palmer | Gary Player | Greg Norman | Jack Nicklaus
+Who bit Evander Holyfield\u2019s ear in a 1997 fight? | Mike Tyson | Lennox Lewis | Riddick Bowe | George Foreman | Evander Holyfield vs. Mike Tyson II
+Which country\u2019s rugby team is known as the Springboks? | South Africa | Australia | Argentina | Kenya | South Africa national rugby union team
+Which three-time Formula One champion died at Imola in 1994? | Ayrton Senna | Alain Prost | Nelson Piquet | Gilles Villeneuve | Death of Ayrton Senna
+Which French city hosts a famous 24-hour car race? | Le Mans | Reims | Dijon | Nice | 24 Hours of Le Mans
+How many players can an ice hockey team have on the ice, with the goalie? | 6 | 5 | 7 | 11 | Ice hockey
+Which team did Michael Jordan win six NBA titles with? | Chicago Bulls | Los Angeles Lakers | Detroit Pistons | Washington Wizards | Michael Jordan
+Who broke Major League Baseball\u2019s color line in 1947? | Jackie Robinson | Willie Mays | Satchel Paige | Hank Aaron | Jackie Robinson
+In rowing, who steers the boat but doesn\u2019t row? | The cox | The stroke | The bow | The skipper | Coxswain (rowing)
+In which event would you see a Fosbury flop? | High jump | Pole vault | Diving | Gymnastics | Fosbury flop
+What does a K mean on a baseball scorecard? | A strikeout | A walk | A home run | A stolen base | Strikeout
+Which country does capoeira come from? | Brazil | Portugal | Cuba | Colombia | Capoeira`,
     expert: `
 Who won the first men\u2019s football World Cup, in 1930? | Uruguay | Argentina | Brazil | Italy | 1930 FIFA World Cup
 What is the last event of a decathlon? | 1500 meters | Javelin | High jump | 400 meters | Decathlon
@@ -6113,7 +6503,37 @@ Which team won the first Super Bowl? | Green Bay Packers | Kansas City Chiefs | 
 Which country was cyclist Eddy Merckx from? | Belgium | France | Netherlands | Italy | Eddy Merckx
 What are three strikes in a row called in bowling? | A turkey | A hat-trick | A goose | An eagle | Strike (bowling)
 What are the ashes in cricket\u2019s Ashes urn usually said to be? | A burnt bail | A burnt bat | A burnt glove | A burnt scorecard | The Ashes urn
-Which fencing weapon lets you score a hit anywhere on the body? | \xC9p\xE9e | Foil | Sabre | Rapier | \xC9p\xE9e`
+Which fencing weapon lets you score a hit anywhere on the body? | \xC9p\xE9e | Foil | Sabre | Rapier | \xC9p\xE9e
+Which country won the first men\u2019s Rugby World Cup, in 1987? | New Zealand | Australia | England | France | 1987 Rugby World Cup
+Which town hosted the first Winter Olympics, in 1924? | Chamonix | St. Moritz | Lake Placid | Innsbruck | 1924 Winter Olympics
+Who scored a hat-trick in the 1966 men\u2019s World Cup final? | Geoff Hurst | Bobby Charlton | Martin Peters | Jimmy Greaves | Geoff Hurst
+Which country was the surprise winner of Euro 2004? | Greece | Portugal | Czech Republic | Turkey | UEFA Euro 2004
+Who scored 13 goals at the 1958 World Cup? | Just Fontaine | Pel\xE9 | S\xE1ndor Kocsis | Helmut Rahn | Just Fontaine
+Which country did the runner Paavo Nurmi come from? | Finland | Sweden | Estonia | Norway | Paavo Nurmi
+Who won the 5000 m, 10,000 m and marathon at the 1952 Olympics? | Emil Z\xE1topek | Vladimir Kuts | Lasse Vir\xE9n | Alain Mimoun | Emil Z\xE1topek
+Who won the 1960 Olympic marathon barefoot? | Abebe Bikila | Mamo Wolde | Kipchoge Keino | Rhadi Ben Abdesselam | Abebe Bikila
+Which tennis player won all four majors and Olympic gold in 1988? | Steffi Graf | Martina Navratilova | Chris Evert | Gabriela Sabatini | Steffi Graf
+Who beat Bobby Riggs in tennis\u2019s 1973 \u201CBattle of the Sexes\u201D? | Billie Jean King | Margaret Court | Chris Evert | Rosie Casals | Battle of the Sexes (tennis)
+Which man won all four tennis majors in a single year twice? | Rod Laver | Don Budge | Roy Emerson | Bj\xF6rn Borg | Rod Laver
+Which horse won the 1973 Belmont Stakes by 31 lengths? | Secretariat | Seattle Slew | Affirmed | Man o\u2019 War | Secretariat (horse)
+Which race traditionally comes last in the US Triple Crown? | Belmont Stakes | Kentucky Derby | Preakness Stakes | Travers Stakes | Triple Crown of Thoroughbred Racing (United States)
+How many points is a goal worth in Australian rules football? | 6 | 1 | 3 | 5 | Australian rules football
+How many players are on a hurling team? | 15 | 11 | 13 | 12 | Hurling
+In cricket, what is it called when a batter is out for no runs? | A duck | A maiden | A yorker | A googly | Duck (cricket)
+What was Don Bradman\u2019s batting average in Test cricket? | 99.94 | 100.00 | 89.78 | 95.14 | Don Bradman
+Who won the first Ballon d\u2019Or, in 1956? | Stanley Matthews | Alfredo Di St\xE9fano | Raymond Kopa | Ferenc Pusk\xE1s | 1956 Ballon d'Or
+Which club won the first five European Cups? | Real Madrid | Benfica | AC Milan | Barcelona | List of European Cup and UEFA Champions League finals
+Who became Formula One champion after he had died? | Jochen Rindt | Jim Clark | Ronnie Peterson | Fran\xE7ois Cevert | Jochen Rindt
+Which sport did Alan Shepard try on the Moon? | Golf | Baseball | Tennis | Basketball | Alan Shepard
+Who won seven swimming golds at the 1972 Olympics? | Mark Spitz | Matt Biondi | Don Schollander | Michael Gross | Mark Spitz
+Which two sports make up the biathlon? | Skiing and shooting | Running and swimming | Skating and shooting | Skiing and ski jumping | Biathlon
+How long is the Olympic steeplechase? | 3000 meters | 1500 meters | 5000 meters | 10,000 meters | 3000 metres steeplechase
+Who knocked out the unbeaten Mike Tyson in Tokyo in 1990? | Buster Douglas | Trevor Berbick | Donovan Ruddock | Tony Tucker | Mike Tyson vs. Buster Douglas
+Who got a hit in 56 games in a row in 1941? | Joe DiMaggio | Ted Williams | Lou Gehrig | Stan Musial | Joe DiMaggio
+Which team had eight players banned over the fixing of the 1919 World Series? | Chicago White Sox | Cincinnati Reds | Boston Red Sox | New York Giants | Black Sox Scandal
+Which city hosted the first Paralympic Games, in 1960? | Rome | Tokyo | London | Toronto | 1960 Summer Paralympics
+What is the highest rank in sumo? | Yokozuna | \u014Czeki | Sekiwake | Komusubi | Makuuchi
+Who landed the first quadruple Axel in competition? | Ilia Malinin | Yuzuru Hanyu | Nathan Chen | Shoma Uno | Axel jump`
   },
   food: {
     hard: `
@@ -6136,7 +6556,37 @@ What is baba ghanoush mostly made from? | Eggplant | Chickpeas | Lentils | Red p
 Which pastry are \xE9clairs made with? | Choux | Puff | Filo | Shortcrust | \xC9clair
 Which nuts go into a traditional Genoese pesto? | Pine nuts | Walnuts | Almonds | Cashews | Pesto
 What makes tonic water bitter? | Quinine | Caffeine | Hops | Tannin | Tonic water
-Which country does halloumi come from? | Cyprus | Turkey | Lebanon | Italy | Halloumi`,
+Which country does halloumi come from? | Cyprus | Turkey | Lebanon | Italy | Halloumi
+Which spice gives curry powder its yellow color? | Turmeric | Paprika | Cumin | Coriander | Turmeric
+Which country does Gouda come from? | Netherlands | Belgium | Switzerland | Denmark | Gouda cheese
+Which country does Manchego come from? | Spain | Portugal | Italy | France | Manchego
+Which fruit is dried to make a prune? | Plum | Fig | Date | Grape | Prune
+Which spirit goes into a Moscow mule? | Vodka | Rum | Gin | Whiskey | Moscow mule
+What is mixed with orange juice to make a mimosa? | Champagne | Vodka | White rum | Gin | Mimosa (cocktail)
+Which plant is tequila made from? | Agave | Aloe | Prickly pear | Yucca | Tequila
+What is sake made from? | Rice | Barley | Sweet potatoes | Plums | Sake
+Which pasta is shaped like a bow tie? | Farfalle | Fusilli | Rigatoni | Penne | Farfalle
+Botanically, what is a peanut? | A legume | A nut | A grain | A root | Peanut
+What does a sommelier know most about? | Wine | Cheese | Coffee | Chocolate | Sommelier
+What is calamari? | Squid | Octopus | Cuttlefish | Shrimp | Squid as food
+What is miso paste mainly made from? | Soybeans | Dried fish | Seaweed | Mushrooms | Miso
+In Britain, which meat usually makes it a shepherd\u2019s pie, not a cottage pie? | Lamb | Beef | Pork | Turkey | Shepherd's pie
+Which French city is ratatouille most associated with? | Nice | Lyon | Paris | Bordeaux | Ratatouille
+What is Welsh rarebit? | Cheese on toast | Roast rabbit | Leek soup | Lamb stew | Welsh rarebit
+What gives black pudding its color? | Blood | Molasses | Black beans | Squid ink | Black pudding
+Which Swiss cheese is famous for its large holes? | Emmental | Gruy\xE8re | Raclette | T\xEAte de Moine | Emmental cheese
+Which country does the soup pho come from? | Vietnam | Thailand | Cambodia | Laos | Pho
+What does \u201Cpanna cotta\u201D mean? | Cooked cream | Frozen milk | White cake | Sweet cheese | Panna cotta
+What does \u201Cciabatta\u201D mean in Italian? | Slipper | Pillow | Stone | Plank | Ciabatta
+Which nuts usually go into a Waldorf salad today? | Walnuts | Pecans | Almonds | Hazelnuts | Waldorf salad
+Which fish does true caviar come from? | Sturgeon | Salmon | Trout | Carp | Caviar
+Which fruit goes into a Black Forest cake? | Cherries | Raspberries | Blackberries | Plums | Black Forest gateau
+Which country did the Granny Smith apple come from? | Australia | England | New Zealand | United States | Granny Smith
+What is couscous usually made from? | Wheat | Rice | Corn | Lentils | Couscous
+Which scale measures how hot a chili pepper is? | Scoville | Brix | Mohs | Beaufort | Scoville scale
+Which herb goes on a traditional pizza Margherita? | Basil | Oregano | Thyme | Rosemary | Pizza Margherita
+Which city does the Sachertorte come from? | Vienna | Zurich | Munich | Budapest | Sachertorte
+What are capers? | Flower buds | Seeds | Berries | Tiny olives | Caper`,
     expert: `
 Which fish is in traditional Worcestershire sauce? | Anchovies | Sardines | Mackerel | Herring | Worcestershire sauce
 What does the Brix scale measure? | Sugar | Acidity | Alcohol | Spiciness | Brix
@@ -6157,7 +6607,37 @@ What is Ethiopia\u2019s sour, spongy flatbread called? | Injera | Lavash | Arepa
 Which nut is blended with chocolate to make gianduja? | Hazelnut | Almond | Pistachio | Walnut | Gianduja (chocolate)
 Which nut grows on the bottom of an apple-like fruit? | Cashew | Macadamia | Brazil nut | Pecan | Cashew
 Which seeds give a rye bread its classic flavor? | Caraway | Poppy | Fennel | Nigella | Caraway
-Which cheese traditionally fills cannoli? | Ricotta | Mascarpone | Cream cheese | Provolone | Cannoli`
+Which cheese traditionally fills cannoli? | Ricotta | Mascarpone | Cream cheese | Provolone | Cannoli
+What is seitan made from? | Wheat gluten | Soybeans | Chickpeas | Jackfruit | Seitan
+Which herb flavors b\xE9arnaise sauce? | Tarragon | Dill | Sage | Rosemary | B\xE9arnaise sauce
+Which part of a chili pepper holds the most capsaicin? | The pale inner pith | The seeds | The skin | The stem | Capsaicin
+Which region of Spain does paella come from? | Valencia | Andalusia | Galicia | Basque Country | Paella
+Which fish is the dangerous Japanese delicacy fugu? | Pufferfish | Stonefish | Lionfish | Conger eel | Fugu
+Which animal\u2019s heart, liver and lungs go into a haggis? | Sheep | Cow | Pig | Deer | Haggis
+Which citrus gives Earl Grey tea its flavor? | Bergamot | Yuzu | Grapefruit | Lime | Earl Grey tea
+Which tea is dried over pinewood smoke? | Lapsang souchong | Darjeeling | Gunpowder | Keemun | Lapsang souchong
+Which herb is salmon cured with to make gravlax? | Dill | Parsley | Chives | Mint | Gravlax
+What is the largest fruit that grows on a tree? | Jackfruit | Durian | Breadfruit | Coconut | Jackfruit
+Which enzyme in pineapple tenderizes meat? | Bromelain | Papain | Pepsin | Ficin | Bromelain
+What is agar made from? | Seaweed | Fish bones | Corn | Tree sap | Agar
+What is used to curdle milk in traditional cheesemaking? | Rennet | Yeast | Pectin | Gelatin | Rennet
+What did the word \u201Cbiscotti\u201D originally mean? | Twice cooked | Little bread | Dry cake | Hard as stone | Biscotti
+Which grape is Chianti mainly made from? | Sangiovese | Nebbiolo | Barbera | Merlot | Chianti
+Which grape is the main one in red Rioja? | Tempranillo | Malbec | Syrah | Monastrell | Rioja (wine)
+What is blind baking? | Baking a crust before it\u2019s filled | Baking in a covered dish | Baking without sugar | Baking from frozen | Blind-baking
+Which vegetables make a classic French mirepoix? | Onion, carrot and celery | Garlic, onion and tomato | Leek, potato and turnip | Peppers, garlic and zucchini | Mirepoix
+Which Japanese dish is a savory cabbage pancake? | Okonomiyaki | Takoyaki | Yakitori | Tonkatsu | Okonomiyaki
+Who brought the technique behind tempura to Japan? | The Portuguese | The Dutch | The Chinese | The English | Tempura
+What are you eating if you order uni at a sushi bar? | Sea urchin | Eel | Octopus | Scallop | Sea urchin
+Which drink does Germany\u2019s Reinheitsgebot law cover? | Beer | Wine | Schnapps | Mineral water | Reinheitsgebot
+Which country does Jarlsberg cheese come from? | Norway | Sweden | Denmark | Finland | Jarlsberg cheese
+Which fruit is Calvados mainly made from? | Apples | Grapes | Cherries | Plums | Calvados (brandy)
+Which grain must make up at least 51% of bourbon? | Corn | Rye | Barley | Wheat | Bourbon whiskey
+Which leaves are wrapped around rice to make Greek dolmades? | Grape leaves | Fig leaves | Bay leaves | Banana leaves | Dolma
+What are the nests in bird\u2019s nest soup made of? | Swiftlet saliva | Twigs and moss | Seaweed | Feathers and down | Edible bird's nest
+What is Welsh laverbread made from? | Seaweed | Oats | Potatoes | Leeks | Laverbread
+Which country is known for bobotie, spiced meat baked with an egg topping? | South Africa | Kenya | Ghana | Morocco | Bobotie
+Which country does khachapuri, a cheese-filled bread, come from? | Georgia | Armenia | Ukraine | Turkey | Khachapuri`
   },
   books: {
     hard: `
@@ -6180,7 +6660,37 @@ Who wrote \u201CThe Bell Jar\u201D? | Sylvia Plath | Virginia Woolf | Anne Sexto
 Which are the cities in \u201CA Tale of Two Cities\u201D? | London and Paris | London and Rome | Paris and Vienna | London and Dublin | A Tale of Two Cities
 Which novel does Nick Carraway narrate? | The Great Gatsby | The Sun Also Rises | On the Road | The Catcher in the Rye | The Great Gatsby
 Who created the detective Hercule Poirot? | Agatha Christie | Dorothy L. Sayers | G. K. Chesterton | Georges Simenon | Hercule Poirot
-What is Bilbo Baggins\u2019s sword called? | Sting | Glamdring | Orcrist | And\xFAril | The Hobbit`,
+What is Bilbo Baggins\u2019s sword called? | Sting | Glamdring | Orcrist | And\xFAril | The Hobbit
+Who wrote \u201CDon Quixote\u201D? | Miguel de Cervantes | Lope de Vega | Federico Garc\xEDa Lorca | Pedro Calder\xF3n de la Barca | Don Quixote
+Who wrote \u201CWar and Peace\u201D? | Leo Tolstoy | Fyodor Dostoevsky | Ivan Turgenev | Nikolai Gogol | War and Peace
+Who wrote \u201CWuthering Heights\u201D? | Emily Bront\xEB | Charlotte Bront\xEB | Anne Bront\xEB | Jane Austen | Wuthering Heights
+Which novel opens with \u201CIt was the best of times, it was the worst of times\u201D? | A Tale of Two Cities | Great Expectations | Bleak House | Vanity Fair | A Tale of Two Cities
+In which novel are the clocks \u201Cstriking thirteen\u201D in the first line? | Nineteen Eighty-Four | Brave New World | Fahrenheit 451 | The Trial | Thirteenth stroke of the clock
+Who wrote \u201CThe Old Man and the Sea\u201D? | Ernest Hemingway | John Steinbeck | William Faulkner | Jack London | The Old Man and the Sea
+Who wrote \u201CThe Grapes of Wrath\u201D? | John Steinbeck | Ernest Hemingway | Upton Sinclair | Sinclair Lewis | The Grapes of Wrath
+Who wrote \u201CBeloved\u201D? | Toni Morrison | Alice Walker | Maya Angelou | Zora Neale Hurston | Beloved (novel)
+Who wrote \u201CThe Color Purple\u201D? | Alice Walker | Toni Morrison | Gwendolyn Brooks | Octavia Butler | The Color Purple
+Who is the lawyer in \u201CTo Kill a Mockingbird\u201D? | Atticus Finch | Tom Robinson | Boo Radley | Bob Ewell | To Kill a Mockingbird
+What do the firemen burn in \u201CFahrenheit 451\u201D? | Books | Paintings | Crops | Churches | Fahrenheit 451
+Who wrote \u201CThe Hitchhiker\u2019s Guide to the Galaxy\u201D? | Douglas Adams | Terry Pratchett | Arthur C. Clarke | Neil Gaiman | The Hitchhiker's Guide to the Galaxy (novel)
+Which Shakespeare play is Shylock in? | The Merchant of Venice | Othello | Much Ado About Nothing | Measure for Measure | Shylock
+Who kills Macbeth? | Macduff | Banquo | Malcolm | Fleance | Macbeth
+What is Juliet\u2019s family name? | Capulet | Montague | Verona | Tybalt | Romeo and Juliet
+Who wrote \u201CThe Canterbury Tales\u201D? | Geoffrey Chaucer | William Langland | Thomas Malory | Edmund Spenser | The Canterbury Tales
+Who wrote \u201CParadise Lost\u201D? | John Milton | John Donne | William Blake | John Dryden | Paradise Lost
+Which Dickens novel is Miss Havisham in? | Great Expectations | David Copperfield | Bleak House | Hard Times | Miss Havisham
+What is Frankenstein\u2019s first name in Mary Shelley\u2019s novel? | Victor | Henry | Ernest | William | Frankenstein
+Who wrote \u201CThe Picture of Dorian Gray\u201D? | Oscar Wilde | Henry James | E. M. Forster | Bram Stoker | The Picture of Dorian Gray
+Who wrote \u201CThe Time Machine\u201D? | H. G. Wells | Jules Verne | Arthur Conan Doyle | H. Rider Haggard | The Time Machine
+What is Captain Nemo\u2019s submarine called? | Nautilus | Pequod | Hispaniola | Argo | Twenty Thousand Leagues Under the Seas
+Which house does the Sorting Hat consider for Harry Potter before Gryffindor? | Slytherin | Ravenclaw | Hufflepuff | Beauxbatons | Harry Potter and the Philosopher's Stone
+Who wrote \u201CThe Name of the Rose\u201D? | Umberto Eco | Italo Calvino | Primo Levi | Elena Ferrante | The Name of the Rose
+Who wrote the novel \u201CNorwegian Wood\u201D? | Haruki Murakami | Kazuo Ishiguro | Yukio Mishima | Kenzabur\u014D \u014Ce | Norwegian Wood (novel)
+Who wrote \u201CThe Kite Runner\u201D? | Khaled Hosseini | Salman Rushdie | Mohsin Hamid | Orhan Pamuk | The Kite Runner
+Who wrote \u201CLord of the Flies\u201D? | William Golding | Graham Greene | Evelyn Waugh | Anthony Burgess | Lord of the Flies
+Who wrote the poem \u201CThe Road Not Taken\u201D? | Robert Frost | Carl Sandburg | Wallace Stevens | E. E. Cummings | The Road Not Taken
+Who wrote \u201CLeaves of Grass\u201D? | Walt Whitman | Emily Dickinson | Henry David Thoreau | Ralph Waldo Emerson | Leaves of Grass
+Who wrote \u201CWaiting for Godot\u201D? | Samuel Beckett | Harold Pinter | Eug\xE8ne Ionesco | Bertolt Brecht | Waiting for Godot`,
     expert: `
 What is the subtitle of \u201CFrankenstein\u201D? | The Modern Prometheus | The Modern Pygmalion | The New Adam | The Last Man | Frankenstein
 Which Shakespeare play has the stage direction \u201CExit, pursued by a bear\u201D? | The Winter\u2019s Tale | The Tempest | Cymbeline | As You Like It | The Winter's Tale
@@ -6201,7 +6711,37 @@ Who wakes up as an insect in Kafka\u2019s \u201CThe Metamorphosis\u201D? | Grego
 Who is the wife kept hidden in \u201CJane Eyre\u201D? | Bertha Mason | Blanche Ingram | Grace Poole | Ad\xE8le Varens | Bertha Mason
 Which language did Vladimir Nabokov write \u201CLolita\u201D in? | English | Russian | French | German | Lolita
 Who wrote \u201CCandide\u201D? | Voltaire | Jean-Jacques Rousseau | Denis Diderot | Moli\xE8re | Candide
-Which of these books did Harper Lee publish in 2015? | Go Set a Watchman | In Cold Blood | The Heart Is a Lonely Hunter | A Time to Kill | Go Set a Watchman`
+Which of these books did Harper Lee publish in 2015? | Go Set a Watchman | In Cold Blood | The Heart Is a Lonely Hunter | A Time to Kill | Go Set a Watchman
+Who wrote \u201CThe Remains of the Day\u201D? | Kazuo Ishiguro | Ian McEwan | Julian Barnes | Graham Swift | The Remains of the Day
+Who wrote \u201CMidnight\u2019s Children\u201D? | Salman Rushdie | Arundhati Roy | V. S. Naipaul | Vikram Seth | Midnight's Children
+Who wrote \u201CIn Search of Lost Time\u201D? | Marcel Proust | \xC9mile Zola | Andr\xE9 Gide | Colette | In Search of Lost Time
+Who wrote \u201CMadame Bovary\u201D? | Gustave Flaubert | Honor\xE9 de Balzac | Stendhal | Guy de Maupassant | Madame Bovary
+Who wrote \u201CThe Stranger\u201D, published in 1942? | Albert Camus | Jean-Paul Sartre | Andr\xE9 Malraux | Jean Genet | The Stranger (Camus novel)
+Who wrote \u201CThe Trial\u201D? | Franz Kafka | Robert Musil | Hermann Hesse | Joseph Roth | The Trial
+Who wrote \u201CThe Magic Mountain\u201D? | Thomas Mann | Hermann Hesse | Stefan Zweig | Alfred D\xF6blin | The Magic Mountain
+Who wrote \u201CThe Tin Drum\u201D? | G\xFCnter Grass | Heinrich B\xF6ll | Max Frisch | W. G. Sebald | The Tin Drum
+What color are Dorothy\u2019s magic shoes in the original \u201COz\u201D book? | Silver | Ruby red | Gold | Emerald green | The Wonderful Wizard of Oz
+What is Dr. Watson\u2019s first name? | John | Arthur | Henry | George | Dr. Watson
+How many sonnets are in Shakespeare\u2019s 1609 collection? | 154 | 100 | 126 | 180 | Shakespeare's sonnets
+What is Shakespeare\u2019s shortest play? | The Comedy of Errors | Macbeth | The Tempest | Twelfth Night | The Comedy of Errors
+Which Shakespeare king has three daughters, one of them Cordelia? | Lear | Cymbeline | Leontes | Duncan | King Lear
+Who wrote \u201CDoctor Zhivago\u201D? | Boris Pasternak | Aleksandr Solzhenitsyn | Mikhail Sholokhov | Ivan Bunin | Doctor Zhivago (novel)
+Who wrote \u201CDead Souls\u201D? | Nikolai Gogol | Ivan Goncharov | Alexander Pushkin | Maxim Gorky | Dead Souls
+Which author\u2019s real name was Eric Blair? | George Orwell | John le Carr\xE9 | Lewis Carroll | Anthony Burgess | George Orwell
+Who created Lisbeth Salander? | Stieg Larsson | Henning Mankell | Jo Nesb\xF8 | Camilla L\xE4ckberg | Lisbeth Salander
+Who is Odysseus\u2019s wife in the \u201COdyssey\u201D? | Penelope | Helen | Andromache | Nausicaa | Odyssey
+Who kills Hector in the \u201CIliad\u201D? | Achilles | Ajax | Odysseus | Diomedes | Iliad
+On how many days are tales told in \u201CThe Decameron\u201D? | 10 | 7 | 12 | 30 | The Decameron
+Who wrote the tragic play \u201CFaust\u201D? | Johann Wolfgang von Goethe | Friedrich Schiller | Heinrich von Kleist | Georg B\xFCchner | Goethe's Faust
+Which Poe tale is often called the first modern detective story? | The Murders in the Rue Morgue | The Gold-Bug | The Cask of Amontillado | The Tell-Tale Heart | The Murders in the Rue Morgue
+Who wrote \u201CPale Fire\u201D? | Vladimir Nabokov | Italo Calvino | John Barth | Jorge Luis Borges | Pale Fire
+Who wrote \u201CGravity\u2019s Rainbow\u201D? | Thomas Pynchon | Don DeLillo | William Gaddis | Kurt Vonnegut | Gravity's Rainbow
+Who is the main character of \u201CCatch-22\u201D? | Yossarian | Milo Minderbinder | Major Major | Billy Pilgrim | Catch-22
+Which Jane Austen heroine plays matchmaker in Highbury? | Emma Woodhouse | Elinor Dashwood | Anne Elliot | Fanny Price | Emma (novel)
+Who wrote \u201CWide Sargasso Sea\u201D, a prequel to \u201CJane Eyre\u201D? | Jean Rhys | Daphne du Maurier | Angela Carter | Muriel Spark | Wide Sargasso Sea
+Which 1764 book is often called the first Gothic novel? | The Castle of Otranto | The Monk | The Mysteries of Udolpho | Vathek | The Castle of Otranto
+Which Daphne du Maurier novel has a narrator whose name we never learn? | Rebecca | Jamaica Inn | Frenchman\u2019s Creek | My Cousin Rachel | Rebecca (novel)
+Who was the first sub-Saharan African to win the Nobel Prize in Literature? | Wole Soyinka | Nadine Gordimer | Chinua Achebe | J. M. Coetzee | Wole Soyinka`
   }
 };
 var TRIVIA_QUESTIONS = Object.entries(LINES4).flatMap(
