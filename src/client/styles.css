@@ -2052,7 +2052,11 @@ a { color: inherit; }
 /* ------------------------------------------------------------------ */
 /* Trivia                                                             */
 /* ------------------------------------------------------------------ */
-.felt.trivia { gap: var(--s-3); --yes: #2f8a57; --no: #b0443a; }
+.felt.trivia { gap: var(--s-3); --yes: #2f8a57; --no: #b0443a; --ask: 27px; --ask-short: 32px; --ask-long: 23px; --pick: 62px; --pick-pad: 8px; --pick-text: 17px; }
+/* Four sizes. The board takes the roomiest one that shows the question, the answers and every score. */
+.felt.trivia[data-tight='1'] { gap: var(--s-2); --ask: 23px; --ask-short: 23px; --ask-long: 20px; --pick: 54px; --pick-text: 16px; }
+.felt.trivia[data-tight='2'] { gap: var(--s-2); --ask: 20px; --ask-short: 20px; --ask-long: 17px; --pick: 46px; --pick-pad: 5px; --pick-text: 16px; }
+.felt.trivia[data-tight='3'] { gap: 5px; --ask: 18px; --ask-short: 20px; --ask-long: 16px; --pick: 42px; --pick-pad: 3px; --pick-text: 15px; }
 /* One bar for each question: green for yours right, red for wrong, gold for the one you're on. */
 .quiz-head { display: grid; gap: 10px; }
 .quiz-track { display: flex; gap: 4px; }
@@ -2068,10 +2072,10 @@ a { color: inherit; }
 .quiz-top b.double { background: #ef8f7e; color: #1c1612; transform-origin: right; animation: quiz-double 900ms cubic-bezier(0.3, 1.3, 0.5, 1) backwards; }
 @keyframes quiz-double { 0% { opacity: 0; transform: scale(3.4) rotate(-6deg); } 35% { opacity: 1; transform: scale(2.3) rotate(-4deg); } 60% { transform: scale(2.3) rotate(-4deg); } }
 /* The question takes whatever room is left, so the screen is never half empty. */
-.quiz-ask { flex: 1 0 auto; display: grid; align-items: center; padding: var(--s-1) 0; font-family: var(--title); font-size: 27px; font-weight: 600; line-height: 1.22; letter-spacing: -0.01em; text-wrap: balance; animation: quiz-in 380ms var(--ease) both; }
-.quiz-ask.short { font-size: 32px; }
+.quiz-ask { flex: 1 0 auto; display: grid; align-items: center; padding: var(--s-1) 0; font-family: var(--title); font-size: var(--ask); font-weight: 600; line-height: 1.22; letter-spacing: -0.01em; text-wrap: balance; animation: quiz-in 380ms var(--ease) both; }
+.quiz-ask.short { font-size: var(--ask-short); }
 .quiz-ask:focus { outline: none; }
-.quiz-ask.long { font-size: 23px; }
+.quiz-ask.long { font-size: var(--ask-long); }
 .quiz-bar { flex: none; height: 30px; display: grid; align-items: center; }
 .quiz-clock { display: flex; align-items: center; gap: var(--s-3); }
 .quiz-clock i { flex: 1; height: 10px; border-radius: 5px; background: rgba(0, 0, 0, 0.3); overflow: hidden; }
@@ -2085,7 +2089,7 @@ a { color: inherit; }
 .quiz-verdict.no strong { color: #f3a99e; animation: quiz-sink 460ms var(--ease) both; }
 .quiz-streak { padding: 3px 10px; border-radius: 6px; background: var(--trim); color: #1c1612; font-family: var(--title); font-size: 15px; font-weight: 700; animation: fx-stamp 380ms var(--ease) 260ms backwards; }
 .quiz-choices { flex: none; display: grid; gap: var(--s-2); }
-.quiz-choice { display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: var(--s-3); width: 100%; min-height: 62px; padding: 8px 14px 8px 12px; border: 0; border-radius: 12px; background: var(--cream); color: var(--ink); font: inherit; font-size: 17px; font-weight: 600; line-height: 1.25; text-align: left; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.28); transition: opacity var(--d-3) var(--ease), background var(--d-2) var(--ease), color var(--d-2) var(--ease), transform var(--d-1) var(--ease), box-shadow var(--d-1) var(--ease); animation: quiz-in 340ms var(--ease) calc(120ms + var(--i) * 55ms) backwards; }
+.quiz-choice { display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--pick); padding: var(--pick-pad) 14px var(--pick-pad) 12px; border: 0; border-radius: 12px; background: var(--cream); color: var(--ink); font: inherit; font-size: var(--pick-text); font-weight: 600; line-height: 1.25; text-align: left; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.28); transition: opacity var(--d-3) var(--ease), background var(--d-2) var(--ease), color var(--d-2) var(--ease), transform var(--d-1) var(--ease), box-shadow var(--d-1) var(--ease); animation: quiz-in 340ms var(--ease) calc(120ms + var(--i) * 55ms) backwards; }
 .quiz-choice > i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-family: var(--title); font-size: 16px; font-style: normal; font-weight: 700; transition: background var(--d-2) var(--ease), color var(--d-2) var(--ease); }
 :root[data-theme='dark'] .quiz-choice:not(.right, .wrong) { background: color-mix(in srgb, #fff 13%, var(--felt)); }
 .quiz-choice > span { min-width: 0; overflow-wrap: anywhere; }
@@ -2119,7 +2123,21 @@ a { color: inherit; }
 .quiz-player.up { animation: quiz-bump 380ms var(--ease) 260ms; }
 .quiz-player.you.up { animation-delay: calc(1000ms * var(--speed)); }
 .quiz-player em { position: absolute; top: 3px; right: 7px; font-style: normal; font-size: 13px; font-weight: 700; color: var(--trim); animation: fx-pop var(--d-3) var(--ease); }
-.felt.trivia .quiz-players + .dock { z-index: 3; margin-top: 0; }
+/* As tall while you think as when it holds the Next button, so nothing moves when the answer comes. */
+.felt.trivia .quiz-players + .dock { z-index: 3; margin-top: 0; min-height: calc(75px + env(safe-area-inset-bottom)); }
+/* Everyone in one row, wherever there is width for it. */
+@media (min-width: 540px) {
+  .quiz-players[data-count] { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); }
+  .quiz-players:is([data-count='5'], [data-count='6']) .quiz-player { flex-direction: column; gap: 0; line-height: 1.3; }
+}
+/* And on a phone with no room to spare: the scores matter more than the words above them. */
+.felt:is([data-tight='2'], [data-tight='3']) .quiz-choices { gap: 6px; }
+.felt:is([data-tight='2'], [data-tight='3']) .quiz-choice small { font-size: 12px; margin: 0; }
+.felt:is([data-tight='2'], [data-tight='3']) .quiz-players { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.felt:is([data-tight='2'], [data-tight='3']) .quiz-players:not([data-count='2'], [data-count='3']) .quiz-player { flex-direction: column; align-items: center; gap: 0; padding: 3px 1px; line-height: 1.25; }
+.felt:is([data-tight='2'], [data-tight='3']) .quiz-players:not([data-count='2'], [data-count='3']) .quiz-player span { font-size: 11px; }
+.felt:is([data-tight='2'], [data-tight='3']) .quiz-players:not([data-count='2'], [data-count='3']) .quiz-player b { font-size: 13px; }
+.felt:is([data-tight='2'], [data-tight='3']) .quiz-players:not([data-count='2'], [data-count='3']) .quiz-player em { display: none; }
 .quiz-worth { flex: 1; text-align: center; font-size: 16px; font-weight: 500; }
 .quiz-worth b { display: inline-block; min-width: 2.2em; font-family: var(--title); font-size: 24px; font-weight: 700; line-height: 1; color: var(--trim); font-variant-numeric: tabular-nums; animation: quiz-tickdown 260ms var(--ease); }
 /* The button fills as the time to read runs out, then the next question comes by itself. */
@@ -2191,25 +2209,8 @@ a { color: inherit; }
 .confetti { position: fixed; z-index: 40; overflow: hidden; pointer-events: none; }
 .confetti i { position: absolute; border-radius: 1px; will-change: transform; }
 .points-fly { position: fixed; left: 0; top: 0; z-index: 41; padding: 4px 14px; border-radius: 9px; background: var(--brass); color: #14110d; font-family: var(--title); font-size: 26px; font-weight: 800; line-height: 1.2; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); pointer-events: none; }
-@media (max-height: 700px) {
-  .felt.trivia { gap: var(--s-2); }
-  .quiz-ask, .quiz-ask.short { font-size: 23px; }
-  .quiz-ask.long { font-size: 20px; }
-  .quiz-choice { min-height: 54px; font-size: 16px; }
-}
 @media (max-height: 600px) {
-  .quiz-ask, .quiz-ask.short { font-size: 20px; }
-  .quiz-ask.long { font-size: 17px; }
-  .quiz-choice { min-height: 46px; padding-block: 5px; }
-  .quiz-choice small { font-size: 12px; margin: 0; }
-  .quiz-choices { gap: 6px; }
   .quiz-table li { padding-block: 5px; }
-  /* Eight names in one row: the scores matter more than the words above them. */
-  .quiz-players { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
-  .quiz-players:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .quiz-player { flex-direction: column; align-items: center; gap: 0; padding: 3px 1px; line-height: 1.25; }
-  .quiz-players:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .quiz-player span { font-size: 11px; }
-  .quiz-players:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .quiz-player b { font-size: 13px; }
-  .quiz-players:is([data-count='5'], [data-count='6'], [data-count='7'], [data-count='8']) .quiz-player em { display: none; }
   .quiz-ready strong { font-size: 110px; }
 }
 /* A phone on its side: the question on the left, the four choices beside it. */

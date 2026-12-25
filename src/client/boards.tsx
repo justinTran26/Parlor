@@ -2656,6 +2656,41 @@ function useStandings(table: TriviaView, shown: boolean) {
   return { box, players }
 }
 
+/** The tightest of the four sizes a question comes in. */
+const TIGHTEST = 3
+
+/**
+ * Picks the roomiest size that shows the question, the answers and everyone's score at once. It
+ * only gets tighter as a game goes on, so the answers don't change height under your thumb from one
+ * question to the next, and it starts over when the window changes.
+ */
+function useTight(strip: RefObject<HTMLElement | null>, ask: RefObject<HTMLElement | null>, round: number, now: string) {
+  const tight = useRef({ round, size: 0 })
+  useLayoutEffect(() => {
+    const felt = strip.current?.closest<HTMLElement>('.felt')
+    if (!felt) return
+    const fit = (size: number) => {
+      const fits = () =>
+        felt.scrollHeight <= felt.clientHeight &&
+        ask.current!.firstElementChild!.clientHeight <= ask.current!.clientHeight &&
+        [...strip.current!.children].every((seat) => seat.scrollWidth <= seat.clientWidth)
+      felt.dataset.tight = String(size)
+      while (size < TIGHTEST && !fits()) felt.dataset.tight = String(++size)
+      tight.current = { round, size }
+    }
+    fit(tight.current.round === round ? tight.current.size : 0)
+    let was = `${felt.clientWidth} ${felt.clientHeight}`
+    const observer = new ResizeObserver(() => {
+      const is = `${felt.clientWidth} ${felt.clientHeight}`
+      if (is === was) return
+      was = is
+      fit(0)
+    })
+    observer.observe(felt)
+    return () => observer.disconnect()
+  }, [round, now])
+}
+
 const CHEERS = ['Right!', 'Got it!', 'Nailed it!', 'Yes!', 'Spot on!']
 const SHRUGS = ['Not this time', 'Nope', 'Tough one', 'Tricky one', 'Not quite']
 
@@ -2720,6 +2755,7 @@ function Trivia({ table, onAction, onLobby, away, bots }: GameProps<TriviaView>)
   }, [question, table.phase])
   // Whoever is playing by keyboard is taken along: from the answer to Next, and on to the question.
   const ask = useRef<HTMLHeadingElement>(null)
+  useTight(strip, ask, table.round, `${question} ${table.phase} ${table.players.length}`)
   const dock = useRef<HTMLDivElement>(null)
   const held = useRef(false)
   const at = document.activeElement
