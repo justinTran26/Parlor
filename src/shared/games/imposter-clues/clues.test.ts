@@ -11,7 +11,7 @@ describe('imposter clue lists', () => {
         const clues = cluesFor(category.id, word)
         expect(clues.length, `${category.id}: ${word}`).toBeGreaterThanOrEqual(5)
         // Ask the engine itself: a player who knows the word says each clue.
-        const state = createBlank([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], mulberry32(1), { category: category.id, start: 0 })
+        const state = createBlank([{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }], mulberry32(1), { category: category.id })
         state.word = word
         const speaker = state.players.find((player) => applyBlank(state, player.id, { type: 'hint', word: 'zzq' }, mulberry32(2)).ok)!
         // Whoever speaks first knows the word for this check.

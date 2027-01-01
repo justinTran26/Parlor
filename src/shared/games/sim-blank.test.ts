@@ -189,7 +189,9 @@ function checkInvariants(state: BlankState, accused: Set<string>, rng: Rng) {
         const other = pick(words, rng)
         expect(snap(viewBlank({ ...state, word: other }, me.id))).toBe(snap(view))
         const pattern = new RegExp(`\\b${state.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')
-        const said = state.log.some((line) => line.toLowerCase().includes(`says ${state.word.replace(/\s+/g, '')}.`))
+        const spoken = (text: string) => text.toLowerCase() === state.word.toLowerCase()
+        const said = state.players.some((player) => spoken(player.clue ?? '') || (player.past ?? []).some(spoken))
+          || state.log.some((line) => line.toLowerCase().includes(`says ${state.word.toLowerCase()}.`) || line.toLowerCase().includes(`says ${state.word.replace(/\s+/g, '')}.`))
         if (!said) expect(pattern.test(snap(view))).toBe(false)
       }
     } else {
@@ -237,10 +239,11 @@ function checkTally(before: BlankState, after: BlankState, voter: string, target
     expect(after.lastVote?.accusedId).toBe(clear)
     expect(after.phase).toBe('clue')
     expect(after.round).toBe(before.round + 1)
-    expect(after.start).toBe((before.start + 1) % before.players.length)
+    expect(after.start).toBe(0)
     expect(after.turn).toBe(0)
     expect(after.word).toBe(before.word)
     expect(after.blankId).toBe(before.blankId)
+    expect(new Set(after.players.map((p) => p.id))).toEqual(new Set(before.players.map((p) => p.id)))
     expect(after.players.every((p) => p.clue === null && p.vote === null)).toBe(true)
   }
 }
@@ -248,10 +251,10 @@ function checkTally(before: BlankState, after: BlankState, voter: string, target
 function simulate(n: number, categoryId: string, seed: number, stats: Tally) {
   const rng = mulberry32(seed)
   const strategies: Strategy[] = Array.from({ length: n }, () => pick(['bot', 'random', 'adversary', 'sleuth'] as const, rng))
-  const opening = Math.floor(rng() * n)
-  let state = createBlank(seats(n), mulberry32(seed ^ 0x9e3779b9), { category: categoryId, start: opening })
+  let state = createBlank(seats(n), mulberry32(seed ^ 0x9e3779b9), { category: categoryId })
   expect(state.category).toBe(categoryId)
-  expect(state.start).toBe(opening)
+  expect(state.start).toBe(0)
+  expect(new Set(state.players.map((player) => player.id))).toEqual(new Set(seats(n).map((seat) => seat.id)))
   const word = state.word
   const blankId = state.blankId
   const accused = new Set<string>()
@@ -304,8 +307,7 @@ function simulate(n: number, categoryId: string, seed: number, stats: Tally) {
     stats.steps++
     expect(state.word).toBe(word)
     expect(state.blankId).toBe(blankId)
-    // Start player = opening seat + rounds played.
-    expect(state.start).toBe((opening + state.round - 1) % n)
+    expect(state.start).toBe(0)
     if (action!.type === 'hint') {
       expect(state.players.find((p) => p.id === id)!.clue).toBe(norm(action!.word))
     }
@@ -336,7 +338,7 @@ function simulate(n: number, categoryId: string, seed: number, stats: Tally) {
   // Everything after the end is refused, apart from dealing again.
   const late = pick(state.players, rng).id
   for (const junk of junkActions(state, late, rng)) tryIllegal(late, junk)
-  // Dealing again keeps the category and moves the opening seat on.
+  // Dealing again keeps the category and shuffles a fresh speaking order.
   if (rng() < 0.3) {
     const again = applyBlank(state, pick(state.players, rng).id, { type: 'continue' }, mulberry32(seed + 1))
     expect(again.ok).toBe(true)
@@ -344,7 +346,8 @@ function simulate(n: number, categoryId: string, seed: number, stats: Tally) {
       expect(again.state.phase).toBe('clue')
       expect(again.state.round).toBe(1)
       expect(again.state.category).toBe(categoryId)
-      expect(again.state.start).toBe((opening + 1) % n)
+      expect(again.state.start).toBe(0)
+      expect(new Set(again.state.players.map((p) => p.id))).toEqual(new Set(state.players.map((p) => p.id)))
       expect(again.state.lastVote ?? null).toBeNull()
       expect(again.state.players.every((p) => p.clue === null && p.vote === null)).toBe(true)
       checkInvariants(again.state, new Set(), rng)
@@ -395,20 +398,24 @@ function voteAll(state: BlankState, targets: Record<string, string>) {
 
 /** A game with a fixed Imposter, so targeted cases read plainly. */
 function game(n: number, imposter = 0): BlankState {
-  const state = createBlank(seats(n), mulberry32(3), { category: 'animals' })
-  return { ...state, blankId: state.players[imposter].id }
+  const people = seats(n)
+  const state = createBlank(people, mulberry32(3), { category: 'animals' })
+  return { ...state, blankId: people[imposter].id }
 }
 
 describe('Imposter targeted cases', () => {
-  it('3 players, 1-1-1 tie: nobody is out and round 2 starts one seat later', () => {
+  it('3 players, 1-1-1 tie: nobody is out and round 2 shuffles who speaks first', () => {
     let state = sayAll(game(3, 0))
+    const before = state.players.map((player) => player.id)
     state = voteAll(state, { qa: 'qb', qb: 'qc', qc: 'qa' })
     expect(state.lastVote?.outcome).toBe('tie')
     expect(state.lastVote?.accusedId).toBeNull()
     expect(state.lastVotes).toEqual({ qa: 1, qb: 1, qc: 1 })
     expect(state.phase).toBe('clue')
     expect(state.round).toBe(2)
-    expect(speakerOf(state).id).toBe('qb')
+    expect(state.start).toBe(0)
+    expect(new Set(state.players.map((player) => player.id))).toEqual(new Set(before))
+    expect(['qa', 'qb', 'qc']).toContain(speakerOf(state).id)
   })
 
   it('the Imposter can vote, and their vote counts', () => {

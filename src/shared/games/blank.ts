@@ -23,7 +23,7 @@ export interface BlankState {
   banner: string
   log: string[]
   category: string
-  /** Seat index that speaks first this round. Moves one seat each round and each new word. */
+  /** Seat index that speaks first this round. Always 0 after a fresh shuffle of `players`. */
   start: number
   /** Votes each player got in the last vote, kept so the table can see them during the next round. */
   lastVotes: Record<string, number> | null
@@ -33,7 +33,7 @@ export interface BlankState {
   votesTaken?: number
   /** Words this table has already had, so none comes round again until the category runs out. */
   used?: string[]
-  /** Seat that spoke first in round 1 of this word. The next word opens one seat after it. */
+  /** Kept on older tables; speaking order is shuffled each deal instead of rotating from this. */
   opener?: number
   /** Words dealt at this table so far, so each new word gets its own opening. */
   deal?: number
@@ -107,7 +107,12 @@ function speakerAt(state: BlankState, turn: number) {
   return state.players[(state.start + turn) % state.players.length]
 }
 
-function tally(state: BlankState) {
+/** Fresh speaking order for this round: Fisher–Yates via the table rng, first seat speaks. */
+function reseat<T>(players: T[], rng: Rng) {
+  return shuffle(players, rng)
+}
+
+function tally(state: BlankState, rng: Rng) {
   const counts = voteCounts(state)
   const ballots = Object.fromEntries(state.players.filter((player) => player.vote).map((player) => [player.id, player.vote!]))
   const id = (state.votesTaken ?? state.lastVote?.id ?? 0) + 1
@@ -146,25 +151,26 @@ function tally(state: BlankState) {
   state.phase = 'clue'
   state.turn = 0
   state.round += 1
-  state.start = (state.start + 1) % state.players.length
+  state.players = reseat(state.players, rng)
+  state.start = 0
   state.winner = null
   state.reason = ''
   state.banner = `${miss} Round ${state.round} of ${IMPOSTER_ROUNDS}: ${speakerAt(state, 0).name} goes first.`
   log(state, `${miss} Same word, round ${state.round}.`)
 }
 
-export function createBlank(seats: SeatInfo[], rng: Rng, options?: { category?: string; start?: number; used?: string[] }): BlankState {
+export function createBlank(seats: SeatInfo[], rng: Rng, options?: { category?: string; used?: string[] }): BlankState {
   const category = imposterCategory(options?.category)
   const seen = new Set(options?.used ?? [])
   const fresh = category.words.filter((item) => !seen.has(item))
   // Every word in the category has come up: start the list again, never with the last one.
   const pool = fresh.length > 0 ? fresh : category.words.filter((item) => item !== options?.used?.at(-1))
   const word = shuffle([...pool], rng)[0] ?? category.words[0]
-  const blank = seats[Math.floor(rng() * seats.length)] ?? seats[0]
-  const start = (options?.start ?? 0) % seats.length
-  const first = seats[start]
+  const seated = reseat(seats, rng)
+  const blank = seated[Math.floor(rng() * seated.length)] ?? seated[0]
+  const first = seated[0]
   return {
-    players: seats.map((seat) => ({ id: seat.id, name: seat.name, clue: null, vote: null })),
+    players: seated.map((seat) => ({ id: seat.id, name: seat.name, clue: null, vote: null })),
     word,
     blankId: blank.id,
     phase: 'clue',
@@ -175,10 +181,10 @@ export function createBlank(seats: SeatInfo[], rng: Rng, options?: { category?: 
     banner: `${first.name} says one word.`,
     log: [`The category is ${category.name}. One player does not know the word.`],
     category: category.id,
-    start,
+    start: 0,
     lastVotes: null,
     used: [...(fresh.length > 0 ? options?.used ?? [] : []), word],
-    opener: start,
+    opener: 0,
     deal: 1,
   }
 }
@@ -222,8 +228,7 @@ export function applyBlank(input: BlankState, playerId: string, action: GameActi
   if (!action || typeof action !== 'object') return fail('You can’t do that right now.')
   if (!input.players.some((item) => item.id === playerId)) return fail('You’re not at this table.')
   if (action.type === 'continue' && input.phase === 'over') {
-    // The next word opens one seat on from where this one opened, however many rounds it ran.
-    const next = createBlank(input.players, rng, { category: input.category, start: (input.opener ?? input.start ?? 0) + 1, used: input.used ?? [input.word] })
+    const next = createBlank(input.players, rng, { category: input.category, used: input.used ?? [input.word] })
     next.votesTaken = input.votesTaken ?? input.lastVote?.id ?? 0
     next.deal = (input.deal ?? 1) + 1
     return { ok: true, state: next }
@@ -260,7 +265,7 @@ export function applyBlank(input: BlankState, playerId: string, action: GameActi
     if (target.id === playerId) return fail('Vote for someone else.')
     player.vote = target.id
     log(state, `${player.name} voted.`)
-    if (state.players.every((item) => item.vote)) tally(state)
+    if (state.players.every((item) => item.vote)) tally(state, rng)
     else state.banner = `Tap who is the Imposter. ${state.players.filter((item) => item.vote).length} of ${state.players.length} voted.`
     return { ok: true, state }
   }

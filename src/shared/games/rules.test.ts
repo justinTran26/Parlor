@@ -764,9 +764,12 @@ describe('blank', () => {
   })
 
   it('hides vote counts until the vote closes, and keeps each player’s earlier words', () => {
-    let state = createBlank(seats(['Ava', 'Ben', 'Cho']), mulberry32(4), { start: 0 })
+    let state = createBlank(seats(['Ava', 'Ben', 'Cho']), mulberry32(4))
+    const speakers: string[] = []
     for (const word of ['one', 'two', 'three']) {
-      const said = applyBlank(state, state.players[state.turn].id, { type: 'hint', word }, rng)
+      const speaker = state.players[(state.start + state.turn) % state.players.length]
+      speakers.push(speaker.id)
+      const said = applyBlank(state, speaker.id, { type: 'hint', word }, rng)
       if (said.ok) state = said.state
     }
     const innocents = state.players.filter((player) => player.id !== state.blankId)
@@ -785,31 +788,56 @@ describe('blank', () => {
     }
     expect(state.round).toBe(2)
     const view = viewBlank(state, state.players[0].id)
-    expect(view.players.map((player) => player.past)).toEqual([['one'], ['two'], ['three']])
+    expect(speakers.map((id) => view.players.find((player) => player.id === id)!.past)).toEqual([['one'], ['two'], ['three']])
     expect(view.players.every((player) => player.clue === null)).toBe(true)
   })
 
-  it('opens each new word one seat on from where the last word opened', () => {
-    let state = createBlank(seats(['Ava', 'Ben', 'Cho']), mulberry32(4), { start: 0 })
+  it('shuffles speaking order on a new word, a rematch, and a new round', () => {
+    const people = seats(['Ava', 'Ben', 'Cho', 'Dee'])
+    const ids = people.map((seat) => seat.id)
+    const orders = new Set<string>()
+    for (let seed = 1; seed <= 48; seed++) {
+      const state = createBlank(people, mulberry32(seed))
+      expect(state.start).toBe(0)
+      expect([...state.players.map((player) => player.id)].sort()).toEqual([...ids].sort())
+      const viewIds = viewBlank(state, 'ava').players.map((player) => `${player.id}:${player.order}`)
+      for (const player of state.players) {
+        expect(viewBlank(state, player.id).players.map((item) => `${item.id}:${item.order}`)).toEqual(viewIds)
+      }
+      orders.add(state.players.map((player) => player.id).join(','))
+    }
+    expect(orders.size).toBeGreaterThan(1)
+    expect([...orders].some((order) => order !== ids.join(','))).toBe(true)
+
+    let state = createBlank(people, mulberry32(4))
+    const firstDeal = state.players.map((player) => player.id)
     const innocents = state.players.filter((player) => player.id !== state.blankId)
-    // Three rounds move the round's first speaker round the whole table.
     for (let round = 1; round <= 3; round++) {
-      for (let turn = 0; turn < 3; turn++) {
-        const speaker = state.players[(state.start + state.turn) % 3]
-        const said = applyBlank(state, speaker.id, { type: 'hint', word: `word${'abc'[round - 1]}${'xyz'[turn]}` }, rng)
+      const lineup = state.players.map((player) => player.id)
+      for (let turn = 0; turn < people.length; turn++) {
+        const speaker = state.players[(state.start + state.turn) % people.length]
+        const said = applyBlank(state, speaker.id, { type: 'hint', word: ['able', 'bake', 'cold', 'dark'][turn]! }, rng)
+        expect(said.ok).toBe(true)
         if (said.ok) state = said.state
       }
-      for (const player of state.players) {
+      for (const player of [...state.players]) {
         const voted = applyBlank(state, player.id, { type: 'pick', target: player.id === innocents[0].id ? innocents[1].id : innocents[0].id }, rng)
+        expect(voted.ok).toBe(true)
         if (voted.ok) state = voted.state
+      }
+      if (state.phase === 'clue') {
+        expect(state.start).toBe(0)
+        expect([...state.players.map((player) => player.id)].sort()).toEqual([...lineup].sort())
       }
     }
     expect(state.phase).toBe('over')
     const deal = viewBlank(state, state.players[0].id).deal
-    const again = applyBlank(state, state.players[0].id, { type: 'continue' }, rng)
+    const again = applyBlank(state, state.players[0].id, { type: 'continue' }, mulberry32(11))
     expect(again.ok).toBe(true)
     if (again.ok) {
-      expect(again.state.start).toBe(1)
+      expect(again.state.start).toBe(0)
+      expect(again.state.round).toBe(1)
+      expect([...again.state.players.map((player) => player.id)].sort()).toEqual([...firstDeal].sort())
       expect(viewBlank(again.state, state.players[0].id).deal).toBe(deal + 1)
     }
   })
@@ -822,6 +850,7 @@ describe('blank', () => {
       if (said.ok) state = said.state
     }
     const word = state.word
+    const before = state.players.map((player) => player.id)
     const innocents = state.players.filter((player) => player.id !== state.blankId)
     for (const player of state.players) {
       const target = player.id === innocents[0].id ? innocents[1].id : innocents[0].id
@@ -834,14 +863,17 @@ describe('blank', () => {
     expect(state.word).toBe(word)
     expect(state.round).toBe(2)
     expect(state.turn).toBe(0)
+    expect(state.start).toBe(0)
+    expect([...state.players.map((player) => player.id)].sort()).toEqual([...before].sort())
     expect(state.players.every((player) => player.clue === null && player.vote === null)).toBe(true)
     expect(state.reason).toBe('')
     expect(state.log.some((line) => line.endsWith('Same word, round 2.'))).toBe(true)
     expect(state.banner).toMatch(/was not the Imposter\. Round 2 of 3/)
     expect(state.log.some((line) => line.toLowerCase().includes(word))).toBe(false)
-    // Round 2 starts one seat later.
-    expect(applyBlank(state, state.players[0].id, { type: 'hint', word: 'soft' }, rng).ok).toBe(false)
-    const again = applyBlank(state, state.players[1].id, { type: 'hint', word: 'soft' }, rng)
+    const speaker = state.players[state.start]
+    const waiting = state.players.find((player) => player.id !== speaker.id)!
+    expect(applyBlank(state, waiting.id, { type: 'hint', word: 'soft' }, rng).ok).toBe(false)
+    const again = applyBlank(state, speaker.id, { type: 'hint', word: 'soft' }, rng)
     expect(again.ok).toBe(true)
   })
 
