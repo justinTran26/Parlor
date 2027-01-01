@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GameAction } from '../shared/actions'
+import { shuffle } from '../shared/cards'
 import { IMPOSTER_ROUNDS } from '../shared/games/blank'
 import { imposterCategory } from '../shared/games/imposter-words'
 import { applyUltimate, createUltimate, viewUltimate, type UltimateState } from '../shared/games/ultimate'
@@ -16,20 +17,21 @@ import { BackButton, Dialog, DialogClose, SoundToggle } from './ui'
 interface Round {
   word: string
   imposter: number
-  first: number
+  /** Seat indices in speaking order, shuffled each deal. */
+  order: number[]
 }
 
 type Step = { at: 'pass'; seat: number } | { at: 'look'; seat: number; seen: boolean } | { at: 'talk' } | { at: 'reveal' }
 
-/** A new word and Imposter. No word comes round twice until the whole category has. */
-function deal(players: number, category: string, first: number, used: string[] = []): Round {
+/** A new word, Imposter, and speaking order. No word comes round twice until the whole category has. */
+function deal(players: number, category: string, used: string[] = []): Round {
   const all = imposterCategory(category).words
   const fresh = all.filter((word) => !used.includes(word))
   const words = fresh.length > 0 ? fresh : all.filter((word) => word !== used.at(-1))
   return {
     word: words[Math.floor(Math.random() * words.length)],
     imposter: Math.floor(Math.random() * players),
-    first: first % players,
+    order: shuffle([...Array(players).keys()], Math.random),
   }
 }
 
@@ -79,7 +81,7 @@ const PLACEHOLDER = /^Player \d+$/
 let rulesShown = false
 
 export function PassPlay({ names, category, onExit }: { names: string[]; category: string; onExit: () => void }) {
-  const [round, setRound] = useState(() => deal(names.length, category, 0))
+  const [round, setRound] = useState(() => deal(names.length, category))
   const used = useRef<string[]>([])
   const [rulesOpen] = useState(() => !rulesShown)
   const [step, setStep] = useState<Step>({ at: 'pass', seat: 0 })
@@ -87,8 +89,8 @@ export function PassPlay({ names, category, onExit }: { names: string[]; categor
   const settled = useSettled(`${round.word}:${step.at}:${'seat' in step ? step.seat : ''}`)
   useAskOnBack(() => (step.at === 'reveal' ? onExit() : setStopping(true)), step.at !== 'reveal')
   const topic = imposterCategory(category).name
-  // Cards go round from the first speaker, so the phone travels in seat order.
-  const order = names.map((_, index) => (round.first + index) % names.length)
+  // Cards go round in this deal's speaking order, so the phone travels with the words.
+  const order = round.order
 
   function again() {
     cue('shuffle')
@@ -96,7 +98,7 @@ export function PassPlay({ names, category, onExit }: { names: string[]; categor
     const all = imposterCategory(category).words.length
     const spent = [...used.current, round.word]
     used.current = spent.length >= all ? [round.word] : spent
-    const next = deal(names.length, category, round.first + 1, used.current)
+    const next = deal(names.length, category, used.current)
     setRound(next)
     setStep({ at: 'pass', seat: 0 })
   }
@@ -158,7 +160,7 @@ export function PassPlay({ names, category, onExit }: { names: string[]; categor
       <div className="pass talk">
         <p className="role">Out loud</p>
         <p className="pass-topic">{topic}</p>
-        <h2 className="pass-first">{names[round.first]} goes first</h2>
+        <h2 className="pass-first">{names[order[0]]} goes first</h2>
         <ol className="pass-order" aria-label="Speaking order">
           {order.map((seat, index) => <li key={seat}><span>{index + 1}</span>{names[seat]}</li>)}
         </ol>
